@@ -16,6 +16,9 @@ internal sealed class QuoteReplayReader(int maxQuoteAgeMs)
         RespectNullableAnnotations = true,
         Converters =
         {
+            new QuoteTokenConverter<QuoteKind>(("snapshot", QuoteKind.Snapshot), ("update", QuoteKind.Update)),
+            new QuoteTokenConverter<MarketStatus>(("unknown", MarketStatus.Unknown), ("open", MarketStatus.Open),
+                ("halted", MarketStatus.Halted), ("closed", MarketStatus.Closed)),
             new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false),
             new UtcTimestampConverter()
         }
@@ -49,6 +52,41 @@ internal sealed class QuoteReplayReader(int maxQuoteAgeMs)
 
         if (LineNumber == 0)
             throw new InvalidDataException("Expected at least one quote.");
+    }
+}
+
+// Quote fields name a single state, never a bitmask. Bind whole wire names, not Enum.Parse aliases.
+internal sealed class QuoteTokenConverter<T>(params (string Name, T Value)[] tokens) : JsonConverter<T>
+    where T : struct, Enum
+{
+    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+        {
+            string value;
+            try { value = reader.GetString()!; }
+            catch (InvalidOperationException error)
+            {
+                throw new JsonException("Invalid Unicode in quote token.", error);
+            }
+            var token = value.AsSpan().Trim(" \t\r\n");
+            foreach (var (name, member) in tokens)
+                if (token.Equals(name, StringComparison.OrdinalIgnoreCase))
+                    return member;
+        }
+        // Let the serializer include the original property path in the conversion diagnostic.
+        throw new JsonException();
+    }
+
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+    {
+        foreach (var (name, member) in tokens)
+            if (EqualityComparer<T>.Default.Equals(value, member))
+            {
+                writer.WriteStringValue(name);
+                return;
+            }
+        throw new JsonException($"Cannot write unknown {typeof(T).Name}.");
     }
 }
 
