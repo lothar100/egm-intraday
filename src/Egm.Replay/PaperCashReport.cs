@@ -8,16 +8,12 @@ namespace Egm.Replay;
 
 internal sealed class PaperCashReport
 {
-    private const int ByteLimit = 8 * 1024 * 1024;
     private static readonly BigInteger Scale = BigInteger.Pow(10, 28);
 
     public static void Write(string path, Stream output)
     {
-        using var file = File.OpenRead(path);
-        var buffer = new byte[ByteLimit + 1];
-        int length = file.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
-        Require(length <= ByteLimit, "ledgerByteLimit exceeded.");
-        using var text = new StreamReader(new MemoryStream(buffer, 0, length),
+        using var snapshot = PaperLedgerInput.OpenSnapshot(path);
+        using var text = new StreamReader(snapshot,
             new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: false);
         using var expectedRow = new StringWriter(CultureInfo.InvariantCulture);
         var state = new Projection(expectedRow);

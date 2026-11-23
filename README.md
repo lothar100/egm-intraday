@@ -1,6 +1,6 @@
 # EGM intraday trading prototype
 
-The offline .NET 10 prototype validates synthetic quotes, replays scripted paper orders against them, and reports cash movement from completed paper ledgers. Funded account balances, strategy evaluation, restart recovery and the desktop bridge are future work.
+The offline .NET 10 prototype validates synthetic quotes, replays scripted paper orders, reports cash movement, and verifies saved ledgers against their original inputs. Funded account balances, strategy evaluation, restart recovery and the desktop bridge are future work.
 
 ## Getting started
 
@@ -36,6 +36,17 @@ dotnet run --project src/Egm.Replay -- cash-report paper-ledger.jsonl
 ```
 
 The report checks the ledger before emitting gross buy cost, gross sell proceeds, net cash movement and the final position. It accepts at most 8 MiB, 1,000 action rows and one completion row. An incomplete or contradictory ledger exits with an error and no report. Prices come from the saved ledger, so the report cannot independently verify them against the source quotes. See the [cash report evidence](egm/cash_report_evidence.md).
+
+### Verify a saved paper ledger
+
+Use the same quotes, scenario and quote-age limit used to create the saved ledger:
+
+```sh
+dotnet run --project src/Egm.Replay -- verify-ledger fixtures/synthetic-quotes.jsonl \
+  --scenario fixtures/synthetic-paper-scenario.json --ledger paper-ledger.jsonl --max-quote-age-ms 250
+```
+
+The verifier reruns the simulator and compares the complete ledger byte for byte, including its final newline. A match returns the ledger's SHA-256 and byte count. A difference reports the first byte and line on stderr and exits 1 without a receipt. The receipt confirms reproducibility from the supplied inputs and executable. See the [verification evidence](egm/verify_ledger_evidence.md).
 
 ### Replay contract
 

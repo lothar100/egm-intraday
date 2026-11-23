@@ -6,6 +6,8 @@ using Egm.Replay;
 const string usage = "Usage: Egm.Replay <quotes.jsonl> --max-quote-age-ms <positive integer>";
 const string paperUsage = "Usage: Egm.Replay paper <quotes.jsonl> --scenario <scenario.json> --max-quote-age-ms <positive integer>";
 
+const string verifyUsage = "Usage: Egm.Replay verify-ledger <quotes.jsonl> --scenario <scenario.json> --ledger <ledger.jsonl> --max-quote-age-ms <positive integer>";
+
 if (args is ["--help"])
 {
     Console.WriteLine(usage);
@@ -26,6 +28,30 @@ if (args is ["cash-report", var ledgerPath])
     }
 }
 
+if (args is ["verify-ledger", var verifyQuotes, "--scenario", var verifyScenario,
+             "--ledger", var verifyLedger, "--max-quote-age-ms", var verifyAge])
+{
+    if (!int.TryParse(verifyAge, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) || limit <= 0)
+    {
+        Console.Error.WriteLine(verifyUsage);
+        return 2;
+    }
+    var verificationReader = new QuoteReplayReader(limit);
+    try
+    {
+        PaperLedgerVerification.Write(verifyQuotes, verifyScenario, verifyLedger, limit,
+            verificationReader, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        var location = verificationReader.LineNumber > 0 ? $" at quote line {verificationReader.LineNumber}" : "";
+        Console.Error.WriteLine($"Verification failed{location}: {error.Message}");
+        return 1;
+    }
+}
+
 string? scenarioPath = null;
 string path;
 string age;
@@ -41,7 +67,7 @@ switch (args)
         age = paperAge;
         break;
     default:
-        Console.Error.WriteLine(args.FirstOrDefault() == "paper" ? paperUsage : usage);
+        Console.Error.WriteLine(args.FirstOrDefault() switch { "paper" => paperUsage, "verify-ledger" => verifyUsage, _ => usage });
         return 2;
 }
 
