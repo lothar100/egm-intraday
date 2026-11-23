@@ -1,6 +1,6 @@
 # EGM intraday trading prototype
 
-The first component is an offline .NET 10 quote replay tool. It reads a local file of synthetic market events and emits a JSON Lines audit that shows whether each event is usable as input to a later paper strategy. The project currently ends at data validation. Paper fills, risk accounting, restart recovery and the desktop bridge are future work.
+The offline .NET 10 prototype has two modes. Quote replay checks synthetic market events and audits data readiness. Paper execution replays scripted orders, fills and cancellations against those quotes and records the resulting position. Cash accounting, strategy evaluation, restart recovery and the desktop bridge are future work.
 
 ## Getting started
 
@@ -13,6 +13,17 @@ dotnet run --project src/Egm.Replay -- fixtures/synthetic-quotes.jsonl --max-quo
 The project uses the .NET standard library. The fixture's `250` ms limit exercises the age boundary and is required on the command line. It is a fixture setting only. The synthetic `DEMO` symbol has no connection to any instrument or provider.
 
 The exploratory scaffold built locally on Linux x64 with .NET SDK 10.0.401 and zero warnings. The fixture matched all 23 expected results in two runs with byte-identical output. Nine invalid input cases returned a failure status. See the [baseline evidence and reproduction commands](egm/replay_evidence.md).
+
+### Run the paper simulator
+
+```sh
+dotnet run --project src/Egm.Replay -- paper fixtures/synthetic-quotes.jsonl \
+  --scenario fixtures/synthetic-paper-scenario.json --max-quote-age-ms 250
+```
+
+The scenario opens one buy order, applies two partial fills around a cancellation request, cancels the balance and sells the held units. The output is a JSON Lines ledger with a completion row on success. Fixture quantities are scripted, paper buys use the ready ask, and sells use the ready bid. The 250 ms setting is specific to this fixture.
+
+Paper mode handles one fictional instrument, whole units, long-only positions and one working order. Each input can be at most 1 MiB, with up to 1,000 quote records and 1,000 actions. A business rejection appears in the ledger. Invalid input or a conflicting action ID produces a failure status and no completion row. See the [paper design](egm/paper-execution-simulator.md) and the [reproduction commands and checks](egm/paper_execution_evidence.md).
 
 ### Replay contract
 
@@ -41,4 +52,4 @@ GitHub setup passes when the returned owner and name match the destination, visi
 
 In `egm-intraday-trading-bundle.zip`, start with `README.md`, `concepts_brief.md`, `design-draft.md`, and `improvements/12-consolidation.md`. `improvements/01-broker-feasibility.md` and `improvements/07-broker-acceptance-matrix.md` cover broker access and evidence.
 
-The [Astra 6.2 milestone design](egm/offline-replay-and-access.md) is the design of record. The owner approved the corrections from the [consolidated Goldfish review](egm/consolidated_review_report.md). See [review verification](egm/review_verification.md) for the current status. A paper intent, fill and position ledger comes after quote replay. Decision-grade testing will need an agreed market/session, quote age budget, fill and cost assumptions, and risk limits.
+The [first milestone design](egm/offline-replay-and-access.md) covers quote replay and [its review verification](egm/review_verification.md). Astra 6.2 also led the [paper design review and verification](egm/paper-review/review_verification.md). Decision-grade testing will need an agreed market and session, quote age budget, fill and cost assumptions, and risk limits.

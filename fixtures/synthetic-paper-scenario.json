@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "quoteSha256": "4de38f3d6b514920ac9db453c1fd8bad07fdeb7b717b4dd6b3d4707551187d4e",
+  "actions": [
+    { "line": 2, "type": "submit", "id": "C1", "orderId": "B", "side": "buy", "units": 5 },
+    { "line": 3, "type": "fill", "id": "F1", "orderId": "B", "units": 2 },
+    { "line": 4, "type": "requestCancel", "id": "C2", "orderId": "B" },
+    { "line": 7, "type": "fill", "id": "F2", "orderId": "B", "units": 1 },
+    { "line": 8, "type": "confirmCancel", "id": "A1", "orderId": "B" },
+    { "line": 13, "type": "submit", "id": "C3", "orderId": "S", "side": "sell", "units": 3 },
+    { "line": 18, "type": "fill", "id": "F3", "orderId": "S", "units": 3 }
+  ]
+}

@@ -1,0 +1,118 @@
+namespace Egm.Replay;
+
+internal sealed class PaperOrderProcessor(PaperLedger ledger)
+{
+    private readonly Dictionary<(bool Operator, string Id), (PaperAction Action, int Index)> seen = new();
+    private readonly Dictionary<string, PaperOrder> orders = new(StringComparer.Ordinal);
+    private string? workingOrderId;
+    private int position;
+    private int fillCount;
+
+    public void Run(PaperScenario scenario, QuoteReplayReader reader, int maxQuoteAgeMs)
+    {
+        int processed = 0;
+        foreach (var audit in reader.Read(scenario.Quotes))
+        {
+            while (processed < scenario.Actions.Length && scenario.Actions[processed].Line == audit.Line)
+            {
+                Apply(scenario.Actions[processed], processed + 1, audit);
+                processed++;
+            }
+        }
+        if (processed != scenario.Actions.Length)
+        {
+            var missing = scenario.Actions[processed];
+            throw new InvalidDataException($"Action {missing.Id} refers to anchor {missing.Line} past EOF.");
+        }
+        ledger.Complete(scenario, maxQuoteAgeMs, processed, fillCount, position, workingOrderId, orders.Values);
+    }
+
+    private void Apply(PaperAction action, int index, QuoteAudit audit)
+    {
+        orders.TryGetValue(action.OrderId, out var order);
+        var key = (action.Operator, action.Id);
+        if (seen.TryGetValue(key, out var original))
+        {
+            bool duplicate = action.SamePayload(original.Action);
+            ledger.Action(index, action, audit, duplicate ? "duplicate" : "conflict",
+                duplicate ? "duplicateId" : "conflictingId", original.Index, null, order, position);
+            if (!duplicate)
+                throw new InvalidDataException($"conflictingId: {action.Id} at action {index}.");
+            return;
+        }
+
+        var rejection = RejectReason(action, order, audit.EntryDataReady);
+        if (rejection is not null)
+        {
+            seen.Add(key, (action, index));
+            ledger.Action(index, action, audit, "rejected", rejection, null, null, order, position);
+            return;
+        }
+
+        var nextPosition = position;
+        PaperFill? fill = null;
+        switch (action.Type)
+        {
+            case "submit":
+                int originalUnits = action.Units!.Value;
+                order = new PaperOrder(action.OrderId, action.Side!, originalUnits, 0, 0, originalUnits, "open", false);
+                break;
+            case "fill":
+                int units = action.Units!.Value;
+                int remaining = order!.Outstanding - units;
+                long signedUnits = order.Side == "buy" ? units : -(long)units;
+                nextPosition = checked((int)(position + signedUnits));
+                fill = new PaperFill(action.Id, action.OrderId, order.Side, units,
+                    order.Side == "buy" ? audit.Quote.Ask : audit.Quote.Bid);
+                order = order with
+                {
+                    Filled = checked(order.Filled + units), Outstanding = remaining,
+                    Lifecycle = remaining == 0 ? "filled" : "partial",
+                    CancelPending = remaining != 0 && order.CancelPending
+                };
+                break;
+            case "requestCancel":
+                order = order! with { CancelPending = true };
+                break;
+            case "confirmCancel":
+                order = order! with { Canceled = order.Outstanding, Outstanding = 0, Lifecycle = "canceled", CancelPending = false };
+                break;
+            default:
+                throw new InvalidDataException("Unexpected paper action.");
+        }
+
+        if (nextPosition < 0 || (long)order.Filled + order.Canceled + order.Outstanding != order.Original)
+            throw new InvalidDataException("Paper quantity invariant failed.");
+        orders[action.OrderId] = order;
+        position = nextPosition;
+        workingOrderId = order.Outstanding == 0 ? null : order.OrderId;
+        if (fill is not null)
+            fillCount++;
+        seen.Add(key, (action, index));
+        ledger.Action(index, action, audit, "accepted", null, null, fill, order, position);
+    }
+
+    private string? RejectReason(PaperAction action, PaperOrder? order, bool ready)
+    {
+        if (action.Type == "submit")
+        {
+            if (order is not null) return "orderIdUsed";
+            if (workingOrderId is not null) return "workingOrderExists";
+            if (!ready) return "quoteNotReady";
+            if (action.Side == "sell" && action.Units > position) return "insufficientPosition";
+            if (action.Side == "buy" && (long)position + action.Units > int.MaxValue) return "positionCapacity";
+            return null;
+        }
+        if (order is null) return "unknownOrder";
+        if (order.Outstanding == 0) return "terminalOrder";
+        return action.Type switch
+        {
+            "fill" when !ready => "quoteNotReady",
+            "fill" when action.Units > order.Outstanding => "overfill",
+            "fill" when order.Side == "sell" && action.Units > position => "insufficientPosition",
+            "requestCancel" when order.CancelPending => "alreadyPending",
+            "confirmCancel" when !order.CancelPending => "cancelNotPending",
+            _ => null
+        };
+    }
+}

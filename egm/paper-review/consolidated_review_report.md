@@ -1,0 +1,29 @@
+# Offline paper simulator review
+
+**Decision requested: approve the correction package below, or select changes individually.** Ten fresh reviewers completed the five stages. None found a blocker or a reason to change the worked example. Several major findings need design corrections before implementation. The oracle and implementation steps describe expected behavior; the paper simulator has not yet been built.
+
+## Proposed correction package
+
+| Item | Proposed change and acceptance test | Findings |
+| --- | --- | --- |
+| 1. Protect quote-only compatibility | Extract the shared quote reader, build, then run the existing quote-only regressions before wiring paper mode. Verify the SDK with `dotnet --version` equal to 10.0.401 for the reference run. Dispatch by the complete three-argument legacy or six-argument paper shape. Test a real local quote file named `paper`, unchanged legacy help and invalid paper usage (exit 2). Build and run the paper smoke test as soon as its components are wired. | R9-1, R9-2, K9-1, K9-2, K9-5 |
+| 2. Make simulator outputs unambiguous | Set `quoteResult` to the existing camel-case JSON string for the anchored QuoteAudit.Result. Compare every row to its anchored quote-only audit, including cancellation on blocked quotes. On ID conflict, show the incoming action’s orderId and snapshot (null if unknown), preserve its immutable prior state, and point originalIndex to the first delivery. Test a conflict across two orders in different states. Verify UTF-8 without BOM, LF-only delimiters including the final LF, and the exact field order for action, fill, order, and summary. | Comprehension major, Z8-3, R9-3, R9-4, K9-3 |
+| 3. Define the valid and invalid boundary cases | Empty actions on valid quotes exit 0 with a zero-action completion. Tied anchors execute in array order and complete. Preflight failures produce empty stdout and exit 1. For runtime tests, anchor only C1 at line 2. In the first test corrupt quote line 4 and repin the digest. In the second append an action anchored at line 24 of the 23-line fixture. Both must emit exactly the C1 action row, then exit 1 without a completion row. Require stderr to identify quote line 4 or the unresolved action and anchor 24, respectively. | K9-4, S9-1 |
+| 4. Bound the paper fixture workload | Proposed owner choice: enforce paper-mode-only maxima of 1 MiB per input file, 1,000 quote records and 1,000 scenario actions. Check byte limits during bounded reads and count limits before applying actions. Exceeding a cap yields a named preflight diagnostic, exit 1 and empty stdout. Accept equality and test one byte, quote or action over each applicable boundary. These values define a local test workload, independent of financial risk and account permissions. The legacy quote-only reader keeps its existing behavior. The limits bound retained IDs and order history without a new configuration surface. Size/count preflight can count record boundaries without parsing quote contents; malformed records below the limits still have the specified runtime prefix behavior. | D7-2, T7-1, Z8-2 |
+| 5. Clarify actor and verifier responsibilities | Name submits and fills as the only actions requiring a ready quote. Keep cancellation available on blocked rows. Update the diagram to show the simulator writing the ledger and completion summary, and the independent checker consuming both. State the worked example’s 250 ms age setting and identify the proposed Jev probability estimator. Mark the oracle as expected and clean up stale tense and duplicate scope wording. The first fill occurs before the cancel request, and the second occurs while confirmation is pending. | Z5-1, Z8-1, Z8-4, comprehension nit/paraphrase, D7-1, T7-2, S7-1–3, S9-2–3 |
+
+The resource ceilings in item 4 are proposed engineering choices. The reviewers identified unbounded history but did not prescribe numbers. The approved single-instrument, one-working-order model, fixture prices and quantities, and cancellation transitions otherwise stay intact. No design correction has been applied to the reviewed artifact. After owner approval, apply the accepted changes to a revision and verify them with fresh reviewers. Local implementation, publication and brokerage actions have distinct authorization.
+
+## Provenance
+
+Astra 6.2 used the [upstream consolidated workflow](https://github.com/google/elephant-goldfish-model/blob/1e78077ae5d14eb3992198d66a3be53e5ce6766f/skills/egm-review/SKILL.md) with `Step: uninterrupted` and an empty supplemental list. The [review target](../paper-execution-simulator.md) contains 142 lines and has SHA-256 `b5b5f7cf6e982ca4c08a8cddfaaa059fbeecb4028441c9caf33d3f4f221a925b`. The feature spans lines 1–82 and the implementation plan and reconciliation span lines 83–142.
+
+Each reviewer received a new native conversation with `fork_turns: none` and read its assigned upstream persona, applicable standard and target range. Linked-file context comprised the project README, synthetic quotes, Program.cs, QuoteEvent.cs, QuoteGate.cs, replay evidence and milestone-one verification. Stage 6 read the target only. Stage 8 also read preceding review reports. At most two child reviewers ran simultaneously. Read confirmation and findings are preserved in the stage records.
+
+| Stage | Reviewers | Record |
+| --- | --- | --- |
+| 5 | Zoom out and inventive catalyst (no false compromise found) | [Initial zoom-out](zoom_out_report.md) |
+| 6 | Comprehension | [Reader paraphrase and findings](comprehension_report.md) |
+| 7 | Design, structural and style | [Feature critic findings](critic_report.md) |
+| 8 | Intermediate zoom out | [Intermediate review](intermediate_zoom_out_report.md) |
+| 9 | Implementation readiness, codebase details and style | [Readiness findings](implementation_readiness_report.md) |
