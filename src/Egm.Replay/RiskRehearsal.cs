@@ -35,10 +35,10 @@ internal sealed record RiskPolicy(string QuoteSha256, string ScenarioSha256, int
     }
 }
 
-internal sealed class RiskRehearsal(TextWriter output, int cap) : PaperLedger(output)
+internal class RiskRehearsal(TextWriter output, int cap) : PaperLedger(output)
 {
     public static void Run(string quotes, string scenarioPath, string policyPath, int age,
-        QuoteReplayReader reader, Stream destination)
+        QuoteReplayReader reader, Stream destination, int? drainAfter = null)
     {
         var policy = RiskPolicy.Load(policyPath);
         var scenario = PaperScenario.Load(quotes, scenarioPath);
@@ -50,8 +50,11 @@ internal sealed class RiskRehearsal(TextWriter output, int cap) : PaperLedger(ou
         using var buffer = new MemoryStream();
         using (var writer = new StreamWriter(buffer, new UTF8Encoding(false), leaveOpen: true))
         {
-            var report = new RiskRehearsal(writer, policy.MaxPotentialUnits);
-            new PaperOrderProcessor(report, policy.MaxPotentialUnits).Run(scenario, reader, age);
+            RiskRehearsal report = drainAfter is int after
+                ? new DrainRehearsal(writer, policy.MaxPotentialUnits, after)
+                : new RiskRehearsal(writer, policy.MaxPotentialUnits);
+            new PaperOrderProcessor(report, policy.MaxPotentialUnits).Run(scenario, reader, age,
+                report is DrainRehearsal drain ? drain.Boundary : null);
         }
         buffer.Position = 0;
         buffer.CopyTo(destination);
@@ -83,7 +86,7 @@ internal sealed class RiskRehearsal(TextWriter output, int cap) : PaperLedger(ou
         });
     }
 
-    private (int ContingentBuyUnits, long PotentialUnits) Exposure(int position, PaperOrder? working)
+    protected (int ContingentBuyUnits, long PotentialUnits) Exposure(int position, PaperOrder? working)
     {
         int contingent = working is { Side: "buy" } ? working.Outstanding : 0;
         long potential = (long)position + contingent;

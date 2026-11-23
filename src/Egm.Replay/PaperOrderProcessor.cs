@@ -1,5 +1,7 @@
 namespace Egm.Replay;
 
+internal sealed record DrainBoundary(int AfterActions, Action<string, PaperOrder?, int> Started);
+
 internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialUnits = null)
 {
     private readonly Dictionary<(bool Operator, string Id), (PaperAction Action, int Index)> seen = new();
@@ -7,17 +9,22 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
     private string? workingOrderId;
     private int position;
     private int fillCount;
+    private bool draining;
     private PaperOrder? WorkingOrder => workingOrderId is null ? null : orders[workingOrderId];
 
-    public void Run(PaperScenario scenario, QuoteReplayReader reader, int maxQuoteAgeMs)
+    public void Run(PaperScenario scenario, QuoteReplayReader reader, int maxQuoteAgeMs, DrainBoundary? drain = null)
     {
         int processed = 0;
+        if (drain is not null && (drain.AfterActions < 0 || drain.AfterActions > scenario.Actions.Length))
+            throw new InvalidDataException("drainBoundary: expected a cut between zero and the scenario action count.");
+        if (drain?.AfterActions == 0) StartDrain(drain);
         foreach (var audit in reader.Read(scenario.Quotes))
         {
             while (processed < scenario.Actions.Length && scenario.Actions[processed].Line == audit.Line)
             {
                 Apply(scenario.Actions[processed], processed + 1, audit);
                 processed++;
+                if (drain?.AfterActions == processed) StartDrain(drain);
             }
         }
         if (processed != scenario.Actions.Length)
@@ -27,6 +34,24 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
         }
         Complete(scenario, maxQuoteAgeMs, processed);
     }
+
+    private void StartDrain(DrainBoundary drain)
+    {
+        draining = true;
+        var working = WorkingOrder;
+        var disposition = working switch
+        {
+            null => "noWorkingOrder",
+            { Side: "sell" } => "workingSellUntouched",
+            { CancelPending: true } => "buyCancelAlreadyPending",
+            _ => "buyCancelRequested"
+        };
+        if (working is { Side: "buy", CancelPending: false })
+            orders[working.OrderId] = WithCancelRequested(working);
+        drain.Started(disposition, WorkingOrder, position);
+    }
+
+    private static PaperOrder WithCancelRequested(PaperOrder order) => order with { CancelPending = true };
 
     internal void Complete(PaperScenario scenario, int maxQuoteAgeMs, int processed) =>
         ledger.Complete(scenario, maxQuoteAgeMs, processed, fillCount, position, workingOrderId, orders.Values);
@@ -76,7 +101,7 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
                 };
                 break;
             case "requestCancel":
-                order = order! with { CancelPending = true };
+                order = WithCancelRequested(order!);
                 break;
             case "confirmCancel":
                 order = order! with { Canceled = order.Outstanding, Outstanding = 0, Lifecycle = "canceled", CancelPending = false };
@@ -101,6 +126,7 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
         if (action.Type == "submit")
         {
             if (order is not null) return "orderIdUsed";
+            if (draining && action.Side == "buy") return "entriesDraining";
             if (workingOrderId is not null) return "workingOrderExists";
             if (!ready) return "quoteNotReady";
             if (action.Side == "sell" && action.Units > position) return "insufficientPosition";

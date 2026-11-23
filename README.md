@@ -106,3 +106,17 @@ cat retained.jsonl suffix.jsonl > recovered.jsonl
 ```
 
 Check the SHA-256 of `recovered.jsonl` against `reportSha256` in the checkpoint. Do not redirect to your retained prefix. Both commands replay the entire original scenario offline; this is not a running service or recovery of real orders. See the [restart contract](egm/risk-restart.md).
+
+### Rehearse a graceful drain without forcing an exit
+
+```sh
+dotnet run --project src/Egm.Replay -- drain-rehearsal fixtures/synthetic-quotes.jsonl \
+  --scenario fixtures/synthetic-risk-scenario.json --policy fixtures/synthetic-risk-policy.json \
+  --after-actions 3 --max-quote-age-ms 250
+```
+
+At this cut the synthetic position holds two units with two more still reserved on its buy. Drain requests cancellation; it does not confirm it. One more fill arrives before the scripted cancellation acknowledgment. The fixture ends with three units held, no working order, and `unresolvedExposure`. The simulator does not invent an exit. See the [drain contract and test evidence](egm/drain-rehearsal.md).
+
+### What the offline checkpoint establishes
+
+The frozen fixtures exercise quote validation, order and cancellation races, unit exposure, cash movement, report reconstruction and one-way drain. They do **not** establish strategy performance, liquidity, service uptime, live restart, or broker connectivity. Before an economic comparison, freeze an instrument/session, decision and maximum hold horizon, data rights and as-of timestamps, fill/cost assumptions, and an evaluation protocol with no-trade and rules-only baselines. No broker or model credential is needed to make those choices.

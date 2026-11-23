@@ -11,6 +11,7 @@ const string verifyUsage = "Usage: Egm.Replay verify-ledger <quotes.jsonl> --sce
 const string riskUsage = "Usage: Egm.Replay risk-rehearsal <quotes.jsonl> --scenario <scenario.json> --policy <policy.json> --max-quote-age-ms <positive integer>";
 const string checkpointUsage = "Usage: Egm.Replay risk-checkpoint <quotes> --scenario <scenario> --policy <policy> --prefix <retained.jsonl> --max-quote-age-ms <positive integer>";
 const string resumeUsage = "Usage: Egm.Replay risk-resume <quotes> --scenario <scenario> --policy <policy> --prefix <retained.jsonl> --checkpoint <receipt.json> --max-quote-age-ms <positive integer>";
+const string drainUsage = "Usage: Egm.Replay drain-rehearsal <quotes> --scenario <scenario> --policy <policy> --after-actions <nonnegative integer> --max-quote-age-ms <positive integer>";
 
 if (args is ["--help"])
 {
@@ -79,6 +80,30 @@ if (args is ["risk-rehearsal", var riskQuotes, "--scenario", var riskScenario,
     }
 }
 
+if (args is ["drain-rehearsal", var dq, "--scenario", var ds, "--policy", var dp, "--after-actions", var cut,
+             "--max-quote-age-ms", var da])
+{
+    if (!int.TryParse(cut, NumberStyles.None, CultureInfo.InvariantCulture, out int count) ||
+        !int.TryParse(da, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) || limit <= 0)
+    {
+        Console.Error.WriteLine(drainUsage);
+        return 2;
+    }
+    var drainReader = new QuoteReplayReader(limit);
+    try
+    {
+        RiskRehearsal.Run(dq, ds, dp, limit, drainReader, Console.OpenStandardOutput(), count);
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        var location = drainReader.LineNumber > 0 ? $" at quote line {drainReader.LineNumber}" : "";
+        Console.Error.WriteLine($"Drain rehearsal failed{location}: {error.Message}");
+        return 1;
+    }
+}
+
 string? scenarioPath = null;
 // Preserve a three-argument legacy quote filename equal to either new command.
 if (args.Length != 3 && args.FirstOrDefault() is "risk-checkpoint" or "risk-resume")
@@ -121,7 +146,7 @@ switch (args)
         age = paperAge;
         break;
     default:
-        Console.Error.WriteLine(args.FirstOrDefault() switch { "paper" => paperUsage, "verify-ledger" => verifyUsage, "risk-rehearsal" => riskUsage, _ => usage });
+        Console.Error.WriteLine(args.FirstOrDefault() switch { "paper" => paperUsage, "verify-ledger" => verifyUsage, "risk-rehearsal" => riskUsage, "drain-rehearsal" => drainUsage, _ => usage });
         return 2;
 }
 
