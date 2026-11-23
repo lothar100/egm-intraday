@@ -9,6 +9,8 @@ const string paperUsage = "Usage: Egm.Replay paper <quotes.jsonl> --scenario <sc
 const string verifyUsage = "Usage: Egm.Replay verify-ledger <quotes.jsonl> --scenario <scenario.json> --ledger <ledger.jsonl> --max-quote-age-ms <positive integer>";
 
 const string riskUsage = "Usage: Egm.Replay risk-rehearsal <quotes.jsonl> --scenario <scenario.json> --policy <policy.json> --max-quote-age-ms <positive integer>";
+const string checkpointUsage = "Usage: Egm.Replay risk-checkpoint <quotes> --scenario <scenario> --policy <policy> --prefix <retained.jsonl> --max-quote-age-ms <positive integer>";
+const string resumeUsage = "Usage: Egm.Replay risk-resume <quotes> --scenario <scenario> --policy <policy> --prefix <retained.jsonl> --checkpoint <receipt.json> --max-quote-age-ms <positive integer>";
 
 if (args is ["--help"])
 {
@@ -78,6 +80,33 @@ if (args is ["risk-rehearsal", var riskQuotes, "--scenario", var riskScenario,
 }
 
 string? scenarioPath = null;
+// Preserve a three-argument legacy quote filename equal to either new command.
+if (args.Length != 3 && args.FirstOrDefault() is "risk-checkpoint" or "risk-resume")
+{
+    bool resuming = args[0] == "risk-resume";
+    bool shape = resuming
+        ? args is [_, _, "--scenario", _, "--policy", _, "--prefix", _, "--checkpoint", _, "--max-quote-age-ms", _]
+        : args is [_, _, "--scenario", _, "--policy", _, "--prefix", _, "--max-quote-age-ms", _];
+    if (!shape || !int.TryParse(args[^1], NumberStyles.None, CultureInfo.InvariantCulture, out int limit) || limit <= 0)
+    {
+        Console.Error.WriteLine(resuming ? resumeUsage : checkpointUsage);
+        return 2;
+    }
+    var restartReader = new QuoteReplayReader(limit);
+    try
+    {
+        RiskRestart.Write(args[1], args[3], args[5], args[7], resuming ? args[9] : null,
+            limit, restartReader, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        var location = restartReader.LineNumber > 0 ? $" (read through quote line {restartReader.LineNumber})" : "";
+        Console.Error.WriteLine($"Risk replay cursor failed{location}: {error.Message}");
+        return 1;
+    }
+}
 string path;
 string age;
 switch (args)

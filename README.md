@@ -88,3 +88,21 @@ dotnet run --project src/Egm.Replay -- risk-rehearsal fixtures/synthetic-quotes.
 ```
 
 Each JSON Lines row shows holdings and reserved buy units after the action. The final row summarizes the completed replay. The policy identifies the exact quote and scenario bytes by SHA-256. See the [rehearsal evidence](egm/risk_rehearsal_evidence.md).
+
+### Recover the missing tail of a paper risk report
+
+Keep the exact complete action rows you already have in `retained.jsonl` (empty is allowed). With the same frozen inputs and age, save a replay checkpoint and recover the suffix to a **different** file. For example, in Bash:
+
+```sh
+(
+set -C  # Refuse to overwrite existing output files.
+dotnet build src/Egm.Replay -c Release || exit 1
+dll=src/Egm.Replay/bin/Release/net10.0/Egm.Replay.dll
+inputs=(fixtures/synthetic-quotes.jsonl --scenario fixtures/synthetic-risk-scenario.json --policy fixtures/synthetic-risk-policy.json)
+dotnet "$dll" risk-checkpoint "${inputs[@]}" --prefix retained.jsonl --max-quote-age-ms 250 > checkpoint.json &&
+dotnet "$dll" risk-resume "${inputs[@]}" --prefix retained.jsonl --checkpoint checkpoint.json --max-quote-age-ms 250 > suffix.jsonl &&
+cat retained.jsonl suffix.jsonl > recovered.jsonl
+)
+```
+
+Check the SHA-256 of `recovered.jsonl` against `reportSha256` in the checkpoint. Do not redirect to your retained prefix. Both commands replay the entire original scenario offline; this is not a running service or recovery of real orders. See the [restart contract](egm/risk-restart.md).
