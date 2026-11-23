@@ -1,12 +1,13 @@
 namespace Egm.Replay;
 
-internal sealed class PaperOrderProcessor(PaperLedger ledger)
+internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialUnits = null)
 {
     private readonly Dictionary<(bool Operator, string Id), (PaperAction Action, int Index)> seen = new();
     private readonly Dictionary<string, PaperOrder> orders = new(StringComparer.Ordinal);
     private string? workingOrderId;
     private int position;
     private int fillCount;
+    private PaperOrder? WorkingOrder => workingOrderId is null ? null : orders[workingOrderId];
 
     public void Run(PaperScenario scenario, QuoteReplayReader reader, int maxQuoteAgeMs)
     {
@@ -38,7 +39,7 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger)
         {
             bool duplicate = action.SamePayload(original.Action);
             ledger.Action(index, action, audit, duplicate ? "duplicate" : "conflict",
-                duplicate ? "duplicateId" : "conflictingId", original.Index, null, order, position);
+                duplicate ? "duplicateId" : "conflictingId", original.Index, null, order, WorkingOrder, position);
             if (!duplicate)
                 throw new InvalidDataException($"conflictingId: {action.Id} at action {index}.");
             return;
@@ -48,7 +49,7 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger)
         if (rejection is not null)
         {
             seen.Add(key, (action, index));
-            ledger.Action(index, action, audit, "rejected", rejection, null, null, order, position);
+            ledger.Action(index, action, audit, "rejected", rejection, null, null, order, WorkingOrder, position);
             return;
         }
 
@@ -92,7 +93,7 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger)
         if (fill is not null)
             fillCount++;
         seen.Add(key, (action, index));
-        ledger.Action(index, action, audit, "accepted", null, null, fill, order, position);
+        ledger.Action(index, action, audit, "accepted", null, null, fill, order, WorkingOrder, position);
     }
 
     private string? RejectReason(PaperAction action, PaperOrder? order, bool ready)
@@ -104,6 +105,9 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger)
             if (!ready) return "quoteNotReady";
             if (action.Side == "sell" && action.Units > position) return "insufficientPosition";
             if (action.Side == "buy" && (long)position + action.Units > int.MaxValue) return "positionCapacity";
+            // A prior working order already failed admission above. Its contingent buy units are zero here.
+            if (action.Side == "buy" && maxPotentialUnits is int cap && (long)position + action.Units > cap)
+                return "potentialUnitCap";
             return null;
         }
         if (order is null) return "unknownOrder";

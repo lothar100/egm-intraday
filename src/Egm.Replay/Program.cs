@@ -8,6 +8,8 @@ const string paperUsage = "Usage: Egm.Replay paper <quotes.jsonl> --scenario <sc
 
 const string verifyUsage = "Usage: Egm.Replay verify-ledger <quotes.jsonl> --scenario <scenario.json> --ledger <ledger.jsonl> --max-quote-age-ms <positive integer>";
 
+const string riskUsage = "Usage: Egm.Replay risk-rehearsal <quotes.jsonl> --scenario <scenario.json> --policy <policy.json> --max-quote-age-ms <positive integer>";
+
 if (args is ["--help"])
 {
     Console.WriteLine(usage);
@@ -52,6 +54,29 @@ if (args is ["verify-ledger", var verifyQuotes, "--scenario", var verifyScenario
     }
 }
 
+if (args is ["risk-rehearsal", var riskQuotes, "--scenario", var riskScenario,
+             "--policy", var policyPath, "--max-quote-age-ms", var riskAge])
+{
+    if (!int.TryParse(riskAge, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) || limit <= 0)
+    {
+        Console.Error.WriteLine(riskUsage);
+        return 2;
+    }
+    var riskReader = new QuoteReplayReader(limit);
+    try
+    {
+        RiskRehearsal.Run(riskQuotes, riskScenario, policyPath, limit, riskReader, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        var location = riskReader.LineNumber > 0 ? $" at quote line {riskReader.LineNumber}" : "";
+        Console.Error.WriteLine($"Risk rehearsal failed{location}: {error.Message}");
+        return 1;
+    }
+}
+
 string? scenarioPath = null;
 string path;
 string age;
@@ -67,7 +92,7 @@ switch (args)
         age = paperAge;
         break;
     default:
-        Console.Error.WriteLine(args.FirstOrDefault() switch { "paper" => paperUsage, "verify-ledger" => verifyUsage, _ => usage });
+        Console.Error.WriteLine(args.FirstOrDefault() switch { "paper" => paperUsage, "verify-ledger" => verifyUsage, "risk-rehearsal" => riskUsage, _ => usage });
         return 2;
 }
 

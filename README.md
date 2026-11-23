@@ -76,3 +76,15 @@ GitHub setup passes when the returned owner and name match the destination, visi
 In `egm-intraday-trading-bundle.zip`, start with `README.md`, `concepts_brief.md`, `design-draft.md`, and `improvements/12-consolidation.md`. `improvements/01-broker-feasibility.md` and `improvements/07-broker-acceptance-matrix.md` cover broker access and evidence.
 
 The [first milestone design](egm/offline-replay-and-access.md) covers quote replay and [its review verification](egm/review_verification.md). Astra 6.2 also led the [paper design review and verification](egm/paper-review/review_verification.md). Decision-grade testing will need an agreed market and session, quote age budget, fill and cost assumptions, and risk limits.
+
+### Rehearse a paper exposure limit
+
+The synthetic policy caps holdings plus the outstanding buy quantity at four units. Run the frozen example with the .NET 10 SDK:
+
+```sh
+dotnet run --project src/Egm.Replay -- risk-rehearsal fixtures/synthetic-quotes.jsonl \
+  --scenario fixtures/synthetic-risk-scenario.json --policy fixtures/synthetic-risk-policy.json \
+  --max-quote-age-ms 250
+```
+
+Each JSON Lines row shows holdings and reserved buy units after the action. The final row summarizes the completed replay. The policy identifies the exact quote and scenario bytes by SHA-256. See the [rehearsal evidence](egm/risk_rehearsal_evidence.md).

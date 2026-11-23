@@ -1,0 +1,7 @@
+# Synthetic unit-cap design review
+
+Astra 6.2 dispatched two fresh native reviewers without inherited conversation. They applied the upstream EGM feature/zoom-out and implementation-readiness/codebase rubrics to the [rehearsal design](risk-rehearsal.md) and the existing paper producer. Both verified the expected holdings and contingent exposure through the base scenario. Their requested clarifications were incorporated before implementation.
+
+The feature review clarified position-capacity and duplicate precedence, reuse of an unaccepted order ID, and the limits of atomic stdout under an external write failure. The codebase review identified an existing cash-checker constructor that must stay compatible, specified how to pass the working-order snapshot independently of the action target, froze the first anchor and fixture IDs, and required a legacy checkpoint before CLI wiring.
+
+A fresh-context Astra 6.2 cloud reviewer inspected the transferred implementation and independently built and ran the risk verifier. The reviewer found no defect in cap accounting or atomic staging. Its report-fingerprint and wire-contract test finding was addressed before publication. It also found that the inherited quote reader could interpret a comma-separated market-status string as one enum value. This is an upstream eligibility issue, not a cap bypass: do not use this revision for decisions from untrusted quote input. The follow-up milestone tightens quote input parsing and exercises the command boundaries.

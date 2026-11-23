@@ -13,6 +13,8 @@ internal sealed record PaperAction(long Line, string Type, string Id, string Ord
 
 internal sealed record PaperScenario(string QuoteSha256, string[] Quotes, PaperAction[] Actions)
 {
+    internal string? ScenarioSha256 { get; init; }
+
     private const int ByteLimit = 1_048_576;
     private const int CountLimit = 1_000;
 
@@ -53,7 +55,10 @@ internal sealed record PaperScenario(string QuoteSha256, string[] Quotes, PaperA
                 throw new InvalidDataException("quoteCountLimit exceeded.");
             lines.Add(text);
         }
-        return new(digest, lines.ToArray(), actions.ToArray());
+        return new(digest, lines.ToArray(), actions.ToArray())
+        {
+            ScenarioSha256 = Convert.ToHexStringLower(SHA256.HashData(scenarioBytes))
+        };
     }
 
     internal static PaperAction ParseAction(JsonElement item)
@@ -84,12 +89,12 @@ internal sealed record PaperScenario(string QuoteSha256, string[] Quotes, PaperA
         return new(line, type, Identifier(item, "id"), Identifier(item, "orderId"), side, units);
     }
 
-    private static byte[] ReadBounded(string path, string marker)
+    internal static byte[] ReadBounded(string path, string marker, int limit = ByteLimit)
     {
         using var input = File.OpenRead(path);
-        var bytes = new byte[ByteLimit + 1];
+        var bytes = new byte[limit + 1];
         var length = input.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
-        if (length > ByteLimit)
+        if (length > limit)
             throw new InvalidDataException($"{marker} exceeded.");
         return bytes[..length];
     }
