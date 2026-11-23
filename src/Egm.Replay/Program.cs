@@ -12,11 +12,27 @@ const string riskUsage = "Usage: Egm.Replay risk-rehearsal <quotes.jsonl> --scen
 const string checkpointUsage = "Usage: Egm.Replay risk-checkpoint <quotes> --scenario <scenario> --policy <policy> --prefix <retained.jsonl> --max-quote-age-ms <positive integer>";
 const string resumeUsage = "Usage: Egm.Replay risk-resume <quotes> --scenario <scenario> --policy <policy> --prefix <retained.jsonl> --checkpoint <receipt.json> --max-quote-age-ms <positive integer>";
 const string drainUsage = "Usage: Egm.Replay drain-rehearsal <quotes> --scenario <scenario> --policy <policy> --after-actions <nonnegative integer> --max-quote-age-ms <positive integer>";
+const string studyUsage = "Usage: Egm.Replay strategy-study <synthetic-session-manifest.json>";
 
 if (args is ["--help"])
 {
     Console.WriteLine(usage);
     return 0;
+}
+
+if (args is ["strategy-study", var studyPath])
+{
+    try
+    {
+        StrategyStudy.Write(studyPath, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Strategy study failed: {error.Message}");
+        return 1;
+    }
 }
 
 if (args is ["cash-report", var ledgerPath])
@@ -146,7 +162,7 @@ switch (args)
         age = paperAge;
         break;
     default:
-        Console.Error.WriteLine(args.FirstOrDefault() switch { "paper" => paperUsage, "verify-ledger" => verifyUsage, "risk-rehearsal" => riskUsage, "drain-rehearsal" => drainUsage, _ => usage });
+        Console.Error.WriteLine(args.FirstOrDefault() switch { "paper" => paperUsage, "verify-ledger" => verifyUsage, "risk-rehearsal" => riskUsage, "drain-rehearsal" => drainUsage, "strategy-study" => studyUsage, _ => usage });
         return 2;
 }
 

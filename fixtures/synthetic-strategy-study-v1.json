@@ -1,0 +1,61 @@
+{"schemaVersion":1,"sessions":[
+{"id":"dev-rise","split":"dev","startAtUtc":"2026-01-05T14:30:00.000Z","quotes":[
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":1,"kind":"snapshot","eventAtUtc":"2026-01-05T14:30:00.000Z","receivedAtUtc":"2026-01-05T14:30:00.000Z","bid":99.98,"ask":100.0,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":2,"kind":"update","eventAtUtc":"2026-01-05T14:30:01.000Z","receivedAtUtc":"2026-01-05T14:30:01.000Z","bid":100.0,"ask":100.02,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":3,"kind":"update","eventAtUtc":"2026-01-05T14:30:02.000Z","receivedAtUtc":"2026-01-05T14:30:02.000Z","bid":100.02,"ask":100.04,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":4,"kind":"update","eventAtUtc":"2026-01-05T14:30:03.000Z","receivedAtUtc":"2026-01-05T14:30:03.000Z","bid":100.05,"ask":100.07,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":5,"kind":"update","eventAtUtc":"2026-01-05T14:30:04.000Z","receivedAtUtc":"2026-01-05T14:30:04.000Z","bid":100.07,"ask":100.09,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":6,"kind":"update","eventAtUtc":"2026-01-05T14:30:07.000Z","receivedAtUtc":"2026-01-05T14:30:07.000Z","bid":100.12,"ask":100.14,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":7,"kind":"update","eventAtUtc":"2026-01-05T14:30:08.000Z","receivedAtUtc":"2026-01-05T14:30:08.000Z","bid":100.16,"ask":100.18,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":8,"kind":"update","eventAtUtc":"2026-01-05T14:30:10.000Z","receivedAtUtc":"2026-01-05T14:30:10.000Z","bid":100.2,"ask":100.22,"marketStatus":"open"}
+]},
+{"id":"dev-gap","split":"dev","startAtUtc":"2026-01-05T14:30:15.000Z","quotes":[
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":1,"kind":"snapshot","eventAtUtc":"2026-01-05T14:30:15.000Z","receivedAtUtc":"2026-01-05T14:30:15.000Z","bid":100.0,"ask":100.02,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":2,"kind":"update","eventAtUtc":"2026-01-05T14:30:16.000Z","receivedAtUtc":"2026-01-05T14:30:16.000Z","bid":100.03,"ask":100.05,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":3,"kind":"update","eventAtUtc":"2026-01-05T14:30:17.000Z","receivedAtUtc":"2026-01-05T14:30:17.000Z","bid":100.07,"ask":100.09,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":4,"kind":"update","eventAtUtc":"2026-01-05T14:30:16.900Z","receivedAtUtc":"2026-01-05T14:30:17.200Z","bid":100.09,"ask":100.11,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":5,"kind":"update","eventAtUtc":"2026-01-05T14:30:19.000Z","receivedAtUtc":"2026-01-05T14:30:19.000Z","bid":100.11,"ask":100.13,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":6,"kind":"update","eventAtUtc":"2026-01-05T14:30:22.000Z","receivedAtUtc":"2026-01-05T14:30:22.000Z","bid":100.05,"ask":100.07,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":7,"kind":"update","eventAtUtc":"2026-01-05T14:30:24.000Z","receivedAtUtc":"2026-01-05T14:30:24.000Z","bid":100.0,"ask":100.02,"marketStatus":"open"}
+]},
+{"id":"eval-follow","split":"eval","startAtUtc":"2026-01-05T14:30:30.000Z","quotes":[
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":1,"kind":"snapshot","eventAtUtc":"2026-01-05T14:30:30.000Z","receivedAtUtc":"2026-01-05T14:30:30.000Z","bid":100.0,"ask":100.02,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":2,"kind":"update","eventAtUtc":"2026-01-05T14:30:31.000Z","receivedAtUtc":"2026-01-05T14:30:31.000Z","bid":100.01,"ask":100.03,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":3,"kind":"update","eventAtUtc":"2026-01-05T14:30:32.000Z","receivedAtUtc":"2026-01-05T14:30:32.000Z","bid":100.04,"ask":100.06,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":4,"kind":"update","eventAtUtc":"2026-01-05T14:30:33.000Z","receivedAtUtc":"2026-01-05T14:30:33.000Z","bid":100.07,"ask":100.09,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":5,"kind":"update","eventAtUtc":"2026-01-05T14:30:34.000Z","receivedAtUtc":"2026-01-05T14:30:34.000Z","bid":100.09,"ask":100.11,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":6,"kind":"update","eventAtUtc":"2026-01-05T14:30:36.000Z","receivedAtUtc":"2026-01-05T14:30:36.000Z","bid":100.08,"ask":100.1,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":7,"kind":"update","eventAtUtc":"2026-01-05T14:30:37.000Z","receivedAtUtc":"2026-01-05T14:30:37.000Z","bid":100.06,"ask":100.08,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":8,"kind":"update","eventAtUtc":"2026-01-05T14:30:38.000Z","receivedAtUtc":"2026-01-05T14:30:38.000Z","bid":100.11,"ask":100.13,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":9,"kind":"update","eventAtUtc":"2026-01-05T14:30:40.000Z","receivedAtUtc":"2026-01-05T14:30:40.000Z","bid":100.12,"ask":100.14,"marketStatus":"open"}
+]},
+{"id":"eval-chop","split":"eval","startAtUtc":"2026-01-05T14:30:45.000Z","quotes":[
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":1,"kind":"snapshot","eventAtUtc":"2026-01-05T14:30:45.000Z","receivedAtUtc":"2026-01-05T14:30:45.000Z","bid":100.0,"ask":100.02,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":2,"kind":"update","eventAtUtc":"2026-01-05T14:30:46.000Z","receivedAtUtc":"2026-01-05T14:30:46.000Z","bid":100.01,"ask":100.03,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":3,"kind":"update","eventAtUtc":"2026-01-05T14:30:47.000Z","receivedAtUtc":"2026-01-05T14:30:47.000Z","bid":100.0,"ask":100.02,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":4,"kind":"update","eventAtUtc":"2026-01-05T14:30:48.000Z","receivedAtUtc":"2026-01-05T14:30:48.000Z","bid":99.99,"ask":100.01,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":5,"kind":"update","eventAtUtc":"2026-01-05T14:30:49.000Z","receivedAtUtc":"2026-01-05T14:30:49.000Z","bid":100.0,"ask":100.02,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":6,"kind":"update","eventAtUtc":"2026-01-05T14:30:50.000Z","receivedAtUtc":"2026-01-05T14:30:50.000Z","bid":100.0,"ask":100.02,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":7,"kind":"update","eventAtUtc":"2026-01-05T14:30:52.000Z","receivedAtUtc":"2026-01-05T14:30:52.000Z","bid":99.98,"ask":100.0,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":8,"kind":"update","eventAtUtc":"2026-01-05T14:30:53.000Z","receivedAtUtc":"2026-01-05T14:30:53.000Z","bid":99.97,"ask":99.99,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":9,"kind":"update","eventAtUtc":"2026-01-05T14:30:56.000Z","receivedAtUtc":"2026-01-05T14:30:56.000Z","bid":100.02,"ask":100.04,"marketStatus":"open"}
+]},
+{"id":"eval-halt","split":"eval","startAtUtc":"2026-01-05T14:31:00.000Z","quotes":[
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":1,"kind":"snapshot","eventAtUtc":"2026-01-05T14:31:00.000Z","receivedAtUtc":"2026-01-05T14:31:00.000Z","bid":100.0,"ask":100.02,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":2,"kind":"update","eventAtUtc":"2026-01-05T14:31:01.000Z","receivedAtUtc":"2026-01-05T14:31:01.000Z","bid":100.02,"ask":100.04,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":3,"kind":"update","eventAtUtc":"2026-01-05T14:31:02.000Z","receivedAtUtc":"2026-01-05T14:31:02.000Z","bid":100.04,"ask":100.06,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":4,"kind":"update","eventAtUtc":"2026-01-05T14:31:03.000Z","receivedAtUtc":"2026-01-05T14:31:03.000Z","bid":100.06,"ask":100.08,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":5,"kind":"update","eventAtUtc":"2026-01-05T14:31:07.000Z","receivedAtUtc":"2026-01-05T14:31:07.000Z","bid":100.08,"ask":100.1,"marketStatus":"halted"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":6,"kind":"update","eventAtUtc":"2026-01-05T14:31:09.000Z","receivedAtUtc":"2026-01-05T14:31:09.000Z","bid":100.15,"ask":100.17,"marketStatus":"halted"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":7,"kind":"update","eventAtUtc":"2026-01-05T14:31:11.000Z","receivedAtUtc":"2026-01-05T14:31:11.000Z","bid":100.18,"ask":100.2,"marketStatus":"open"}
+]},
+{"id":"eval-expiry","split":"eval","startAtUtc":"2026-01-05T14:31:15.000Z","quotes":[
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":1,"kind":"snapshot","eventAtUtc":"2026-01-05T14:31:15.000Z","receivedAtUtc":"2026-01-05T14:31:15.000Z","bid":100.0,"ask":100.02,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":2,"kind":"update","eventAtUtc":"2026-01-05T14:31:16.000Z","receivedAtUtc":"2026-01-05T14:31:16.000Z","bid":100.02,"ask":100.04,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":3,"kind":"update","eventAtUtc":"2026-01-05T14:31:17.000Z","receivedAtUtc":"2026-01-05T14:31:17.000Z","bid":100.04,"ask":100.06,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":4,"kind":"update","eventAtUtc":"2026-01-05T14:31:16.950Z","receivedAtUtc":"2026-01-05T14:31:17.200Z","bid":100.06,"ask":100.08,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":5,"kind":"update","eventAtUtc":"2026-01-05T14:31:19.100Z","receivedAtUtc":"2026-01-05T14:31:19.100Z","bid":100.08,"ask":100.1,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":6,"kind":"update","eventAtUtc":"2026-01-05T14:31:23.500Z","receivedAtUtc":"2026-01-05T14:31:23.500Z","bid":100.2,"ask":100.22,"marketStatus":"open"},
+  {"schemaVersion":1,"source":"synthetic-strategy","instrument":"DEMO","sequence":7,"kind":"update","eventAtUtc":"2026-01-05T14:31:26.000Z","receivedAtUtc":"2026-01-05T14:31:26.000Z","bid":100.22,"ask":100.24,"marketStatus":"open"}
+]}
+]}

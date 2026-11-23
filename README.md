@@ -1,6 +1,6 @@
 # EGM intraday trading prototype
 
-The offline .NET 10 prototype validates synthetic quotes, replays scripted paper orders, reports cash movement, and verifies saved ledgers against their original inputs. Funded account balances, strategy evaluation, restart recovery and the desktop bridge are future work.
+The offline .NET 10 prototype validates synthetic quotes, replays scripted paper orders, reports cash movement, and verifies saved ledgers against their original inputs. A synthetic comparison and a report-reconstruction rehearsal are also available. Funded account balances, real strategy validation, operational recovery and the desktop bridge are future work.
 
 ## Getting started
 
@@ -120,3 +120,11 @@ At this cut the synthetic position holds two units with two more still reserved 
 ### What the offline checkpoint establishes
 
 The frozen fixtures exercise quote validation, order and cancellation races, unit exposure, cash movement, report reconstruction and one-way drain. They do **not** establish strategy performance, liquidity, service uptime, live restart, or broker connectivity. Before an economic comparison, freeze an instrument/session, decision and maximum hold horizon, data rights and as-of timestamps, fill/cost assumptions, and an evaluation protocol with no-trade and rules-only baselines. No broker or model credential is needed to make those choices.
+
+### Compare three rules on frozen synthetic sessions
+
+```sh
+dotnet run --project src/Egm.Replay -- strategy-study fixtures/synthetic-strategy-study-v1.json
+```
+
+The study compares no trade, fixed entry and a trailing bid signal on the same fixtures. It reports simulated bid/ask execution after fees and slippage, observed drawdown, and exposure left unresolved when no eligible exit exists. See the [frozen protocol](egm/strategy-comparison.md) and [verification with results](egm/strategy-comparison-evidence.md). This does not test profitability.
