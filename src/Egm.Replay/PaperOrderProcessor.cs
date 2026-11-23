@@ -24,10 +24,13 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger)
             var missing = scenario.Actions[processed];
             throw new InvalidDataException($"Action {missing.Id} refers to anchor {missing.Line} past EOF.");
         }
-        ledger.Complete(scenario, maxQuoteAgeMs, processed, fillCount, position, workingOrderId, orders.Values);
+        Complete(scenario, maxQuoteAgeMs, processed);
     }
 
-    private void Apply(PaperAction action, int index, QuoteAudit audit)
+    internal void Complete(PaperScenario scenario, int maxQuoteAgeMs, int processed) =>
+        ledger.Complete(scenario, maxQuoteAgeMs, processed, fillCount, position, workingOrderId, orders.Values);
+
+    internal void Apply(PaperAction action, int index, QuoteAudit audit)
     {
         orders.TryGetValue(action.OrderId, out var order);
         var key = (action.Operator, action.Id);

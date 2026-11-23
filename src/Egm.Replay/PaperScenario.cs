@@ -38,31 +38,11 @@ internal sealed record PaperScenario(string QuoteSha256, string[] Quotes, PaperA
         long previousLine = 0;
         foreach (var item in array.EnumerateArray())
         {
-            if (item.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException("Expected action object.");
-            var type = Text(item, "type");
-            string[] keys = type switch
-            {
-                "submit" => ["line", "type", "id", "orderId", "side", "units"],
-                "fill" => ["line", "type", "id", "orderId", "units"],
-                "requestCancel" or "confirmCancel" => ["line", "type", "id", "orderId"],
-                _ => throw new InvalidDataException("Unknown paper action type.")
-            };
-            RequireKeys(item, keys);
-            if (!IsInt(item.GetProperty("line"), out var line) || line < 1 || line < previousLine)
+            var action = ParseAction(item);
+            if (action.Line < previousLine)
                 throw new InvalidDataException("Invalid or decreasing action line.");
-            previousLine = line;
-            var side = type == "submit" ? Text(item, "side") : null;
-            if (side is not null and not ("buy" or "sell"))
-                throw new InvalidDataException("Invalid order side.");
-            int? units = null;
-            if (type is "submit" or "fill")
-            {
-                if (!IsInt(item.GetProperty("units"), out var quantity) || quantity is < 1 or > int.MaxValue)
-                    throw new InvalidDataException("Invalid paper units.");
-                units = (int)quantity;
-            }
-            actions.Add(new(line, type, Identifier(item, "id"), Identifier(item, "orderId"), side, units));
+            previousLine = action.Line;
+            actions.Add(action);
         }
 
         var lines = new List<string>();
@@ -74,6 +54,34 @@ internal sealed record PaperScenario(string QuoteSha256, string[] Quotes, PaperA
             lines.Add(text);
         }
         return new(digest, lines.ToArray(), actions.ToArray());
+    }
+
+    internal static PaperAction ParseAction(JsonElement item)
+    {
+        if (item.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Expected action object.");
+        var type = Text(item, "type");
+        string[] keys = type switch
+        {
+            "submit" => ["line", "type", "id", "orderId", "side", "units"],
+            "fill" => ["line", "type", "id", "orderId", "units"],
+            "requestCancel" or "confirmCancel" => ["line", "type", "id", "orderId"],
+            _ => throw new InvalidDataException("Unknown paper action type.")
+        };
+        RequireKeys(item, keys);
+        if (!IsInt(item.GetProperty("line"), out var line) || line < 1)
+            throw new InvalidDataException("Invalid or decreasing action line.");
+        var side = type == "submit" ? Text(item, "side") : null;
+        if (side is not null and not ("buy" or "sell"))
+            throw new InvalidDataException("Invalid order side.");
+        int? units = null;
+        if (type is "submit" or "fill")
+        {
+            if (!IsInt(item.GetProperty("units"), out var quantity) || quantity is < 1 or > int.MaxValue)
+                throw new InvalidDataException("Invalid paper units.");
+            units = (int)quantity;
+        }
+        return new(line, type, Identifier(item, "id"), Identifier(item, "orderId"), side, units);
     }
 
     private static byte[] ReadBounded(string path, string marker)

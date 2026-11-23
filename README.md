@@ -1,6 +1,6 @@
 # EGM intraday trading prototype
 
-The offline .NET 10 prototype has two modes. Quote replay checks synthetic market events and audits data readiness. Paper execution replays scripted orders, fills and cancellations against those quotes and records the resulting position. Cash accounting, strategy evaluation, restart recovery and the desktop bridge are future work.
+The offline .NET 10 prototype validates synthetic quotes, replays scripted paper orders against them, and reports cash movement from completed paper ledgers. Funded account balances, strategy evaluation, restart recovery and the desktop bridge are future work.
 
 ## Getting started
 
@@ -24,6 +24,18 @@ dotnet run --project src/Egm.Replay -- paper fixtures/synthetic-quotes.jsonl \
 The scenario opens one buy order, applies two partial fills around a cancellation request, cancels the balance and sells the held units. The output is a JSON Lines ledger with a completion row on success. Fixture quantities are scripted, paper buys use the ready ask, and sells use the ready bid. The 250 ms setting is specific to this fixture.
 
 Paper mode handles one fictional instrument, whole units, long-only positions and one working order. Each input can be at most 1 MiB, with up to 1,000 quote records and 1,000 actions. A business rejection appears in the ledger. Invalid input or a conflicting action ID produces a failure status and no completion row. See the [paper design](egm/paper-execution-simulator.md) and the [reproduction commands and checks](egm/paper_execution_evidence.md).
+
+### Report cash movement
+
+Save the completed paper ledger and pass it to the report command:
+
+```sh
+dotnet run --project src/Egm.Replay -- paper fixtures/synthetic-quotes.jsonl \
+  --scenario fixtures/synthetic-paper-scenario.json --max-quote-age-ms 250 > paper-ledger.jsonl
+dotnet run --project src/Egm.Replay -- cash-report paper-ledger.jsonl
+```
+
+The report checks the ledger before emitting gross buy cost, gross sell proceeds, net cash movement and the final position. It accepts at most 8 MiB, 1,000 action rows and one completion row. An incomplete or contradictory ledger exits with an error and no report. Prices come from the saved ledger, so the report cannot independently verify them against the source quotes. See the [cash report evidence](egm/cash_report_evidence.md).
 
 ### Replay contract
 

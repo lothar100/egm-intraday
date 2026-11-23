@@ -12,6 +12,20 @@ if (args is ["--help"])
     return 0;
 }
 
+if (args is ["cash-report", var ledgerPath])
+{
+    try
+    {
+        PaperCashReport.Write(ledgerPath, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+    {
+        Console.Error.WriteLine($"Cash report failed: {error.Message}");
+        return 1;
+    }
+}
+
 string? scenarioPath = null;
 string path;
 string age;
