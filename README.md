@@ -1,0 +1,44 @@
+# EGM intraday trading prototype
+
+The first component is an offline .NET 10 quote replay tool. It reads a local file of synthetic market events and emits a JSON Lines audit that shows whether each event is usable as input to a later paper strategy. The project currently ends at data validation. Paper fills, risk accounting, restart recovery and the desktop bridge are future work.
+
+## Getting started
+
+From this directory, with a .NET 10 SDK installed:
+
+```sh
+dotnet run --project src/Egm.Replay -- fixtures/synthetic-quotes.jsonl --max-quote-age-ms 250
+```
+
+The project uses the .NET standard library. The fixture's `250` ms limit exercises the age boundary and is required on the command line. It is a fixture setting only. The synthetic `DEMO` symbol has no connection to any instrument or provider.
+
+The exploratory scaffold built locally on Linux x64 with .NET SDK 10.0.401 and zero warnings. The fixture matched all 23 expected results in two runs with byte-identical output. Nine invalid input cases returned a failure status. See the [baseline evidence and reproduction commands](egm/replay_evidence.md).
+
+### Replay contract
+
+- Each line is a `schemaVersion: 1` record for one source and instrument. `sequence` is a positive number. `kind` is `snapshot` or `update`. Each record supplies a full bid, ask and `marketStatus` (`open`, `halted`, `closed` or `unknown`). See [the fixture](fixtures/synthetic-quotes.jsonl) for the full shape.
+- `eventAtUtc` is the source timestamp and `receivedAtUtc` is the recorded arrival timestamp. Both include an explicit UTC offset. Replay uses arrival order, with file order as the tie breaker. Quote age is measured at arrival. The command never advances replay time during a silent period.
+- A valid snapshot starts the stream. A gap or a changed payload at the current sequence requires a newer valid snapshot. Repeated current sequence and payload are classified as duplicates. Lower sequences are skipped and audited as out of order. The version 1 input format has no historical correction operation.
+- The audit has one row per decoded event and includes its input, line number, age limit and result. `entryDataReady` means the data gate passed. A malformed record, mixed stream, decreasing receive time or empty input ends the run with a nonzero exit code. Treat any audit from a failed run as partial.
+
+## Access checklist
+
+Public references checked November 23, 2026.
+
+| Part | Access status and next step |
+| --- | --- |
+| GitHub | Verified after the design review. GitHub identifies [`lothar100/egm-intraday`](https://github.com/lothar100/egm-intraday) as private. The authenticated connector returned `permissions.push: true` on November 23, 2026. |
+| Robinhood equities | Robinhood documents external agent authentication through Trading MCP. It says the connection can read across all Robinhood accounts and can place trades in the Agentic account. Confirm the acceptable account scope through the official onboarding flow. For a custom standalone bot, ask Robinhood whether the intended client and runtime require separate written consent under §29.1. [Onboarding](https://robinhood.com/us/en/support/articles/onboarding-an-external-agent/), [Customer Agreement](https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf) |
+| Robinhood crypto | Robinhood documents a separate Crypto Trading API with individual permissions for each key. A quote feasibility check would use a key scoped to **Read crypto quotes**. [Key setup and permissions](https://robinhood.com/us/en/support/articles/crypto-api/) |
+| Jev | Optional after the rules-only baseline. The direct TypeSafe route requires a console API key and supports pinned model IDs. Choose the provider and model ID and set a call budget before enabling requests. [TypeSafe setup](https://docs.typesafe.ai/introduction/quickstart), [model IDs](https://docs.typesafe.ai/models) |
+| Local replay and paper development | The synthetic fixture works with no external account, API key or hosting. A later replay with recorded data needs a local sample with permission to use it, documented timestamps and market state, and a selected instrument and session. |
+
+See the [Robinhood data access catalog](ACCESS.md) for documented tools, permission boundaries and the order of feasibility checks.
+
+GitHub setup passes when the returned owner and name match the destination, visibility is private, and the authenticated repository metadata shows `permissions.push: true`. Record a private repository with `permissions.push: false` as **private, no source write grant**, missing permission metadata as **permission unknown**, and an ambiguous 404 as **inaccessible, cause unverified**. Permission metadata confirms an available write grant. Branch rules and an actual publication result are separate.
+
+## Research handoff
+
+In `egm-intraday-trading-bundle.zip`, start with `README.md`, `concepts_brief.md`, `design-draft.md`, and `improvements/12-consolidation.md`. `improvements/01-broker-feasibility.md` and `improvements/07-broker-acceptance-matrix.md` cover broker access and evidence.
+
+The [Astra 6.2 milestone design](egm/offline-replay-and-access.md) is the design of record. The owner approved the corrections from the [consolidated Goldfish review](egm/consolidated_review_report.md). See [review verification](egm/review_verification.md) for the current status. A paper intent, fill and position ledger comes after quote replay. Decision-grade testing will need an agreed market/session, quote age budget, fill and cost assumptions, and risk limits.
