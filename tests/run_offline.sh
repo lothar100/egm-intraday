@@ -47,6 +47,7 @@ suite=(
     verify_snapshot_pipe
     verify_native_projection
     verify_native_stream
+    verify_mbp1_handoff
 )
 for source in tests/verify_*.py; do
     name=${source##*/}; name=${name%.py}
@@ -105,6 +106,7 @@ for tester in "${suite[@]}"; do
         verify_native_projection) python3 "tests/$tester.py" "$preview" "$d/omarchy-trace.json" \
             "$d/omarchy-native-plan.json" "$dest/gtk-symbols.json";;
         verify_native_stream) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-stream.json";;
+        verify_mbp1_handoff) python3 "tests/$tester.py" "$d/mbp1-handoff-diagnostic.json";;
         *) python3 "tests/$tester.py" "$dll";;
     esac
 done | tee "$dest/suites.log"

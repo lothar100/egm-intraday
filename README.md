@@ -193,3 +193,5 @@ The [optional read-only GTK launcher](egm/omarchy-native-projection.md) uses the
 The native preview can also show [updates from the finite synthetic pipe](egm/omarchy-native-pipe.md). The offline suite checks its models and close behavior without opening GTK; real Wayland visuals remain a separate local test.
 
 For Dot-specific operational evidence, see the [cross-invocation finite restart runbook](egm/dot-host-rehearsal.md). This verifies a retained synthetic checkpoint and a fresh process, not an always-on service.
+
+For an authorized **local historical file** handoff, the [MBP-1 sample protocol](egm/historical-sample-handoff.md) documents a narrow exact-integer CSV inspector. It separates provider capture time from local receipt, reports original-precision issues, and never runs the strategy or emits ready quotes.

@@ -15,3 +15,5 @@ Get approval first for one identified read-only market-data route and explicit b
 Astra review advised fail-closed suite discovery, package source isolation, stable hash artifacts separate from mutable logs, no-clobber evidence and an end-of-run pass marker.
 
 Cloud verification: two Linux runs with external network sockets denied, one from an unrelated working directory to a path with spaces and one using the default directory, produced identical manifests and verified 11/11 report files. The fixture suite was 11 at this checkpoint. A pre-existing symlink and repository-internal destination were refused. Using a deliberately failing local SDK stand-in did not create a PASS marker. A separate fresh-context Astra review confirmed that nested suite failures through the log pipeline fail closed and clarified the Python version required for UTC fixture parsing.
+
+The optional [MBP-1 handoff inspector](historical-sample-handoff.md) describes the smallest proposed file-only historical test and its explicit authorization/precision limits. Only synthetic stand-ins have been used.
