@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Local SDK only. Optionally specify a new evidence directory outside this checkout.
+set -euo pipefail
+umask 077
+export TZ=UTC LC_ALL=C DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+export DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 PYTHONDONTWRITEBYTECODE=1
+
+if [[ $# -gt 1 || ${1:-} == --help ]]; then
+    printf 'Usage: bash tests/run_offline.sh [new-evidence-directory]\n'
+    [[ $# -le 1 ]] && exit 0
+    exit 2
+fi
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+command -v dotnet >/dev/null || { echo 'Install/select a local .NET 10 SDK first.' >&2; exit 2; }
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
+    { echo 'Select Python 3.11 or later first.' >&2; exit 2; }
+if [[ $# -eq 1 ]]; then
+    parent=$(cd -- "$(dirname -- "$1")" && pwd -P)
+    dest="$parent/$(basename -- "$1")"
+    case "$dest" in "$root"|"$root"/*) echo 'Evidence must be outside the checkout.' >&2; exit 2;; esac
+    mkdir -- "$dest"  # Fail for any existing file, directory or symlink.
+else
+    parent=$(cd -- "${TMPDIR:-/tmp}" && pwd -P)
+    case "$parent" in "$root"|"$root"/*) echo 'Evidence must be outside the checkout.' >&2; exit 2;; esac
+    dest=$(mktemp -d "$parent/egm-offline.XXXXXXXX")
+fi
+printf 'Writing evidence in %s\n' "$dest"
+cd -- "$root"
+
+export DOTNET_CLI_HOME="$dest/cli-home" NUGET_PACKAGES="$dest/packages"
+export XDG_DATA_HOME="$dest/data" XDG_CONFIG_HOME="$dest/config" XDG_CACHE_HOME="$dest/cache" XDG_RUNTIME_DIR="$dest/run"
+mkdir -m 700 -- "$XDG_RUNTIME_DIR" "$dest/empty-feed" "$dest/reports"
+printf '%s\n' '<configuration><packageSources><clear /></packageSources><auditSources><clear /></auditSources></configuration>' > "$dest/NuGet.Config"
+dotnet --version > "$dest/sdk-version.txt"
+python3 --version > "$dest/python-version.txt"
+
+d="$dest/reports"
+exe=src/Egm.Replay/Egm.Replay.csproj
+suite=(
+    verify_quotes verify_paper verify_cash_report verify_ledger verify_risk_rehearsal
+    verify_quote_tokens verify_risk_restart verify_drain verify_strategy_study verify_capture_readiness verify_reconnect
+)
+for source in tests/verify_*.py; do
+    name=${source##*/}; name=${name%.py}
+    matched=false
+    for tester in "${suite[@]}"; do
+        [[ "$name" == "$tester" ]] && matched=true
+    done
+    if [[ "$matched" == false ]]; then
+        echo "Unregistered offline suite: $source" >&2
+        exit 1
+    fi
+done
+
+dotnet restore "$exe" --artifacts-path "$dest/build" --configfile "$dest/NuGet.Config" \
+    --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/restore.log"
+dotnet build "$exe" --configuration Release --no-restore --artifacts-path "$dest/build" \
+    --warnaserror -p:UseSharedCompilation=false | tee "$dest/build.log"
+dll="$dest/build/bin/Egm.Replay/release/Egm.Replay.dll"
+quotes=fixtures/synthetic-quotes.jsonl
+paper=fixtures/synthetic-paper-scenario.json
+risk=fixtures/synthetic-risk-scenario.json
+policy=fixtures/synthetic-risk-policy.json
+dotnet "$dll" "$quotes" --max-quote-age-ms 250 > "$d/utc.jsonl"
+TZ=America/New_York dotnet "$dll" "$quotes" --max-quote-age-ms 250 > "$d/new-york.jsonl"
+dotnet "$dll" paper "$quotes" --scenario "$paper" --max-quote-age-ms 250 > "$d/paper.jsonl"
+dotnet "$dll" cash-report "$d/paper.jsonl" > "$d/cash.json"
+dotnet "$dll" verify-ledger "$quotes" --scenario "$paper" --ledger "$d/paper.jsonl" --max-quote-age-ms 250 > "$d/ledger-receipt.json"
+dotnet "$dll" risk-rehearsal "$quotes" --scenario "$risk" --policy "$policy" --max-quote-age-ms 250 > "$d/risk.jsonl"
+dotnet "$dll" drain-rehearsal "$quotes" --scenario "$risk" --policy "$policy" --after-actions 3 --max-quote-age-ms 250 > "$d/drain.jsonl"
+dotnet "$dll" strategy-study fixtures/synthetic-strategy-study-v1.json > "$d/strategy.json"
+dotnet "$dll" capture-readiness fixtures/synthetic-capture-v1.json --max-quote-age-ms 250 > "$d/capture.json"
+dotnet "$dll" capture-readiness fixtures/synthetic-capture-missing-receipt-v1.json --max-quote-age-ms 250 > "$d/missing-receipt.json"
+dotnet "$dll" reconnect-rehearsal fixtures/synthetic-reconnect-before-v1.json fixtures/synthetic-reconnect-after-v1.json \
+    --boundary-at-utc 2026-01-05T14:30:01Z --max-quote-age-ms 250 > "$d/reconnect.json"
+mkdir -- "$dest/quote-cases"
+ln -s -- "$d/utc.jsonl" "$dest/quote-cases/utc.jsonl"
+ln -s -- "$d/new-york.jsonl" "$dest/quote-cases/new-york.jsonl"
+for tester in "${suite[@]}"; do
+    printf '\n== %s ==\n' "$tester"
+    case "$tester" in
+        verify_quotes) python3 "tests/$tester.py" "$dll" "$dest/quote-cases";;
+        verify_paper) python3 "tests/$tester.py" "$dll" "$d/paper.jsonl";;
+        *) python3 "tests/$tester.py" "$dll";;
+    esac
+done | tee "$dest/suites.log"
+(cd -- "$d" && sha256sum -- *.json *.jsonl) > "$dest/reports.sha256"
+printf 'PASS: %d synthetic suites; no real-market, brokerage, service or desktop verification.\n' "${#suite[@]}" > "$dest/PASS.pending"
+mv -- "$dest/PASS.pending" "$dest/PASS"
+cat -- "$dest/PASS"

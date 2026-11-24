@@ -147,3 +147,7 @@ dotnet run --project src/Egm.Replay -- reconnect-rehearsal \
 ```
 
 Only a valid new-epoch snapshot can restore readiness. Packet timing here is an observed synthetic receipt gap, not downtime or live latency. See the [reconnect evidence](egm/reconnect-rehearsal.md).
+
+### Run the complete offline acceptance suite
+
+Use the installed .NET 10 SDK and Python 3.11+: `bash tests/run_offline.sh`. Optionally pass a new evidence directory outside the checkout. A successful run includes a PASS marker and deterministic report hashes. The [runbook](egm/acceptance-runbook.md) separates this synthetic acceptance from licensed recorded-data replay and separately approved live timing tests.
