@@ -70,3 +70,13 @@ Before generating a key, identify an approved signer host and storage/injection 
 After separate approval, the owner controls the [official key setup](https://robinhood.com/us/en/support/articles/crypto-api/): generate a fresh Ed25519 key pair on the approved signer, keep its private seed there, and paste only the Base64-encoded raw public key into **Crypto account settings → Add key** on Robinhood web classic. Select only **Read crypto quotes**. Robinhood returns the API key, which also belongs only in the approved signer setup. Never paste either the API credential or private seed into chat. Do not copy/use the full trading example from the [API reference](https://docs.robinhood.com/crypto/trading/); it includes unrelated write operations. The public key is not the API key.
 
 A later explicitly authorized probe would use one chosen pair, one quote-only GET, record what the response actually supports and retain nothing beyond the agreed permissions. This is not a feed authorization, deployment plan or trading setup. No credential generation, sign-in, mutation or provider request occurred.
+
+## Optional local TLS wire verification (no network)
+
+```sh
+python3 -B tests/check_robinhood_quote_tls.py
+```
+
+This separate check uses Python/OpenSSL, the installed `cryptography` package and an anonymous Unix stream socket pair. Both endpoints are in the same process: there is no DNS, TCP dial, bind/listen, routing override or reachable port. Fresh synthetic certificate keys and a private test CA exist only during the check. TLS authenticates the fixed fixture hostname `egm-quote-fixture.invalid`, never the broker. The server observes the exact one signed-contract request line (including its query), with synthetic header values and the fixture Host; no response is relabeled as provider data and no header, certificate or body content is printed.
+
+Under one absolute monotonic deadline, the verifier exchanges actual TLS records and accepts a strict fixture-only HTTP/1.1 profile: successful status, one bounded Content-Length, uncompressed JSON, exact body and orderly closure. Tests reject untrusted or wrong-host certificates before sending the GET, redirects, malformed/duplicate framing, unexpected compression, truncation, oversized or trailing data, stalled handshakes and slowly arriving headers/bodies. This intentionally does not establish provider HTTP framing, DNS/TCP/proxy reachability, secure signing/launch on Codex Cloud or the provider's clock semantics. It is not an HTTP adapter for the pilot CLI.
