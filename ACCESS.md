@@ -105,7 +105,7 @@ Six record families are mapped across three sources checked November 23, 2026:
 
 ## Suggested order of access checks
 
-1. Identify whether Robinhood offers market-only permissions for the MCP route. If the provider only offers the broader access described in onboarding, review that permission with the user before account sign-in. For the direct Crypto API, the first data check can be scoped to quote and product reads.
+1. Do not connect the broad Trading MCP for a quote-only feasibility check. For the direct Crypto API, the first separately approved data check should use only **Read crypto quotes**; no product, account or trade permissions are needed for it.
 2. For the MCP route, if authorized, first inspect the available tool names and schemas with `tools/list`. This step establishes the interface exposed to this client. [MCP tools specification](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
 3. For each approved market data route, measure a small sample for source and receive timestamps, exchange/session coverage, bid and ask, size, gaps and reconnect behavior, provider throttling, quote age and response latency. Confirm storage and replay rights and document any unavailable fields. The current docs do not establish continuous sequenced updates or suitability for a seconds-to-minutes decision window.
 
