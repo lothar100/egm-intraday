@@ -9,7 +9,7 @@ internal sealed record NativeWindowPlan(int SchemaVersion, string Kind, string S
 
 internal static class NativePresentation
 {
-    internal static NativeWindowPlan Build(DesktopProjection model)
+    internal static NativeWindowPlan Build(DesktopProjection model, string? streamEnd = null)
     {
         var cursor = model.Cursor;
         var state = model.State;
@@ -23,7 +23,8 @@ internal static class NativePresentation
         string displayed = cursor.RunId ?? "none";
         string identity = $"Selected run: {model.SelectedRunId}\nDisplayed run: {displayed}\n" +
             $"Epoch: {cursor.Epoch ?? "none"}\nRevision: {cursor.Revision?.ToString(CultureInfo.InvariantCulture) ?? "none"}";
-        string prefix = $"{fixture}\n{status}\n\n";
+        string stream = streamEnd is null ? "" : $"\nLocal input ended: {streamEnd}";
+        string prefix = $"{fixture}\n{status}{stream}\n\n";
         string explorer = prefix + identity + (state is null ? "" :
             $"\nQuote SHA-256: {state.QuoteSha256}\nScenario SHA-256: {state.ScenarioSha256}");
         string paper = prefix + identity + (state is null ? "" : FormattableString.Invariant(

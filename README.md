@@ -189,3 +189,5 @@ The finite [snapshot pipe](egm/snapshot-pipe.md) sends actual paper snapshots fr
 ### Prepare a local Omarchy visual check
 
 The [optional read-only GTK launcher](egm/omarchy-native-projection.md) uses the same validated synthetic view data. The offline runner generates the native plan and checks library symbols without opening a display. Actual four-window behavior is still pending on a local Wayland session.
+
+The native preview can also show [updates from the finite synthetic pipe](egm/omarchy-native-pipe.md). The offline suite checks its models and close behavior without opening GTK; real Wayland visuals remain a separate local test.

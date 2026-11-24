@@ -4,13 +4,16 @@ using Egm.Snapshot;
 bool streamMode = args is ["--snapshot-stream", _];
 bool nativePlan = args is ["--native-plan", _];
 bool nativeRun = args is ["--gtk", _];
+bool nativeStream = args is ["--gtk-stream", _];
+bool nativeStreamPlan = args is ["--native-stream-plan", _] or ["--native-stream-plan", _, "--close-check"];
 bool nativeProbe = args is ["--gtk-probe"];
-if (!streamMode && !nativePlan && !nativeRun && !nativeProbe &&
+if (!streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan &&
     (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
     Console.Error.WriteLine("Usage: Egm.Omarchy.Preview <local-trace.json>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --snapshot-stream <selected-run-id>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-plan|--gtk <local-trace.json>");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --native-stream-plan|--gtk-stream <selected-run-id>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-probe");
     return args is ["--help"] ? 0 : 2;
 }
@@ -18,17 +21,24 @@ if (!streamMode && !nativePlan && !nativeRun && !nativeProbe &&
 try
 {
     if (streamMode) return Preview.ReadPipe(args[1], Console.OpenStandardInput(), Console.OpenStandardOutput());
+    if (nativeStreamPlan) return Preview.ReadNativePlan(args[1], Console.OpenStandardInput(),
+        Console.OpenStandardOutput(), args.Length == 3);
     if (nativeProbe)
     {
         Preview.Emit(GtkDesktop.Probe(), Console.OpenStandardOutput());
         return 0;
     }
-    if (nativeRun || nativePlan)
+    if (nativeRun || nativePlan || nativeStream)
     {
-        if (nativeRun && !GtkDesktop.HasDisplayEnvironment())
+        if ((nativeRun || nativeStream) && !GtkDesktop.HasDisplayEnvironment())
         {
             Console.Error.WriteLine("Native GTK needs a local Linux Wayland display; no GTK initialization was attempted.");
             return 3;
+        }
+        if (nativeStream)
+        {
+            var feed = new NativePipeFeed(args[1], Console.OpenStandardInput());
+            return GtkDesktop.Run(NativePresentation.Build(feed.Latest.Projection), feed);
         }
         _ = Preview.ParseTrace(args[1], out var presentation);
         var plan = NativePresentation.Build(presentation);
@@ -58,43 +68,50 @@ internal static class Preview
 
     internal static int ReadPipe(string run, Stream input, Stream stdout)
     {
-        var connection = new SnapshotView();
-        connection.Attach(run);
-        int frames = 0, applied = 0, repeats = 0, older = 0;
-        string endReason;
-        while (true)
-        {
-            if (frames == SnapshotFraming.MaximumSnapshots)
-            {
-                endReason = input.ReadByte() == -1 ? "endOfStream" : "frameCountLimit";
-                break;
-            }
-            var (status, bytes) = SnapshotFraming.Read(input);
-            if (status != FrameReadStatus.Message)
-            {
-                endReason = JsonNamingPolicy.CamelCase.ConvertName(status.ToString());
-                break;
-            }
-            ++frames;
-            var result = connection.Receive(connection.Request(), bytes!);
-            if (result == ReadDisposition.Applied) ++applied;
-            else if (result == ReadDisposition.Repeat) ++repeats;
-            else if (result == ReadDisposition.OlderRevision) ++older;
-            else { endReason = Name(result); break; }
-        }
-        connection.Disconnect();
-        bool complete = connection.Current?.Snapshot.State.Complete ?? false;
-        bool success = complete && endReason == "endOfStream";
+        var reader = new PipeViewReader(run, input);
+        while (reader.Next()) { }
         var report = new
         {
             schemaVersion = 1, kind = "omarchySnapshotPipe", source = "finiteLocalStdin", selectedRunId = run,
-            endReason, completeBeforeEnd = complete, frames, applied, repeats, older, cursor = Cursor(connection),
-            views = Project(connection, new HashSet<string>(Roles, StringComparer.Ordinal))
+            endReason = reader.EndReason, completeBeforeEnd = reader.Complete, frames = reader.Frames,
+            applied = reader.Applied, repeats = reader.Repeats, older = reader.Older, cursor = Cursor(reader.View),
+            views = Project(reader.View, new HashSet<string>(Roles, StringComparer.Ordinal))
         };
         Emit(report, stdout);
-        if (!success) Console.Error.WriteLine($"Snapshot stream lacked clean EOF after a completed state: {endReason}.");
-        return success ? 0 : 1;
+        if (!reader.Success) Console.Error.WriteLine($"Snapshot stream lacked clean EOF after a completed state: {reader.EndReason}.");
+        return reader.Success ? 0 : 1;
     }
+
+    internal static int ReadNativePlan(string run, Stream input, Stream stdout, bool closeCheck)
+    {
+        if (closeCheck)
+        {
+            var feed = new NativePipeFeed(run, input);
+            feed.Start();
+            NativeFeedUpdate before;
+            try { before = feed.WaitForFirstThenReading(TimeSpan.FromSeconds(5)); }
+            finally { feed.Stop(); }
+            var after = feed.Latest;
+            Emit(new
+            {
+                schemaVersion = 1, kind = "nativePipeCancellationCheck", before, after,
+                plan = NativePresentation.Build(after.Projection, after.EndReason)
+            }, stdout);
+            return after.EndReason == "cancelled" ? 0 : 1;
+        }
+        var reader = new PipeViewReader(run, input);
+        var updates = new List<NativePlanStep> { new(reader.Frames, NativePresentation.Build(reader.Projection)) };
+        while (reader.Next())
+            updates.Add(new(reader.Frames, NativePresentation.Build(reader.Projection)));
+        Emit(new
+        {
+            schemaVersion = 1, kind = "nativePipeWindowPlans", endReason = reader.EndReason,
+            completeBeforeEnd = reader.Complete, updates, finalPlan = NativePresentation.Build(reader.Projection, reader.EndReason)
+        }, stdout);
+        return reader.Success ? 0 : 1;
+    }
+
+    private sealed record NativePlanStep(int FramesRead, NativeWindowPlan Plan);
 
     internal static void Write(string path, Stream stdout) => Emit(ParseTrace(path, out _), stdout);
 
@@ -193,7 +210,7 @@ internal static class Preview
     private static string Status(SnapshotView view) => view.Current is null ? "noSnapshot" :
         view.Stale ? "staleLastKnown" : "validatedSnapshot";
 
-    private static PresentedCursor Cursor(SnapshotView view) => new(
+    internal static PresentedCursor Cursor(SnapshotView view) => new(
         Status(view), view.Current?.Snapshot.RunId, view.Current?.Snapshot.Epoch,
         view.Current?.Snapshot.Revision, view.Current?.SnapshotSha256);
 

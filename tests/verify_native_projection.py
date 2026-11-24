@@ -74,7 +74,7 @@ def verify(preview, source, work, evidence=None, probe_out=None):
         check(r.returncode==3 and not r.stdout and b"no GTK initialization" in r.stderr,r)
     abi,abi_bytes=good("--gtk-probe")
     check(abi["kind"]=="gtk3SymbolProbe" and abi["displayInitialized"] is False and
-          [l["library"] for l in abi["libraries"]]==["libgtk-3.so.0","libgobject-2.0.so.0","libgdk-3.so.0"] and
+          [l["library"] for l in abi["libraries"]]==["libgtk-3.so.0","libgobject-2.0.so.0","libgdk-3.so.0","libglib-2.0.so.0"] and
           abi["exportsAvailable"]==all(x["loadable"] and not x["missingExports"] for x in abi["libraries"]),
           "Probe reported fake visual behavior or invalid dependencies")
     if evidence:

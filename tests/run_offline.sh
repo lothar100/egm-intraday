@@ -46,6 +46,7 @@ suite=(
     verify_omarchy_preview
     verify_snapshot_pipe
     verify_native_projection
+    verify_native_stream
 )
 for source in tests/verify_*.py; do
     name=${source##*/}; name=${name%.py}
@@ -103,6 +104,7 @@ for tester in "${suite[@]}"; do
         verify_snapshot_pipe) python3 "tests/$tester.py" "$dll" "$preview" "$d/snapshot-pipe.json";;
         verify_native_projection) python3 "tests/$tester.py" "$preview" "$d/omarchy-trace.json" \
             "$d/omarchy-native-plan.json" "$dest/gtk-symbols.json";;
+        verify_native_stream) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-stream.json";;
         *) python3 "tests/$tester.py" "$dll";;
     esac
 done | tee "$dest/suites.log"
