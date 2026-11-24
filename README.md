@@ -151,3 +151,15 @@ Only a valid new-epoch snapshot can restore readiness. Packet timing here is an 
 ### Run the complete offline acceptance suite
 
 Use the installed .NET 10 SDK and Python 3.11+: `bash tests/run_offline.sh`. Optionally pass a new evidence directory outside the checkout. A successful run includes a PASS marker and deterministic report hashes. The [runbook](egm/acceptance-runbook.md) separates this synthetic acceptance from licensed recorded-data replay and separately approved live timing tests.
+
+### Dot cloud paper engine and Omarchy client
+
+[The roadmap](egm/dot-cloud-omarchy-roadmap.md) records Dot as the chosen engine target and Omarchy/Hyprland as a separate native client. Try the first **read-only, portless** snapshot rehearsal:
+
+```sh
+dotnet run --project src/Egm.Replay -- snapshot-rehearsal fixtures/synthetic-quotes.jsonl \
+  --scenario fixtures/synthetic-risk-scenario.json --policy fixtures/synthetic-risk-policy.json \
+  --max-quote-age-ms 250
+```
+
+Four conceptual readers consume one frozen paper run's projections. A disconnected reader shows stale last-known state and must reconnect before accepting a new authority epoch. No service or real desktop was started.
