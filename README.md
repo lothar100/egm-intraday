@@ -195,3 +195,5 @@ The native preview can also show [updates from the finite synthetic pipe](egm/om
 For Dot-specific operational evidence, see the [cross-invocation finite restart runbook](egm/dot-host-rehearsal.md). This verifies a retained synthetic checkpoint and a fresh process, not an always-on service.
 
 For an authorized **local historical file** handoff, the [MBP-1 sample protocol](egm/historical-sample-handoff.md) documents a narrow exact-integer CSV inspector. It separates provider capture time from local receipt, reports original-precision issues, and never runs the strategy or emits ready quotes.
+
+Robinhood is the current preferred provider for a future quote-only feasibility check. The [Robinhood Crypto API fixture contract](egm/robinhood-crypto-quote-fixture.md) exercises both documented best-price shapes offline, without signing, credentials, account access or orders. The narrower Crypto API quote scope is distinct from Trading MCP.
