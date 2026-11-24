@@ -163,3 +163,13 @@ dotnet run --project src/Egm.Replay -- snapshot-rehearsal fixtures/synthetic-quo
 ```
 
 Four conceptual readers consume one frozen paper run's projections. A disconnected reader shows stale last-known state and must reconnect before accepting a new authority epoch. No service or real desktop was started.
+
+### Rehearse incremental engine progress without a client
+
+```sh
+dotnet run --project src/Egm.Replay -- engine-rehearsal fixtures/synthetic-quotes.jsonl \
+  --scenario fixtures/synthetic-risk-scenario.json --policy fixtures/synthetic-risk-policy.json \
+  --max-quote-age-ms 250
+```
+
+This portless test advances the actual paper engine while a simulated observer is detached. Late errors leave the last good revision stale, not completed. See the [contract and evidence](egm/incremental-engine-rehearsal.md). It does not run an always-on Dot service.

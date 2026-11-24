@@ -16,6 +16,7 @@ const string studyUsage = "Usage: Egm.Replay strategy-study <synthetic-session-m
 const string captureUsage = "Usage: Egm.Replay capture-readiness <local-capture.json> --max-quote-age-ms <positive integer>";
 const string reconnectUsage = "Usage: Egm.Replay reconnect-rehearsal <pre.json> <post.json> --boundary-at-utc <UTC> --max-quote-age-ms <positive integer>";
 const string snapshotUsage = "Usage: Egm.Replay snapshot-rehearsal <quotes> --scenario <scenario> --policy <policy> --max-quote-age-ms <positive integer>";
+const string engineUsage = "Usage: Egm.Replay engine-rehearsal <quotes> --scenario <scenario> --policy <policy> --max-quote-age-ms <positive integer>";
 
 if (args is ["--help"])
 {
@@ -160,6 +161,27 @@ if (args is ["snapshot-rehearsal", var sq, "--scenario", var ss, "--policy", var
     }
 }
 
+if (args is ["engine-rehearsal", var eq, "--scenario", var es, "--policy", var ep, "--max-quote-age-ms", var ea])
+{
+    if (!int.TryParse(ea, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) || limit <= 0)
+    {
+        Console.Error.WriteLine(engineUsage);
+        return 2;
+    }
+    try
+    {
+        if (IncrementalRehearsal.Write(eq, es, ep, limit, Console.OpenStandardOutput())) return 0;
+        Console.Error.WriteLine("Engine rehearsal faulted; stdout contains prior validated checkpoints only.");
+        return 1;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Engine rehearsal failed: {error.Message}");
+        return 1;
+    }
+}
+
 if (args is ["drain-rehearsal", var dq, "--scenario", var ds, "--policy", var dp, "--after-actions", var cut,
              "--max-quote-age-ms", var da])
 {
@@ -226,7 +248,7 @@ switch (args)
         age = paperAge;
         break;
     default:
-        Console.Error.WriteLine(args.FirstOrDefault() switch { "paper" => paperUsage, "verify-ledger" => verifyUsage, "risk-rehearsal" => riskUsage, "drain-rehearsal" => drainUsage, "strategy-study" => studyUsage, "capture-readiness" => captureUsage, "reconnect-rehearsal" => reconnectUsage, "snapshot-rehearsal" => snapshotUsage, _ => usage });
+        Console.Error.WriteLine(args.FirstOrDefault() switch { "paper" => paperUsage, "verify-ledger" => verifyUsage, "risk-rehearsal" => riskUsage, "drain-rehearsal" => drainUsage, "strategy-study" => studyUsage, "capture-readiness" => captureUsage, "reconnect-rehearsal" => reconnectUsage, "snapshot-rehearsal" => snapshotUsage, "engine-rehearsal" => engineUsage, _ => usage });
         return 2;
 }
 

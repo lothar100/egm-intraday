@@ -14,6 +14,13 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
 
     public void Run(PaperScenario scenario, QuoteReplayReader reader, int maxQuoteAgeMs, DrainBoundary? drain = null)
     {
+        foreach (var _ in Steps(scenario, reader, maxQuoteAgeMs, drain)) { }
+    }
+
+    // False: one action fully applied. True: the entire quote/scenario run validated and completed.
+    internal IEnumerable<bool> Steps(PaperScenario scenario, QuoteReplayReader reader, int maxQuoteAgeMs,
+        DrainBoundary? drain = null)
+    {
         int processed = 0;
         if (drain is not null && (drain.AfterActions < 0 || drain.AfterActions > scenario.Actions.Length))
             throw new InvalidDataException("drainBoundary: expected a cut between zero and the scenario action count.");
@@ -25,6 +32,7 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
                 Apply(scenario.Actions[processed], processed + 1, audit);
                 processed++;
                 if (drain?.AfterActions == processed) StartDrain(drain);
+                yield return false;
             }
         }
         if (processed != scenario.Actions.Length)
@@ -33,6 +41,7 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
             throw new InvalidDataException($"Action {missing.Id} refers to anchor {missing.Line} past EOF.");
         }
         Complete(scenario, maxQuoteAgeMs, processed);
+        yield return true;
     }
 
     private void StartDrain(DrainBoundary drain)

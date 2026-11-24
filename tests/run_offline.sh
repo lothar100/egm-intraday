@@ -40,6 +40,7 @@ suite=(
     verify_quotes verify_paper verify_cash_report verify_ledger verify_risk_rehearsal
     verify_quote_tokens verify_risk_restart verify_drain verify_strategy_study verify_capture_readiness verify_reconnect
     verify_snapshot_bridge
+    verify_incremental_engine
 )
 for source in tests/verify_*.py; do
     name=${source##*/}; name=${name%.py}
@@ -75,6 +76,7 @@ dotnet "$dll" capture-readiness fixtures/synthetic-capture-missing-receipt-v1.js
 dotnet "$dll" reconnect-rehearsal fixtures/synthetic-reconnect-before-v1.json fixtures/synthetic-reconnect-after-v1.json \
     --boundary-at-utc 2026-01-05T14:30:01Z --max-quote-age-ms 250 > "$d/reconnect.json"
 dotnet "$dll" snapshot-rehearsal "$quotes" --scenario "$risk" --policy "$policy" --max-quote-age-ms 250 > "$d/snapshot.json"
+dotnet "$dll" engine-rehearsal "$quotes" --scenario "$risk" --policy "$policy" --max-quote-age-ms 250 > "$d/incremental.json"
 mkdir -- "$dest/quote-cases"
 ln -s -- "$d/utc.jsonl" "$dest/quote-cases/utc.jsonl"
 ln -s -- "$d/new-york.jsonl" "$dest/quote-cases/new-york.jsonl"

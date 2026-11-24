@@ -40,12 +40,7 @@ internal class RiskRehearsal(TextWriter output, int cap) : PaperLedger(output)
     public static void Run(string quotes, string scenarioPath, string policyPath, int age,
         QuoteReplayReader reader, Stream destination, int? drainAfter = null)
     {
-        var policy = RiskPolicy.Load(policyPath);
-        var scenario = PaperScenario.Load(quotes, scenarioPath);
-        if (policy.QuoteSha256 != scenario.QuoteSha256)
-            throw new InvalidDataException("policyQuoteHash mismatch.");
-        if (policy.ScenarioSha256 != scenario.ScenarioSha256)
-            throw new InvalidDataException("policyScenarioHash mismatch.");
+        var (scenario, policy) = LoadPinned(quotes, scenarioPath, policyPath);
 
         using var buffer = new MemoryStream();
         using (var writer = new StreamWriter(buffer, new UTF8Encoding(false), leaveOpen: true))
@@ -58,6 +53,17 @@ internal class RiskRehearsal(TextWriter output, int cap) : PaperLedger(output)
         }
         buffer.Position = 0;
         buffer.CopyTo(destination);
+    }
+
+    internal static (PaperScenario Scenario, RiskPolicy Policy) LoadPinned(string quotes, string scenarioPath, string policyPath)
+    {
+        var policy = RiskPolicy.Load(policyPath);
+        var scenario = PaperScenario.Load(quotes, scenarioPath);
+        if (policy.QuoteSha256 != scenario.QuoteSha256)
+            throw new InvalidDataException("policyQuoteHash mismatch.");
+        if (policy.ScenarioSha256 != scenario.ScenarioSha256)
+            throw new InvalidDataException("policyScenarioHash mismatch.");
+        return (scenario, policy);
     }
 
     public override void Action(int index, PaperAction action, QuoteAudit audit, string outcome, string? reason,
