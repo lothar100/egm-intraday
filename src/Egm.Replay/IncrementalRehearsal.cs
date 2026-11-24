@@ -37,6 +37,13 @@ internal sealed class IncrementalRiskAuthority : IDisposable
 
     internal byte[]? Read() => faulted ? null : SnapshotCodec.Encode(Current);
 
+    internal void RebindEpoch(string epoch)
+    {
+        if (faulted || Current.State.Complete || !SnapshotCodec.IsId(epoch) || epoch == Current.Epoch)
+            throw new InvalidDataException("Cannot switch the current replay epoch.");
+        Current = Current with { Epoch = epoch };
+    }
+
     internal EngineStep Advance()
     {
         if (faulted || Current.State.Complete) return EngineStep.Terminal;
@@ -48,7 +55,7 @@ internal sealed class IncrementalRiskAuthority : IDisposable
                 throw new InvalidDataException("Unexpected incremental replay boundary.");
             // Commit only after the iterator step returned successfully. A conflict may already have
             // written a diagnostic row into the private staged ledger before throwing.
-            Current = next;
+            Current = next with { Epoch = Current.Epoch };
             if (!Current.State.Complete) return EngineStep.ActionPublished;
             steps.Dispose();
             return EngineStep.Completed;

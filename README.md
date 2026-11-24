@@ -173,3 +173,7 @@ dotnet run --project src/Egm.Replay -- engine-rehearsal fixtures/synthetic-quote
 ```
 
 This portless test advances the actual paper engine while a simulated observer is detached. Late errors leave the last good revision stale, not completed. See the [contract and evidence](egm/incremental-engine-rehearsal.md). It does not run an always-on Dot service.
+
+### Rebuild a saved engine checkpoint in a new process
+
+See the [engine restart contract](egm/incremental-engine-restart.md) for `engine-checkpoint` and `engine-resume`. A receipt pins the exact processed prefix of the frozen paper run. Restart rebuilds that prefix in a fresh process, then advances under a new snapshot epoch without trusting saved holdings. This is not an operational recovery guarantee.

@@ -41,6 +41,7 @@ suite=(
     verify_quote_tokens verify_risk_restart verify_drain verify_strategy_study verify_capture_readiness verify_reconnect
     verify_snapshot_bridge
     verify_incremental_engine
+    verify_engine_checkpoint
 )
 for source in tests/verify_*.py; do
     name=${source##*/}; name=${name%.py}
@@ -77,6 +78,10 @@ dotnet "$dll" reconnect-rehearsal fixtures/synthetic-reconnect-before-v1.json fi
     --boundary-at-utc 2026-01-05T14:30:01Z --max-quote-age-ms 250 > "$d/reconnect.json"
 dotnet "$dll" snapshot-rehearsal "$quotes" --scenario "$risk" --policy "$policy" --max-quote-age-ms 250 > "$d/snapshot.json"
 dotnet "$dll" engine-rehearsal "$quotes" --scenario "$risk" --policy "$policy" --max-quote-age-ms 250 > "$d/incremental.json"
+dotnet "$dll" engine-checkpoint "$quotes" --scenario "$risk" --policy "$policy" --after-actions 4 \
+    --max-quote-age-ms 250 > "$d/engine-checkpoint.json"
+dotnet "$dll" engine-resume "$quotes" --scenario "$risk" --policy "$policy" --checkpoint "$d/engine-checkpoint.json" \
+    --restart-epoch incremental-restored-epoch --max-quote-age-ms 250 > "$d/engine-resume.json"
 mkdir -- "$dest/quote-cases"
 ln -s -- "$d/utc.jsonl" "$dest/quote-cases/utc.jsonl"
 ln -s -- "$d/new-york.jsonl" "$dest/quote-cases/new-york.jsonl"
