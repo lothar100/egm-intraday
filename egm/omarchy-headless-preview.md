@@ -1,6 +1,6 @@
 # Preview the native client's read-only view models without a display
 
-The standalone .NET 10 executable `Egm.Omarchy.Preview` is an engineering client, not a GTK window or network service. It references only the portable `Egm.Snapshot` library: the same strict snapshot codec, canonical content digest and stale/epoch/request cursor used by the engine tests. It has no dependency on the engine assembly, command capability, HTTP client, socket, account or display. The earlier GTK source contributes the four independent role ideas; no transport, bearer/control token, native code or journal was copied.
+This page covers the headless mode of `Egm.Omarchy.Preview`. That mode starts no GTK window or network service. The optional local native mode is documented in the [GTK acceptance runbook](omarchy-native-projection.md). It references only the portable `Egm.Snapshot` library: the same strict snapshot codec, canonical content digest and stale/epoch/request cursor used by the engine tests. It has no dependency on the engine assembly, command capability, HTTP client, socket, account or display for headless runs. The earlier GTK source contributes the four independent role ideas; no transport, bearer/control token or journal was copied.
 
 Use the standard Linux evidence runner: `bash tests/run_offline.sh`. It uses actual frame bytes from separately invoked synthetic engine rehearsal and engine resume, exercises the standalone preview, and leaves `reports/omarchy-trace.json` and `reports/omarchy-preview.json`. To replay the saved trace manually:
 

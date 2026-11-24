@@ -34,3 +34,5 @@ The follow-on [incremental paper-engine rehearsal](incremental-engine-rehearsal.
 The [incremental restart rehearsal](incremental-engine-restart.md) additionally recovers a verified action prefix in a separate local process with a fresh fixture epoch. It is not storage or runtime recovery across Dot tasks.
 
 The standalone [headless Omarchy preview](omarchy-headless-preview.md) now consumes actual versioned producer frames with a shared package-free codec/cursor and shows the data and stale behavior for the four planned views. It does not verify real GTK or a Dot connection.
+
+The optional [GTK native projection](omarchy-native-projection.md) uses actual validated fixture data and provides four fresh independent view roles and local navigation. Managed plan and ABI symbol checks passed without initializing a display; local Wayland window behavior still needs its own acceptance.

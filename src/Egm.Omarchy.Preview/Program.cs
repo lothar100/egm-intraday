@@ -2,16 +2,40 @@ using System.Text.Json;
 using Egm.Snapshot;
 
 bool streamMode = args is ["--snapshot-stream", _];
-if (!streamMode && (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
+bool nativePlan = args is ["--native-plan", _];
+bool nativeRun = args is ["--gtk", _];
+bool nativeProbe = args is ["--gtk-probe"];
+if (!streamMode && !nativePlan && !nativeRun && !nativeProbe &&
+    (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
     Console.Error.WriteLine("Usage: Egm.Omarchy.Preview <local-trace.json>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --snapshot-stream <selected-run-id>");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --native-plan|--gtk <local-trace.json>");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-probe");
     return args is ["--help"] ? 0 : 2;
 }
 
 try
 {
     if (streamMode) return Preview.ReadPipe(args[1], Console.OpenStandardInput(), Console.OpenStandardOutput());
+    if (nativeProbe)
+    {
+        Preview.Emit(GtkDesktop.Probe(), Console.OpenStandardOutput());
+        return 0;
+    }
+    if (nativeRun || nativePlan)
+    {
+        if (nativeRun && !GtkDesktop.HasDisplayEnvironment())
+        {
+            Console.Error.WriteLine("Native GTK needs a local Linux Wayland display; no GTK initialization was attempted.");
+            return 3;
+        }
+        _ = Preview.ParseTrace(args[1], out var presentation);
+        var plan = NativePresentation.Build(presentation);
+        if (nativeRun) return GtkDesktop.Run(plan);
+        Preview.Emit(plan, Console.OpenStandardOutput());
+        return 0;
+    }
     Preview.Write(args[0], Console.OpenStandardOutput());
     return 0;
 }
@@ -25,7 +49,12 @@ catch (Exception error) when (error is IOException or UnauthorizedAccessExceptio
 internal static class Preview
 {
     private const int TraceByteLimit = 256 * 1024;
-    private static readonly string[] Roles = ["explorer", "paper", "detail", "liveDisabled"];
+    internal static readonly string[] Roles = ["explorer", "paper", "detail", "liveDisabled"];
+    internal static void Emit(object report, Stream stdout)
+    {
+        stdout.Write(JsonSerializer.SerializeToUtf8Bytes(report, SnapshotCodec.Json));
+        stdout.WriteByte((byte)'\n');
+    }
 
     internal static int ReadPipe(string run, Stream input, Stream stdout)
     {
@@ -62,13 +91,14 @@ internal static class Preview
             endReason, completeBeforeEnd = complete, frames, applied, repeats, older, cursor = Cursor(connection),
             views = Project(connection, new HashSet<string>(Roles, StringComparer.Ordinal))
         };
-        stdout.Write(JsonSerializer.SerializeToUtf8Bytes(report, SnapshotCodec.Json));
-        stdout.WriteByte((byte)'\n');
+        Emit(report, stdout);
         if (!success) Console.Error.WriteLine($"Snapshot stream lacked clean EOF after a completed state: {endReason}.");
         return success ? 0 : 1;
     }
 
-    internal static void Write(string path, Stream stdout)
+    internal static void Write(string path, Stream stdout) => Emit(ParseTrace(path, out _), stdout);
+
+    internal static object ParseTrace(string path, out DesktopProjection presentation)
     {
         var bytes = new byte[TraceByteLimit + 1];
         using var file = File.OpenRead(path);
@@ -145,15 +175,13 @@ internal static class Preview
             }
         }
 
-        var result = new
+        presentation = new(selectedRun!, Cursor(connection), connection.Current?.Snapshot.State);
+        return new
         {
             schemaVersion = 1, kind = "omarchyHeadlessPreview", source = "offlineTrace",
             buttonsAvailable = false, selectedRunId = selectedRun, traceSha256 = SnapshotCodec.Hash(bytes.AsSpan(0, n)),
             steps, views = Project(connection, open)
         };
-        stdout.Write(JsonSerializer.SerializeToUtf8Bytes(result, SnapshotCodec.Json));
-        stdout.WriteByte((byte)'\n');
-
         ReadTicket Take(string label) => tickets.Remove(label, out var ticket) ? ticket :
             throw new InvalidDataException("Delivery does not match a pending request label.");
     }
@@ -165,11 +193,9 @@ internal static class Preview
     private static string Status(SnapshotView view) => view.Current is null ? "noSnapshot" :
         view.Stale ? "staleLastKnown" : "validatedSnapshot";
 
-    private static object Cursor(SnapshotView view) => new
-    {
-        status = Status(view), runId = view.Current?.Snapshot.RunId, epoch = view.Current?.Snapshot.Epoch,
-        revision = view.Current?.Snapshot.Revision, snapshotSha256 = view.Current?.SnapshotSha256
-    };
+    private static PresentedCursor Cursor(SnapshotView view) => new(
+        Status(view), view.Current?.Snapshot.RunId, view.Current?.Snapshot.Epoch,
+        view.Current?.Snapshot.Revision, view.Current?.SnapshotSha256);
 
     private static object[] Project(SnapshotView view, HashSet<string> open)
     {

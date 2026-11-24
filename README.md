@@ -185,3 +185,7 @@ The standalone [headless preview](egm/omarchy-headless-preview.md) takes real ve
 ### Send the synthetic snapshot stream through a real local pipe
 
 The finite [snapshot pipe](egm/snapshot-pipe.md) sends actual paper snapshots from the engine process to the standalone preview over stdin/stdout. This exercises real EOF and framing without opening a port. The offline runner verifies both executables and preserves the JSON report.
+
+### Prepare a local Omarchy visual check
+
+The [optional read-only GTK launcher](egm/omarchy-native-projection.md) uses the same validated synthetic view data. The offline runner generates the native plan and checks library symbols without opening a display. Actual four-window behavior is still pending on a local Wayland session.
