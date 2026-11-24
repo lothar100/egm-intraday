@@ -1,0 +1,4 @@
+{"schemaVersion":1,"captureId":"before-epoch","source":"synthetic","instrument":"DEMO","origin":"syntheticStandIn","provenance":{"reference":"Frozen synthetic reconnect packet trace","replayRights":"syntheticFixture","sequenceBasis":"perInstrumentContiguous","snapshotBasis":"sourceDeclared","eventClock":"syntheticUtc","receiptClock":"syntheticUtc","clockRelation":"declaredComparableUtc"},"quotes":[
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":100,"kind":"snapshot","eventAtUtc":"2026-01-05T14:30:00.100Z","receivedAtUtc":"2026-01-05T14:30:00.120Z","bid":100,"ask":100.02,"marketStatus":"open"},
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":101,"kind":"update","eventAtUtc":"2026-01-05T14:30:00.200Z","receivedAtUtc":"2026-01-05T14:30:00.250Z","bid":100,"ask":100.02,"marketStatus":"open"}
+]}

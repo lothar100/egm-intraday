@@ -137,3 +137,13 @@ dotnet run --project src/Egm.Replay -- capture-readiness fixtures/synthetic-capt
 ```
 
 The first fixture revisits the 23 original quotes; the second has no receipt timestamps and cannot replay. A provider's capture clock is a separate diagnostic, not the bot's receipt clock. The [capture format and evidence](egm/capture-readiness.md) describe clock, permissions and sequence declarations; the report does not authenticate those declarations.
+
+### Rehearse a quote reconnect offline
+
+```sh
+dotnet run --project src/Egm.Replay -- reconnect-rehearsal \
+  fixtures/synthetic-reconnect-before-v1.json fixtures/synthetic-reconnect-after-v1.json \
+  --boundary-at-utc 2026-01-05T14:30:01Z --max-quote-age-ms 250
+```
+
+Only a valid new-epoch snapshot can restore readiness. Packet timing here is an observed synthetic receipt gap, not downtime or live latency. See the [reconnect evidence](egm/reconnect-rehearsal.md).
