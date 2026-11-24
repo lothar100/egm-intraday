@@ -36,12 +36,14 @@ python3 --version > "$dest/python-version.txt"
 
 d="$dest/reports"
 exe=src/Egm.Replay/Egm.Replay.csproj
+preview_project=src/Egm.Omarchy.Preview/Egm.Omarchy.Preview.csproj
 suite=(
     verify_quotes verify_paper verify_cash_report verify_ledger verify_risk_rehearsal
     verify_quote_tokens verify_risk_restart verify_drain verify_strategy_study verify_capture_readiness verify_reconnect
     verify_snapshot_bridge
     verify_incremental_engine
     verify_engine_checkpoint
+    verify_omarchy_preview
 )
 for source in tests/verify_*.py; do
     name=${source##*/}; name=${name%.py}
@@ -60,6 +62,11 @@ dotnet restore "$exe" --artifacts-path "$dest/build" --configfile "$dest/NuGet.C
 dotnet build "$exe" --configuration Release --no-restore --artifacts-path "$dest/build" \
     --warnaserror -p:UseSharedCompilation=false | tee "$dest/build.log"
 dll="$dest/build/bin/Egm.Replay/release/Egm.Replay.dll"
+dotnet restore "$preview_project" --artifacts-path "$dest/preview-build" --configfile "$dest/NuGet.Config" \
+    --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/preview-restore.log"
+dotnet build "$preview_project" --configuration Release --no-restore --artifacts-path "$dest/preview-build" \
+    --warnaserror -p:UseSharedCompilation=false | tee "$dest/preview-build.log"
+preview="$dest/preview-build/bin/Egm.Omarchy.Preview/release/Egm.Omarchy.Preview.dll"
 quotes=fixtures/synthetic-quotes.jsonl
 paper=fixtures/synthetic-paper-scenario.json
 risk=fixtures/synthetic-risk-scenario.json
@@ -90,6 +97,7 @@ for tester in "${suite[@]}"; do
     case "$tester" in
         verify_quotes) python3 "tests/$tester.py" "$dll" "$dest/quote-cases";;
         verify_paper) python3 "tests/$tester.py" "$dll" "$d/paper.jsonl";;
+        verify_omarchy_preview) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-preview.json";;
         *) python3 "tests/$tester.py" "$dll";;
     esac
 done | tee "$dest/suites.log"

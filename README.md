@@ -177,3 +177,7 @@ This portless test advances the actual paper engine while a simulated observer i
 ### Rebuild a saved engine checkpoint in a new process
 
 See the [engine restart contract](egm/incremental-engine-restart.md) for `engine-checkpoint` and `engine-resume`. A receipt pins the exact processed prefix of the frozen paper run. Restart rebuilds that prefix in a fresh process, then advances under a new snapshot epoch without trusting saved holdings. This is not an operational recovery guarantee.
+
+### Inspect what the Omarchy client would show
+
+The standalone [headless preview](egm/omarchy-headless-preview.md) takes real versioned snapshot bytes from the synthetic engine rehearsal and builds the Explorer, Paper, Detail and unavailable Live view models. Run the offline acceptance script to generate the local input/output artifacts. No native window, connection or service is started.
