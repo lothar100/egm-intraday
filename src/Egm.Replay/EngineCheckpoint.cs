@@ -1,3 +1,4 @@
+using Egm.Snapshot;
 using System.Text.Json;
 
 namespace Egm.Replay;
