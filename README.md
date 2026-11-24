@@ -181,3 +181,7 @@ See the [engine restart contract](egm/incremental-engine-restart.md) for `engine
 ### Inspect what the Omarchy client would show
 
 The standalone [headless preview](egm/omarchy-headless-preview.md) takes real versioned snapshot bytes from the synthetic engine rehearsal and builds the Explorer, Paper, Detail and unavailable Live view models. Run the offline acceptance script to generate the local input/output artifacts. No native window, connection or service is started.
+
+### Send the synthetic snapshot stream through a real local pipe
+
+The finite [snapshot pipe](egm/snapshot-pipe.md) sends actual paper snapshots from the engine process to the standalone preview over stdin/stdout. This exercises real EOF and framing without opening a port. The offline runner verifies both executables and preserves the JSON report.

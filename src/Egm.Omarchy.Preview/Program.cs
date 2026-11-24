@@ -1,15 +1,18 @@
 using System.Text.Json;
 using Egm.Snapshot;
 
-if (args is not [var tracePath] || tracePath is "--help")
+bool streamMode = args is ["--snapshot-stream", _];
+if (!streamMode && (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
     Console.Error.WriteLine("Usage: Egm.Omarchy.Preview <local-trace.json>");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --snapshot-stream <selected-run-id>");
     return args is ["--help"] ? 0 : 2;
 }
 
 try
 {
-    Preview.Write(tracePath, Console.OpenStandardOutput());
+    if (streamMode) return Preview.ReadPipe(args[1], Console.OpenStandardInput(), Console.OpenStandardOutput());
+    Preview.Write(args[0], Console.OpenStandardOutput());
     return 0;
 }
 catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException
@@ -23,6 +26,47 @@ internal static class Preview
 {
     private const int TraceByteLimit = 256 * 1024;
     private static readonly string[] Roles = ["explorer", "paper", "detail", "liveDisabled"];
+
+    internal static int ReadPipe(string run, Stream input, Stream stdout)
+    {
+        var connection = new SnapshotView();
+        connection.Attach(run);
+        int frames = 0, applied = 0, repeats = 0, older = 0;
+        string endReason;
+        while (true)
+        {
+            if (frames == SnapshotFraming.MaximumSnapshots)
+            {
+                endReason = input.ReadByte() == -1 ? "endOfStream" : "frameCountLimit";
+                break;
+            }
+            var (status, bytes) = SnapshotFraming.Read(input);
+            if (status != FrameReadStatus.Message)
+            {
+                endReason = JsonNamingPolicy.CamelCase.ConvertName(status.ToString());
+                break;
+            }
+            ++frames;
+            var result = connection.Receive(connection.Request(), bytes!);
+            if (result == ReadDisposition.Applied) ++applied;
+            else if (result == ReadDisposition.Repeat) ++repeats;
+            else if (result == ReadDisposition.OlderRevision) ++older;
+            else { endReason = Name(result); break; }
+        }
+        connection.Disconnect();
+        bool complete = connection.Current?.Snapshot.State.Complete ?? false;
+        bool success = complete && endReason == "endOfStream";
+        var report = new
+        {
+            schemaVersion = 1, kind = "omarchySnapshotPipe", source = "finiteLocalStdin", selectedRunId = run,
+            endReason, completeBeforeEnd = complete, frames, applied, repeats, older, cursor = Cursor(connection),
+            views = Project(connection, new HashSet<string>(Roles, StringComparer.Ordinal))
+        };
+        stdout.Write(JsonSerializer.SerializeToUtf8Bytes(report, SnapshotCodec.Json));
+        stdout.WriteByte((byte)'\n');
+        if (!success) Console.Error.WriteLine($"Snapshot stream lacked clean EOF after a completed state: {endReason}.");
+        return success ? 0 : 1;
+    }
 
     internal static void Write(string path, Stream stdout)
     {

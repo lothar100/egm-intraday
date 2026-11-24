@@ -44,6 +44,7 @@ suite=(
     verify_incremental_engine
     verify_engine_checkpoint
     verify_omarchy_preview
+    verify_snapshot_pipe
 )
 for source in tests/verify_*.py; do
     name=${source##*/}; name=${name%.py}
@@ -98,6 +99,7 @@ for tester in "${suite[@]}"; do
         verify_quotes) python3 "tests/$tester.py" "$dll" "$dest/quote-cases";;
         verify_paper) python3 "tests/$tester.py" "$dll" "$d/paper.jsonl";;
         verify_omarchy_preview) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-preview.json";;
+        verify_snapshot_pipe) python3 "tests/$tester.py" "$dll" "$preview" "$d/snapshot-pipe.json";;
         *) python3 "tests/$tester.py" "$dll";;
     esac
 done | tee "$dest/suites.log"
