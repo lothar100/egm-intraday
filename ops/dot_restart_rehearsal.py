@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -47,7 +48,10 @@ def canonical(obj):
 
 
 def bounded(path, limit):
-    with path.open("rb") as f:
+    require(stat.S_ISREG(path.lstat().st_mode), f"Expected a local regular file: {path.name}")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as f:
+        require(stat.S_ISREG(os.fstat(f.fileno()).st_mode), f"Expected a local regular file: {path.name}")
         data = f.read(limit + 1)
     require(0 < len(data) <= limit, f"Invalid byte count: {path.name}")
     return data

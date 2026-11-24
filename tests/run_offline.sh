@@ -44,6 +44,7 @@ suite=(
     verify_snapshot_bridge
     verify_incremental_engine
     verify_engine_checkpoint
+    verify_dot_publication_crash
     verify_omarchy_preview
     verify_snapshot_pipe
     verify_native_projection
@@ -106,6 +107,7 @@ for tester in "${suite[@]}"; do
         verify_quotes) python3 "tests/$tester.py" "$dll" "$dest/quote-cases";;
         verify_paper) python3 "tests/$tester.py" "$dll" "$d/paper.jsonl";;
         verify_strategy_exit_audit) python3 "tests/$tester.py" "$dll" "$d";;
+        verify_dot_publication_crash) python3 "tests/$tester.py" "$dll" "$d";;
         verify_omarchy_preview) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-preview.json";;
         verify_snapshot_pipe) python3 "tests/$tester.py" "$dll" "$preview" "$d/snapshot-pipe.json";;
         verify_native_projection) python3 "tests/$tester.py" "$preview" "$d/omarchy-trace.json" \
