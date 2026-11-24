@@ -71,8 +71,7 @@ def describe_quote_request(version, pair):
 
 def inspect(raw):
     require(type(raw) is bytes and 0 < len(raw) <= LIMIT, "Invalid fixture byte count.")
-    root = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_pairs, parse_int=NumberToken,
-                      parse_float=NumberToken, parse_constant=reject_constant)
+    root = _parse_json(raw)
     required = {"schemaVersion", "origin", "apiVersion", "requestedSymbol", "responseStatus", "response"}
     require(isinstance(root, dict) and root.keys() == required and type(root["schemaVersion"]) is NumberToken and
             root["schemaVersion"] == "1" and root["origin"] == "syntheticFixture", "Invalid synthetic fixture envelope.")
@@ -80,7 +79,27 @@ def inspect(raw):
     request = describe_quote_request(version, pair)
     require(type(root["responseStatus"]) is NumberToken and root["responseStatus"] == "200",
             "No quote: fixture response status is not successful HTTP 200.")
-    body = root["response"]
+    fields = _quote_fields(root["response"], version, pair)
+    return dict(schemaVersion=1, kind="robinhoodCryptoQuoteFixtureDiagnostics", origin="syntheticFixture",
+                fixtureSha256=sha256(raw).hexdigest(), apiVersion=version, requestDescriptor=request, symbol=pair,
+                **fields, sourceEventAtUtc=None, receivedAtUtc=None, quoteAgeMs=None, sourceSequence=None,
+                marketStatus="unknown", sizeVerified=False, tradabilityVerified=False, replayEligible=False,
+                orderable=False, strategyResults=None, networkRequested=False, signedRequest=False)
+
+
+def _parse_json(raw):
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_pairs, parse_int=NumberToken,
+                      parse_float=NumberToken, parse_constant=reject_constant)
+
+
+def inspect_quote_body(raw, version, pair):
+    """Validate raw response data without claiming synthetic or live delivery."""
+    require(type(raw) is bytes and 0 < len(raw) <= LIMIT, "Invalid response byte count.")
+    describe_quote_request(version, pair)
+    return _quote_fields(_parse_json(raw), version, pair)
+
+
+def _quote_fields(body, version, pair):
     require(isinstance(body, dict) and body.keys() == {"results"} and isinstance(body["results"], list) and
             len(body["results"]) == 1 and isinstance(body["results"][0], dict),
             "Expected exactly one best-price response row, not an account, order, or paginated payload.")
@@ -109,13 +128,8 @@ def inspect(raw):
         time_basis = "notInDocumentedV2BestPriceShape"
         quote_basis = "v2PartnerExchangeBeforeFees"
     require(bid <= ask, "Crossed bid/ask fixture.")
-    return dict(schemaVersion=1, kind="robinhoodCryptoQuoteFixtureDiagnostics", origin="syntheticFixture",
-                fixtureSha256=sha256(raw).hexdigest(), apiVersion=version, requestDescriptor=request, symbol=pair,
-                priceBasis=quote_basis, bid=bid_raw, ask=ask_raw, locked=bid == ask, v1DocumentedFields=extra,
-                providerTimestampRaw=timestamp, providerTimestampBasis=time_basis, sourceEventAtUtc=None,
-                receivedAtUtc=None, quoteAgeMs=None, sourceSequence=None, marketStatus="unknown", sizeVerified=False,
-                tradabilityVerified=False, replayEligible=False, orderable=False, strategyResults=None,
-                networkRequested=False, signedRequest=False)
+    return dict(priceBasis=quote_basis, bid=bid_raw, ask=ask_raw, locked=bid == ask, v1DocumentedFields=extra,
+                providerTimestampRaw=timestamp, providerTimestampBasis=time_basis)
 
 
 if __name__ == "__main__":
