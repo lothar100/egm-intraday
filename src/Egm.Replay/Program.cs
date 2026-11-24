@@ -14,6 +14,7 @@ const string checkpointUsage = "Usage: Egm.Replay risk-checkpoint <quotes> --sce
 const string resumeUsage = "Usage: Egm.Replay risk-resume <quotes> --scenario <scenario> --policy <policy> --prefix <retained.jsonl> --checkpoint <receipt.json> --max-quote-age-ms <positive integer>";
 const string drainUsage = "Usage: Egm.Replay drain-rehearsal <quotes> --scenario <scenario> --policy <policy> --after-actions <nonnegative integer> --max-quote-age-ms <positive integer>";
 const string studyUsage = "Usage: Egm.Replay strategy-study <synthetic-session-manifest.json>";
+const string exitAuditUsage = "Usage: Egm.Replay strategy-exit-audit <synthetic-session-manifest.json>";
 const string captureUsage = "Usage: Egm.Replay capture-readiness <local-capture.json> --max-quote-age-ms <positive integer>";
 const string reconnectUsage = "Usage: Egm.Replay reconnect-rehearsal <pre.json> <post.json> --boundary-at-utc <UTC> --max-quote-age-ms <positive integer>";
 const string snapshotUsage = "Usage: Egm.Replay snapshot-rehearsal <quotes> --scenario <scenario> --policy <policy> --max-quote-age-ms <positive integer>";
@@ -28,17 +29,23 @@ if (args is ["--help"])
     return 0;
 }
 
-if (args is ["strategy-study", var studyPath])
+if (args is ["strategy-study", _] || args.FirstOrDefault() == "strategy-exit-audit")
 {
+    bool explainExits = args[0] == "strategy-exit-audit";
+    if (args.Length != 2)
+    {
+        Console.Error.WriteLine(exitAuditUsage);
+        return 2;
+    }
     try
     {
-        StrategyStudy.Write(studyPath, Console.OpenStandardOutput());
+        StrategyStudy.Write(args[1], Console.OpenStandardOutput(), explainExits);
         return 0;
     }
     catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
         or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
     {
-        Console.Error.WriteLine($"Strategy study failed: {error.Message}");
+        Console.Error.WriteLine($"{(explainExits ? "Strategy exit audit" : "Strategy study")} failed: {error.Message}");
         return 1;
     }
 }

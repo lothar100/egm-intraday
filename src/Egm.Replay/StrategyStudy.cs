@@ -14,9 +14,11 @@ internal static class StrategyStudy
     private const decimal Fee = 0.01m;
     private const decimal Slippage = 0.01m;
     private const decimal TrailingThreshold = 0.04m;
+    private const int ExitTargetDelaySeconds = 4;
+    private const int ExitReceiptWindowSeconds = 3;
     private static readonly string[] Arms = ["noTrade", "fixedEntry", "trailingBid"];
 
-    internal static void Write(string path, Stream output)
+    internal static void Write(string path, Stream output, bool explainExits = false)
     {
         var bytes = PaperScenario.ReadBounded(path, "studyByteLimit");
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
@@ -24,6 +26,7 @@ internal static class StrategyStudy
         if (input is not { SchemaVersion: 1, Sessions.Length: >= 2 and <= 32 })
             throw new InvalidDataException("Expected study schemaVersion 1 and 2 to 32 sessions.");
         var sessions = new List<SessionResult>(input.Sessions.Length);
+        var exitSessions = explainExits ? new List<ExitSession>(input.Sessions.Length) : null;
         var ids = new HashSet<string>(StringComparer.Ordinal);
         DateTimeOffset? previousEnd = null;
         bool sawDev = false, sawEval = false;
@@ -46,9 +49,19 @@ internal static class StrategyStudy
             var end = session.StartAtUtc.AddSeconds(15);
             previousEnd = end;
             var audits = ReadSession(session, end);
-            var arms = Arms.Select(arm => Simulate(arm, session.StartAtUtc, audits)).ToArray();
+            var exitArms = explainExits ? new List<ExitArm>(Arms.Length) : null;
+            var arms = new ArmResult[Arms.Length];
+            for (int j = 0; j < Arms.Length; ++j)
+            {
+                var rows = explainExits ? new List<ExitRow>() : null;
+                arms[j] = Simulate(Arms[j], session.StartAtUtc, audits, rows);
+                if (exitArms is not null)
+                    exitArms.Add(Explain(arms[j], rows!));
+            }
             sessions.Add(new(session.Id, session.Split, session.StartAtUtc, end, audits.Length,
                 audits.Count(q => q.EntryDataReady), arms));
+            if (exitSessions is not null)
+                exitSessions.Add(new(session.Id, session.Split, session.StartAtUtc, end, exitArms!.ToArray()));
         }
         if (!sawDev || !sawEval)
             throw new InvalidDataException("Both dev and eval must be nonempty.");
@@ -57,10 +70,16 @@ internal static class StrategyStudy
                      from arm in Arms
                      let results = sessions.Where(s => s.Split == split).Select(s => s.Arms.Single(r => r.Arm == arm)).ToArray()
                      select Summarize(split, arm, results);
-        var report = new
+        var inputSha256 = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        object report = exitSessions is not null ? new
+        {
+            schemaVersion = 1, kind = "syntheticStrategyExitAudit", protocol = Protocol, protocolSha256 = ProtocolSha256,
+            inputSha256, syntheticOnly = true, quoteAgeMs = QuoteAgeMs, feePerFill = Fee, slippagePerFill = Slippage,
+            sessions = exitSessions
+        } : new
         {
             schemaVersion = 1, kind = "syntheticStrategyStudy", protocol = Protocol, protocolSha256 = ProtocolSha256,
-            inputSha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)),
+            inputSha256,
             syntheticOnly = true, quoteAgeMs = QuoteAgeMs, feePerFill = Fee, slippagePerFill = Slippage,
             sessions, totals = totals.ToArray()
         };
@@ -100,7 +119,7 @@ internal static class StrategyStudy
     private static bool StudyPrice(decimal price, JsonElement token) =>
         token.GetRawText()[0] == '-' || (price <= 10000 && ExactInput.HasDecimalScale(token, 2));
 
-    private static ArmResult Simulate(string arm, DateTimeOffset start, QuoteAudit[] audits)
+    private static ArmResult Simulate(string arm, DateTimeOffset start, QuoteAudit[] audits, List<ExitRow>? exitRows)
     {
         Signal? intent = null;
         Fill? entry = null, exit = null;
@@ -112,24 +131,34 @@ internal static class StrategyStudy
         {
             if (arm == "noTrade" || exit is not null) break;
             var q = a.Quote;
-            if (!a.EntryDataReady)
+            if (entry is not null)
+            {
+                var target = exitTarget!.Value;
+                bool salePricePositive = q.Bid > Slippage;
+                bool sourceAfterTarget = q.EventAtUtc > target;
+                bool arrivedByDeadline = q.ReceivedAtUtc <= target.AddSeconds(ExitReceiptWindowSeconds);
+                bool marked = a.EntryDataReady && salePricePositive;
+                var decision = !a.EntryDataReady ? ExitDecision.QuoteGateBlocked
+                    : !salePricePositive ? ExitDecision.NonpositiveSlippedBid
+                    : !arrivedByDeadline ? ExitDecision.ReceivedAfterDeadline
+                    : !sourceAfterTarget ? ExitDecision.SourceNotAfterExitIntent : ExitDecision.Filled;
+                if (decision == ExitDecision.Filled)
+                    exit = FillAt(a, q.Bid, buy: false);
+                exitRows?.Add(new(a.Line, q.Sequence, q.EventAtUtc, q.ReceivedAtUtc, a.Result,
+                    salePricePositive, sourceAfterTarget, arrivedByDeadline, decision, marked));
+                if (!marked) continue;
+            }
+            else if (!a.EntryDataReady)
             {
                 history.Clear();
                 continue;
-            }
-
-            if (entry is not null)
-            {
-                if (q.Bid <= Slippage) continue;
-                if (q.EventAtUtc > exitTarget!.Value && q.ReceivedAtUtc <= exitTarget.Value.AddSeconds(3))
-                    exit = FillAt(a, q.Bid, buy: false);
             }
             else if (intent is not null)
             {
                 if (q.EventAtUtc <= intent.ReceivedAtUtc || q.ReceivedAtUtc > intent.ReceivedAtUtc.AddSeconds(2))
                     continue;
                 entry = FillAt(a, q.Ask, buy: true);
-                exitTarget = q.ReceivedAtUtc.AddSeconds(4);
+                exitTarget = q.ReceivedAtUtc.AddSeconds(ExitTargetDelaySeconds);
                 if (q.Bid <= Slippage) continue;
             }
             else
@@ -159,6 +188,17 @@ internal static class StrategyStudy
     private static Fill FillAt(QuoteAudit a, decimal quotedSide, bool buy) =>
         new(a.Line, a.Quote.EventAtUtc, a.Quote.ReceivedAtUtc, quotedSide, quotedSide + (buy ? Slippage : -Slippage), Fee);
 
+    private static ExitArm Explain(ArmResult arm, List<ExitRow> rows)
+    {
+        var state = arm.Exit is not null ? ExitState.PositionClosed
+            : arm.Entry is not null ? ExitState.UnresolvedAtSessionEnd
+            : arm.Intent is not null ? ExitState.IntentUnfilled : ExitState.NoIntent;
+        return new(arm.Arm, state, arm.Intent, arm.Entry, arm.ExitTargetAtUtc,
+            arm.ExitTargetAtUtc?.AddSeconds(ExitReceiptWindowSeconds),
+            arm.Exit, arm.RemainingUnits, arm.CashMovement, arm.FeesPaid, arm.SlippagePaid, arm.RealizedNet,
+            arm.ResolvedNet, arm.LastObservedMark, rows.ToArray());
+    }
+
     private static object Summarize(string split, string arm, ArmResult[] results)
     {
         int resolved = results.Count(r => r.ResolvedNet.HasValue);
@@ -182,4 +222,13 @@ internal static class StrategyStudy
     private sealed record ArmResult(string Arm, Signal? Intent, Fill? Entry, DateTimeOffset? ExitTargetAtUtc, Fill? Exit,
         int FillCount, int PeakExposureUnits, int RemainingUnits, decimal CashMovement, decimal FeesPaid, decimal SlippagePaid,
         decimal RealizedNet, decimal? ResolvedNet, decimal ObservedDrawdown, Mark[] Marks, Mark? LastObservedMark);
+    private enum ExitDecision { QuoteGateBlocked, NonpositiveSlippedBid, ReceivedAfterDeadline, SourceNotAfterExitIntent, Filled }
+    private enum ExitState { NoIntent, IntentUnfilled, PositionClosed, UnresolvedAtSessionEnd }
+    private sealed record ExitSession(string Id, string Split, DateTimeOffset StartAtUtc, DateTimeOffset EndAtUtc, ExitArm[] Arms);
+    private sealed record ExitArm(string Arm, ExitState State, Signal? Intent, Fill? Entry, DateTimeOffset? ExitTargetAtUtc,
+        DateTimeOffset? ExitDeadlineAtUtc, Fill? Exit, int RemainingUnits, decimal CashMovement, decimal FeesPaid,
+        decimal SlippagePaid, decimal RealizedNet, decimal? ResolvedNet, Mark? LastObservedMark, ExitRow[] PostEntryRows);
+    private sealed record ExitRow(long Line, long Sequence, DateTimeOffset EventAtUtc, DateTimeOffset ReceivedAtUtc,
+        QuoteResult GateVerdict, bool SlippedBidPositive, bool SourceAfterExitIntent, bool ArrivedByExitDeadline,
+        ExitDecision Decision, bool Marked);
 }

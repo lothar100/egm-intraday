@@ -129,6 +129,8 @@ dotnet run --project src/Egm.Replay -- strategy-study fixtures/synthetic-strateg
 
 The study compares no trade, fixed entry and a trailing bid signal on the same fixtures. It reports simulated bid/ask execution after fees and slippage, observed drawdown, and exposure left unresolved when no eligible exit exists. See the [frozen protocol](egm/strategy-comparison.md) and [verification with results](egm/strategy-comparison-evidence.md). This does not test profitability.
 
+Run `strategy-exit-audit` with the same manifest to see which observed rows allowed a simulated sale, only a mark, or neither. The [synthetic exit stress evidence](egm/strategy-exit-audit.md) includes paired 100 ns boundary cases and reconciles marks with actually booked simulated cash. The original comparison is unchanged.
+
 ### Check a local quote capture for replay readiness
 
 ```sh
