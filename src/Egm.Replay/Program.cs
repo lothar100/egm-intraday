@@ -13,6 +13,7 @@ const string checkpointUsage = "Usage: Egm.Replay risk-checkpoint <quotes> --sce
 const string resumeUsage = "Usage: Egm.Replay risk-resume <quotes> --scenario <scenario> --policy <policy> --prefix <retained.jsonl> --checkpoint <receipt.json> --max-quote-age-ms <positive integer>";
 const string drainUsage = "Usage: Egm.Replay drain-rehearsal <quotes> --scenario <scenario> --policy <policy> --after-actions <nonnegative integer> --max-quote-age-ms <positive integer>";
 const string studyUsage = "Usage: Egm.Replay strategy-study <synthetic-session-manifest.json>";
+const string captureUsage = "Usage: Egm.Replay capture-readiness <local-capture.json> --max-quote-age-ms <positive integer>";
 
 if (args is ["--help"])
 {
@@ -31,6 +32,26 @@ if (args is ["strategy-study", var studyPath])
         or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
     {
         Console.Error.WriteLine($"Strategy study failed: {error.Message}");
+        return 1;
+    }
+}
+
+if (args is ["capture-readiness", var capturePath, "--max-quote-age-ms", var ca])
+{
+    if (!int.TryParse(ca, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) || limit <= 0)
+    {
+        Console.Error.WriteLine(captureUsage);
+        return 2;
+    }
+    try
+    {
+        CaptureReadiness.Write(capturePath, limit, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Capture readiness failed: {error.Message}");
         return 1;
     }
 }
@@ -162,7 +183,7 @@ switch (args)
         age = paperAge;
         break;
     default:
-        Console.Error.WriteLine(args.FirstOrDefault() switch { "paper" => paperUsage, "verify-ledger" => verifyUsage, "risk-rehearsal" => riskUsage, "drain-rehearsal" => drainUsage, "strategy-study" => studyUsage, _ => usage });
+        Console.Error.WriteLine(args.FirstOrDefault() switch { "paper" => paperUsage, "verify-ledger" => verifyUsage, "risk-rehearsal" => riskUsage, "drain-rehearsal" => drainUsage, "strategy-study" => studyUsage, "capture-readiness" => captureUsage, _ => usage });
         return 2;
 }
 

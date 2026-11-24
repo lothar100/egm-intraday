@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -38,7 +37,7 @@ internal static class StrategyStudy
             if (session.Split == "dev" && !sawEval) sawDev = true;
             else if (session.Split == "eval") sawEval = true;
             else throw new InvalidDataException("Expected dev sessions followed by eval sessions.");
-            if (!ExactTick(rawSessions[i].GetProperty("startAtUtc")))
+            if (!ExactInput.UtcHasExactTick(rawSessions[i].GetProperty("startAtUtc")))
                 throw new InvalidDataException($"Session {session.Id}: timestamp precision exceeds a 100 ns tick.");
             if (session.StartAtUtc < previousEnd || session.StartAtUtc > DateTimeOffset.MaxValue.AddSeconds(-15))
                 throw new InvalidDataException($"Session {session.Id}: invalid or overlapping window.");
@@ -85,7 +84,7 @@ internal static class StrategyStudy
                     q.EventAtUtc < session.StartAtUtc || q.EventAtUtc >= end)
                     throw new InvalidDataException("Quote outside its half-open session window.");
                 var raw = session.Quotes[checked((int)audit.Line - 1)];
-                if (!ExactTick(raw.GetProperty("eventAtUtc")) || !ExactTick(raw.GetProperty("receivedAtUtc")))
+                if (!ExactInput.UtcHasExactTick(raw.GetProperty("eventAtUtc")) || !ExactInput.UtcHasExactTick(raw.GetProperty("receivedAtUtc")))
                     throw new InvalidDataException("Timestamp precision exceeds a 100 ns tick.");
                 if (!StudyPrice(q.Bid, raw.GetProperty("bid")) || !StudyPrice(q.Ask, raw.GetProperty("ask")))
                     throw new InvalidDataException("Unsupported study price; positive values must be penny ticks at most 10000.");
@@ -98,42 +97,8 @@ internal static class StrategyStudy
         }
     }
 
-    private static bool ExactTick(JsonElement token)
-    {
-        // The shared input converter validates ISO 8601 UTC but DateTimeOffset can truncate
-        // extra precision. This study must not silently move an event across a boundary.
-        var text = token.GetString().AsSpan();
-        int point = text.IndexOf('.');
-        if (point < 0) return true;
-        for (int i = point + 8; i < text.Length && char.IsAsciiDigit(text[i]); ++i)
-            if (text[i] != '0') return false;
-        return true;
-    }
-
-    private static bool StudyPrice(decimal price, JsonElement token)
-    {
-        ReadOnlySpan<char> raw = token.GetRawText().AsSpan();
-        if (raw[0] == '-') return true; // The existing gate blocks every nonpositive price.
-        if (price > 10000) return false;
-        int exponentStart = raw.IndexOfAny('e', 'E');
-        var digits = exponentStart < 0 ? raw : raw[..exponentStart];
-        int point = digits.IndexOf('.');
-        int fraction = point < 0 ? 0 : digits.Length - point - 1;
-        int trailing = 0;
-        for (int i = digits.Length - 1; i >= 0; --i)
-        {
-            if (digits[i] == '0') { trailing++; continue; }
-            if (digits[i] == '.') continue;
-            // Check the original token. Decimal JSON decoding can otherwise round a sub-cent
-            // fraction before this domain check, even when the rounded value looks exact.
-            int exponent = 0;
-            if (exponentStart >= 0 && !int.TryParse(raw[(exponentStart + 1)..],
-                NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exponent))
-                return false;
-            return (long)fraction - exponent - trailing <= 2;
-        }
-        return true;
-    }
+    private static bool StudyPrice(decimal price, JsonElement token) =>
+        token.GetRawText()[0] == '-' || (price <= 10000 && ExactInput.HasDecimalScale(token, 2));
 
     private static ArmResult Simulate(string arm, DateTimeOffset start, QuoteAudit[] audits)
     {

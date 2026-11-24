@@ -128,3 +128,12 @@ dotnet run --project src/Egm.Replay -- strategy-study fixtures/synthetic-strateg
 ```
 
 The study compares no trade, fixed entry and a trailing bid signal on the same fixtures. It reports simulated bid/ask execution after fees and slippage, observed drawdown, and exposure left unresolved when no eligible exit exists. See the [frozen protocol](egm/strategy-comparison.md) and [verification with results](egm/strategy-comparison-evidence.md). This does not test profitability.
+
+### Check a local quote capture for replay readiness
+
+```sh
+dotnet run --project src/Egm.Replay -- capture-readiness fixtures/synthetic-capture-v1.json --max-quote-age-ms 250
+dotnet run --project src/Egm.Replay -- capture-readiness fixtures/synthetic-capture-missing-receipt-v1.json --max-quote-age-ms 250
+```
+
+The first fixture revisits the 23 original quotes; the second has no receipt timestamps and cannot replay. A provider's capture clock is a separate diagnostic, not the bot's receipt clock. The [capture format and evidence](egm/capture-readiness.md) describe clock, permissions and sequence declarations; the report does not authenticate those declarations.

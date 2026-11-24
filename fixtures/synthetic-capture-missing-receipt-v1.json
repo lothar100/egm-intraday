@@ -1,0 +1,5 @@
+{"schemaVersion":1,"captureId":"source-clock-only-demo","source":"synthetic","instrument":"DEMO","origin":"syntheticStandIn","provenance":{"reference":"Frozen synthetic quote fixture","replayRights":"syntheticFixture","sequenceBasis":"perInstrumentContiguous","snapshotBasis":"sourceDeclared","eventClock":"syntheticUtc","receiptClock":"unavailable","clockRelation":"unverified"},"quotes":[
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":1,"kind":"update","eventAtUtc":"2026-01-05T14:30:00.050Z","receivedAtUtc":null,"bid":100.0,"ask":100.02,"marketStatus":"open"},
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":2,"kind":"snapshot","eventAtUtc":"2026-01-05T14:30:00.150Z","receivedAtUtc":null,"bid":100.0,"ask":100.02,"marketStatus":"open"},
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":3,"kind":"update","eventAtUtc":"2026-01-05T14:30:00.250Z","receivedAtUtc":null,"bid":100.01,"ask":100.03,"marketStatus":"open"}
+]}
