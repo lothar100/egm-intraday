@@ -49,7 +49,11 @@ internal static class GtkDesktop
         finally { NativeLibrary.Free(handle); }
     }
 
-    internal static int Run(NativeWindowPlan plan, NativePipeFeed? feed = null)
+    internal static int Run(NativeWindowPlan plan, NativePipeFeed? feed = null) => Run(plan.InitialWindows, feed);
+
+    internal static int Run(NativeWindow[] specs) => Run(specs, null);
+
+    private static int Run(NativeWindow[] specs, NativePipeFeed? feed)
     {
         if (!HasDisplayEnvironment()) return 3;
         if (!Probe().ExportsAvailable)
@@ -66,7 +70,7 @@ internal static class GtkDesktop
         }
 
         var windows = new Dictionary<string, NativeSlot>(StringComparer.Ordinal);
-        foreach (var spec in plan.InitialWindows) Open(spec.Role);
+        foreach (var spec in specs) Open(spec.Role);
         uint timerId = 0;
         long renderedVersion = 0;
         bool renderFailed = false;
@@ -86,7 +90,7 @@ internal static class GtkDesktop
                             foreach (var spec in projected.InitialWindows)
                                 if (windows.TryGetValue(spec.Role, out var slot))
                                     gtk_label_set_text(slot.Label, spec.Body);
-                            plan = projected;
+                            specs = projected.InitialWindows;
                             renderedVersion = next.Version;
                         }
                     }
@@ -123,7 +127,7 @@ internal static class GtkDesktop
                 gtk_window_present(existing.Handle);
                 return;
             }
-            var spec = plan.InitialWindows.Single(x => x.Role == role);
+            var spec = specs.Single(x => x.Role == role);
             nint window = gtk_window_new(0); // GTK_WINDOW_TOPLEVEL, not transient or user-positioned.
             if (window == 0) throw new InvalidOperationException("GTK failed to create the requested top-level.");
             nint label = gtk_label_new(spec.Body); // Plain UTF-8 text, not markup.
@@ -140,7 +144,7 @@ internal static class GtkDesktop
             nint menu = gtk_menu_new();
             gtk_menu_item_set_submenu(root, menu);
             gtk_menu_shell_append(bar, root);
-            foreach (var target in plan.InitialWindows)
+            foreach (var target in specs)
             {
                 string name = target.Role switch
                 {

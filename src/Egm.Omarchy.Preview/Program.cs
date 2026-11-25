@@ -9,7 +9,10 @@ bool nativeStream = args is ["--gtk-stream", _];
 bool nativeStreamPlan = args is ["--native-stream-plan", _] or ["--native-stream-plan", _, "--close-check"];
 bool nativeProbe = args is ["--gtk-probe"];
 bool paperRecap = args is ["--paper-recap", _, "--sha256", _];
+bool archiveNativePlan = args is ["--native-paper-recap-plan", _, "--sha256", _];
+bool archiveGtk = args is ["--gtk-paper-recap", _, "--sha256", _];
 if (!streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
+    !archiveNativePlan && !archiveGtk &&
     (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
     Console.Error.WriteLine("Usage: Egm.Omarchy.Preview <local-trace.json>");
@@ -18,6 +21,7 @@ if (!streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream &&
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-stream-plan|--gtk-stream <selected-run-id>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-probe");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --paper-recap <local-recap.json> --sha256 <expected-digest>");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --native-paper-recap-plan|--gtk-paper-recap <local-recap.json> --sha256 <expected-digest>");
     return args is ["--help"] ? 0 : 2;
 }
 
@@ -26,6 +30,18 @@ try
     if (paperRecap)
     {
         Preview.Emit(ArchivedPaperPresentation.Load(args[1], args[3]), Console.OpenStandardOutput());
+        return 0;
+    }
+    if (archiveNativePlan || archiveGtk)
+    {
+        if (archiveGtk && !GtkDesktop.HasDisplayEnvironment())
+        {
+            Console.Error.WriteLine("Native GTK needs a local Linux Wayland display; no GTK initialization was attempted.");
+            return 3;
+        }
+        var plan = ArchivedPaperWindows.Build(ArchivedPaperPresentation.Read(args[1], args[3]), args[3]);
+        if (archiveGtk) return GtkDesktop.Run(plan.InitialWindows);
+        Preview.Emit(plan, Console.OpenStandardOutput());
         return 0;
     }
     if (streamMode) return Preview.ReadPipe(args[1], Console.OpenStandardInput(), Console.OpenStandardOutput());

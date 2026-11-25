@@ -36,3 +36,16 @@ Both report 23 observed quote verdicts. The second has a rejected fill on quote 
 | Headless view | `d7285cd2c1d259c34d6dc2c1e7cada4cc7965002f7d212d2af9127342a7ef554` | `0a080320d073dbd7ed038f3d77a79e16502090d18009c55a9a12c5bf28e0979f` |
 
 The offline suite covers both real command chains, byte parity across timezones, booked-cash parity with the separate cash report, missing/trailing completion, tampered positive fill price, different scenario/age, wrong pin, noncanonical and oversized input, and contradictory reports even when rehashed. No display was opened for this headless check. No fees, fills from real liquidity, account access, trading, models or deployment were tested.
+
+## Optional static native windows
+
+Use the same recap file and independently recorded pin. Inspect the exact window plan without opening a display:
+
+```sh
+pin=d37624a64ef4f87f3d8bfc28c6d4f863ec585a9518d06e9617adcb20536c425e
+dotnet run --project src/Egm.Omarchy.Preview -- --native-paper-recap-plan "$evidence/recap.json" --sha256 "$pin"
+```
+
+Where a local Linux Wayland display and GTK 3 are available, the optional `--gtk-paper-recap` flag in place of `--native-paper-recap-plan` uses that exact plan. It opens standalone read-only Provenance, Cash and Exposure, Details, and Live Unavailable windows. It loads and validates the archive before initializing GTK; no display path is required by the plan command. The native archive mode uses no snapshot cursor, stream, timer, input pipe or order controls. The labels remain static and mark the session as ended and non-current. Local visual acceptance is separate; the cloud tests do not open a display.
+
+The plan uses exact simulated cash text without inventing a currency, value or P&L. It shows all recorded gate counts. To keep the selectable native text readable, the Details window shows at most the first six fills and the first six rejected actions, in recorded order, with omitted counts. The original `--paper-recap` JSON retains the full lists. The real-replay stress checks cover a longer history, an empty run, and a partially filled sell left outstanding. The deterministic plan hashes are `9fb5028fefed48e04b13257972fa8a3e41bed15aa6e4cc61c5c9d834ed225e28` (flat) and `ce8a67bd4816e5c6267cf3272fdf1fdafcd5dbde6f9645428db29791f5367c03` (open).

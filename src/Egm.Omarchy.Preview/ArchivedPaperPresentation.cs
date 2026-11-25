@@ -6,15 +6,22 @@ internal static class ArchivedPaperPresentation
 {
     internal static object Load(string path, string expectedSha256)
     {
+        var r = Read(path, expectedSha256);
+        return Present(r, expectedSha256);
+    }
+
+    internal static PaperRecap Read(string path, string expectedSha256)
+    {
         if (!SnapshotCodec.IsDigest(expectedSha256))
             throw new InvalidDataException("Expected the paper recap SHA-256 from the saved-run handoff.");
         using var file = File.OpenRead(path);
         var bytes = new byte[PaperRecapCodec.ByteLimit + 1];
         int n = file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
         if (n > PaperRecapCodec.ByteLimit) throw new InvalidDataException("paperRecapByteLimit exceeded.");
-        var r = PaperRecapCodec.Decode(bytes[..n], expectedSha256);
+        return PaperRecapCodec.Decode(bytes[..n], expectedSha256);
+    }
 
-        return new
+    private static object Present(PaperRecap r, string expectedSha256) => new
         {
             schemaVersion = 1,
             kind = "omarchyArchivedPaperSession",
@@ -49,5 +56,4 @@ internal static class ArchivedPaperPresentation
             },
             detail = new { r.QuoteCount, r.QuoteGateCounts, rejectedActions = r.Rejections }
         };
-    }
 }
