@@ -87,6 +87,9 @@ def verify(engine, client, evidence):
         check("0.16" in windows["paper"]["body"] and "-200.06" in windows["paper"]["body"] and
               "cancellation pending" in windows["paper"]["body"] and "not profit or loss" in windows["paper"]["body"],
               "Native comparison lost cash or unresolved exposure")
+        check(windows["detail"].get("menuLabel") == "First difference" and
+              all("menuLabel" not in w for role, w in windows.items() if role != "detail"),
+              "Comparison needs a specific Views menu item without renaming other windows")
         check(windows["detail"]["scrollable"] and "First different recorded action: 4." in windows["detail"]["body"] and
               all(f"Action 4, quote {comparison['firstDifferentRecordedAction'][side]['quoteLine']}:" in
                   windows["detail"]["body"] for side in ("baseline", "candidate")), "Wrong visible divergence")
@@ -96,6 +99,11 @@ def verify(engine, client, evidence):
         reversed_ = good(diff(open_, open_pin, flat, flat_pin))
         check(reversed_["firstDifferentRecordedAction"]["candidate"] == comparison["firstDifferentRecordedAction"]["baseline"] and
               reversed_["candidate"] == comparison["baseline"], "Sides swapped irreversibly or lost their pins")
+        reverse_windows = {w["role"]: w for w in good(diff(open_, open_pin, flat, flat_pin, mode=PLAN))["initialWindows"]}
+        baseline_detail, candidate_detail = reverse_windows["detail"]["body"].split("\n\nCandidate:\n")
+        check("Baseline:\nAction 4, quote 4:" in baseline_detail and "quoteNotReady" in baseline_detail and
+              candidate_detail.startswith("Action 4, quote 7:") and "Simulated fill: buy 1" in candidate_detail,
+              "Swapping inputs must swap the labeled native rejection and fill")
         if evidence:
             with (evidence / "paper-archive-comparison.json").open("xb") as f:
                 f.write(expected.stdout)

@@ -159,11 +159,11 @@ internal static class GtkDesktop
             gtk_menu_shell_append(bar, root);
             foreach (var target in specs)
             {
-                string name = target.Role switch
+                string name = target.MenuLabel ?? (target.Role switch
                 {
                     "explorer" => "Explorer", "paper" => "Paper", "detail" => target.Scrollable ? "Order lifecycle" : "Detail",
                     _ => "Live (unavailable)"
-                };
+                });
                 nint item = gtk_menu_item_new_with_label(name);
                 gtk_menu_shell_append(menu, item);
                 Bind(slot, item, "activate", () => Open(target.Role));

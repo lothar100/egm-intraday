@@ -142,3 +142,12 @@ cancellations. First Difference shows the matching action prefix and the first d
 a missing row means no action was recorded at that ordinal. There is no mark, P&L, ranking,
 live data, order control, or rerun of the quote gates. The offline suite checks the window plan
 and fail-closed launcher behavior; it does not verify actual Wayland rendering.
+
+For a visual acceptance pass on an approved Wayland session, use the flat archive as
+baseline and the open archive as candidate. Check that **First Difference** shows the
+baseline fill on quote 7 and the candidate rejection on duplicate quote 4. In **Cash and
+Exposure**, confirm that only the candidate has two units held and three outstanding with
+cancellation pending. Close **First Difference**, then reopen it from **Views → First
+difference** in another window. Resize and scroll the reopened window, and confirm that
+closing the last window exits the viewer. Record the display/compositor and the observed
+result separately from the headless pass.

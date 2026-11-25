@@ -56,7 +56,8 @@ internal static class ArchivedPaperWindows
         [
             new("explorer", "EGM | Paper Comparison | Provenance", 820, 570, provenance, Scrollable: true),
             new("paper", "EGM | Paper Comparison | Cash and Exposure", 740, 530, cash, Scrollable: true),
-            new("detail", "EGM | Paper Comparison | First Difference", 840, 600, detail, Scrollable: true),
+            new("detail", "EGM | Paper Comparison | First Difference", 840, 600, detail,
+                Scrollable: true, MenuLabel: "First difference"),
             new("liveDisabled", "EGM | Live unavailable | OFFLINE", 480, 220,
                 heading + "\n\nLive view unavailable. No orders or market data.")
         ]);
