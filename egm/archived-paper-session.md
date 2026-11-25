@@ -71,6 +71,15 @@ Retain the successful acknowledgment **outside** the archive. Use its recap dige
 
 The offline suite drives both cases through the one-command recorder into both clients, verifies unchanged deterministic ledger/recap/view bytes, checks same-build repeatability across paths, and tests duplicate destination, tampered recopied archive, late recap failure and incomplete publication. Manifest hashes include the actual Release fingerprints and may differ between builds.
 
+A Linux process-interruption regression kills the recorder after the pending manifest
+is synced but before rename, and again after rename but before directory sync and
+acknowledgment. Before rename, both whole-archive readers reject the incomplete
+handoff. After rename, the running filesystem can expose complete bytes that a
+reader verifies only with an independently held matching pin; the interrupted run
+itself still emits no acknowledgment. Neither interrupted directory can be overwritten.
+A new destination produces the same verified evidence and acknowledgment. This tests
+process interruption on a running filesystem, not power loss or automatic resume.
+
 ## Open the whole archive and inspect its order lifecycle
 
 Use the manifest pin from the successful acknowledgment kept outside the archive. This is separate from the recap pin used by the summary and static native windows:

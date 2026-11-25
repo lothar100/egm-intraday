@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -136,7 +137,67 @@ except OSError as e:
                            capture_output=True, timeout=35)
         fail(p, 1, "controlled publication failure")
         check({f.name for f in half.iterdir()} == set(NAMES[:-1]), "Failed publication emitted a complete marker")
-    print("PASS: one-command verified synthetic archive, independent client pin, no-clobber and late failure gates")
+        # Kill the recorder itself at two real filesystem boundaries. No success acknowledgment
+        # can be inferred from the files; only the reader with an independently held pin can verify them.
+        kill_at_boundary = """
+import os, pathlib, signal, sys
+sys.path.insert(0, sys.argv[1])
+import record_paper_session as launcher
+release, output = map(pathlib.Path, sys.argv[2:4])
+boundary = sys.argv[4]
+write_synced, sync_dir = launcher.write_synced, launcher.sync_dir
+def after_write(path, raw):
+    write_synced(path, raw)
+    if boundary == 'before-rename' and path.name == '.archive-manifest.pending':
+        os.kill(os.getpid(), signal.SIGKILL)
+def before_sync(directory):
+    if boundary == 'after-rename' and directory == output:
+        os.kill(os.getpid(), signal.SIGKILL)
+    sync_dir(directory)
+launcher.write_synced = after_write
+launcher.sync_dir = before_sync
+launcher.record('open', release, output)
+"""
+        control = work / "open"
+        independent_pin = json.loads(repeat.stdout)["archiveManifestSha256"]
+        flags = ("--paper-archive", "--native-paper-archive-plan")
+        def open_whole(flag, path):
+            return runner(client, flag, path, "--manifest-sha256", independent_pin)
+
+        expected = {flag: open_whole(flag, control) for flag in flags}
+        check(all(p.returncode == 0 and p.stdout and not p.stderr for p in expected.values()),
+              "Control archive must be readable with its independently produced pin")
+        for boundary, extras in (("before-rename", {".archive-manifest.pending"}),
+                                 ("after-rename", {NAMES[-1]})):
+            interrupted = work / boundary
+            result = subprocess.run([sys.executable, "-B", "-c", kill_at_boundary, str(SCRIPT.parent),
+                                     str(release), str(interrupted), boundary], capture_output=True, timeout=35)
+            check(result.returncode == -signal.SIGKILL and not result.stdout and not result.stderr,
+                  ("Interrupted recorder emitted status or pin", boundary, result.returncode, result.stderr))
+            members = {f.name: f.read_bytes() for f in interrupted.iterdir()}
+            check(set(members) == set(NAMES[:-1]) | extras, ("Wrong interruption boundary", boundary, set(members)))
+            check(all(members[n] == (control / n).read_bytes() for n in NAMES[:-1]), "Incomplete artifact bytes")
+            if boundary == "before-rename":
+                check(h(members[".archive-manifest.pending"]) == independent_pin, "Wrong pending manifest")
+                for flag in flags:
+                    fail(open_whole(flag, interrupted), 1, NAMES[-1])
+            else:
+                check(h(members[NAMES[-1]]) == independent_pin, "Wrong visible manifest")
+                for flag in flags:
+                    outcome = open_whole(flag, interrupted)
+                    check(outcome.returncode == 0 and not outcome.stderr and outcome.stdout == expected[flag].stdout,
+                          "Published bytes did not reopen with the independently held pin")
+            fail(record("open", interrupted), 1, "Choose a new archive directory")
+            check({f.name: f.read_bytes() for f in interrupted.iterdir()} == members,
+                  "Retry modified the interrupted destination")
+        recovered = work / "recovered-after-interrupt"
+        retry = record("open", recovered)
+        check(retry.returncode == 0 and not retry.stderr and retry.stdout == repeat.stdout,
+              "Fresh-destination recovery did not emit the expected acknowledgment")
+        outcome = open_whole("--paper-archive", recovered)
+        check(outcome.returncode == 0 and not outcome.stderr and outcome.stdout == expected["--paper-archive"].stdout,
+              "Recovered archive did not reopen with the independent pin")
+    print("PASS: verified synthetic archive, independent pin, real recorder interruption, no-clobber and fresh retry")
 
 
 if __name__ == "__main__":
