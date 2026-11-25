@@ -99,3 +99,26 @@ dotnet "$preview" --native-paper-archive-plan "$scratch/session" --manifest-sha2
 On a local Linux Wayland session with GTK 3, substitute `--gtk-paper-archive` for `--native-paper-archive-plan`. Both commands verify the same three saved artifacts and lifecycle before opening any windows. The **Order Lifecycle** window is read-only and scrollable; it shows every recorded scripted action (up to the archive's 1,000-action limit), not just fills or rejections. Its text separates the action outcome from the quote gate and shows whether outstanding units are still pending cancellation or were canceled on a later confirmation. It is a static archive, with no stream, engine controls, or live state.
 
 The offline suite tests the plan, corrupt-artifact rejection in the GTK command before display initialization, and no-display exit. Use `dotnet "$preview" --gtk-paper-archive-probe` to check the GTK library exports without opening a display. These checks do not establish visual usability. For local visual acceptance, open the two synthetic archives separately in an existing Wayland session: check scrolling/text selection in **Order Lifecycle**, reopen it from **Views** after closing it, and compare the pending order in the open archive against the later confirmation in the flat archive. Closing every window should exit the viewer. Hyprland tiling, appearance, keyboard/scroll behavior and close/reopen have not been accepted on a real desktop by these headless tests.
+
+### Compare two saved archives on the same tape
+
+Use this when reviewing two previously recorded paper runs. It opens each directory with its own trusted manifest pin, then compares them only if their saved quote digest, quote count, quote-age setting and gate counts agree. Where both archives anchor an action to the same quote line, the recorded gate must also agree. Their combined distinct anchors cannot claim more verdicts of a given kind than the shared gate counts allow. `jointlyAnchoredQuoteCount` and `combinedAnchoredQuoteCount` show that coverage; a match does not establish verdict equality on unanchored lines. Missing, incomplete, tampered or incompatible archives produce no comparison.
+
+From the Release build above, record both synthetic examples locally with separate acknowledgments:
+
+```sh
+pair=$(mktemp -d)
+preview="$acceptance/preview-build/bin/Egm.Omarchy.Preview/release/Egm.Omarchy.Preview.dll"
+python3 -B ops/record_paper_session.py flat "$release" "$pair/flat" > "$pair/flat-ack.json"
+python3 -B ops/record_paper_session.py open "$release" "$pair/open" > "$pair/open-ack.json"
+pin_of() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["archiveManifestSha256"])' "$1"; }
+dotnet "$preview" --compare-paper-archives \
+  "$pair/flat" --baseline-manifest-sha256 "$(pin_of "$pair/flat-ack.json")" \
+  "$pair/open" --candidate-manifest-sha256 "$(pin_of "$pair/open-ack.json")"
+```
+
+The report separates matches in recorded scenario digest, recorded build fingerprints and verified content digests of the three artifacts. It does not read the original quote tape, reproduce the ledger, verify sender identity, or attest the producer's build binaries. The lifecycle comparison is by **recorded action index**. It counts the common prefix and gives the first different row from each run. A null row means that archive's validated replay ended before that index. This is not a causal or wall-clock alignment of two different scripts.
+
+The example shares three recorded actions. At action 4, the flat archive records a simulated fill on quote 7 while its cancellation is pending; the open archive records a rejected simulated fill on duplicate quote 4. They end with separate recorded cash movements and exposures: flat with 0.16 booked simulated cash movement versus two held and buy B still pending cancellation with three outstanding and −200.06 booked simulated cash movement. Those are separate run facts, not a performance difference. There is no valuation, gain ranking, market connection, display or action control.
+
+The offline suite also checks identical archives, recorded build metadata changes without execution changes, a strictly shorter valid action prefix, zero shared action anchors, a different independently replayed tape, conflicting histograms, shared anchors or combined counts, and no partial result when either input fails. Like the single-archive view, this expects ordinary trusted local directories and independently obtained pins.

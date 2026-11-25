@@ -10,6 +10,7 @@ internal sealed record ArchivedOrderAction(int ActionIndex, long QuoteLine, stri
     string? RequestedSide, int? RequestedUnits, string Outcome, string? Reason, int? OriginalActionIndex,
     string QuoteGate, int HeldUnitsAfter, RecapFill? SimulatedFill, ArchivedOrderState? OrderAfter);
 internal sealed record VerifiedPaperArchive(string ManifestSha256, string FixtureCase, string RecapSha256,
+    string ReceiptSha256, IReadOnlyDictionary<string, string> RecordedBuildSha256,
     PaperRecap Recap, ArchivedOrderAction[] Timeline);
 
 internal static class ArchivedPaperTimeline
@@ -61,7 +62,8 @@ internal static class ArchivedPaperTimeline
         Require(r.LedgerSha256 == source.LedgerSha256 && r.LedgerByteCount == source.ByteCount &&
             r.QuoteSha256 == m.QuoteSha256 && r.ReproductionScenarioSha256 == m.ReproductionScenarioSha256 &&
             r.MaxQuoteAgeMs == m.MaxQuoteAgeMs, "Archive recap does not match its manifest and verification receipt.");
-        return new(expectedSha256, m.Case, recapHash, r, ReadTimeline(ledger, r));
+        return new(expectedSha256, m.Case, recapHash, m.Artifacts[ReceiptName].Sha256,
+            m.BuildSha256, r, ReadTimeline(ledger, r));
     }
 
     internal static object Present(VerifiedPaperArchive archive) => new

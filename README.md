@@ -184,7 +184,7 @@ See the [engine restart contract](egm/incremental-engine-restart.md) for `engine
 
 ### Open a saved paper session
 
-The [archived paper session](egm/archived-paper-session.md) verifies a saved ledger against the original replay and shows simulated fills, booked cash, quote-gate reasons and residual exposure in the read-only headless client or optional static Wayland windows. A one-command synthetic recorder can prepare the ledger, verification receipt, recap and handoff pin in a new local archive. The headless client and optional static GTK Order Lifecycle window can also open the whole pinned archive to show ordered actions, including cancellation requests, confirmations and duplicates. An ended result never appears as current market or account state.
+The [archived paper session](egm/archived-paper-session.md) verifies a saved ledger against the original replay and shows simulated fills, booked cash, quote-gate reasons and residual exposure in the read-only headless client or optional static Wayland windows. A one-command synthetic recorder can prepare the ledger, verification receipt, recap and handoff pin in a new local archive. The headless client and optional static GTK Order Lifecycle window can also open the whole pinned archive to show ordered actions, including cancellation requests, confirmations and duplicates. An ended result never appears as current market or account state. The [archive comparison](egm/archived-paper-session.md#compare-two-saved-archives-on-the-same-tape) verifies two separate pins before showing the first differing action and their separate ending exposure and booked cash.
 
 ### Inspect what the Omarchy client would show
 

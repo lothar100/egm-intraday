@@ -10,12 +10,14 @@ bool nativeStreamPlan = args is ["--native-stream-plan", _] or ["--native-stream
 bool nativeProbe = args is ["--gtk-probe"] or ["--gtk-paper-archive-probe"];
 bool paperRecap = args is ["--paper-recap", _, "--sha256", _];
 bool wholeArchive = args is ["--paper-archive", _, "--manifest-sha256", _];
+bool compareArchives = args is ["--compare-paper-archives", _, "--baseline-manifest-sha256", _,
+    _, "--candidate-manifest-sha256", _];
 bool wholeArchivePlan = args is ["--native-paper-archive-plan", _, "--manifest-sha256", _];
 bool wholeArchiveGtk = args is ["--gtk-paper-archive", _, "--manifest-sha256", _];
 bool archiveNativePlan = args is ["--native-paper-recap-plan", _, "--sha256", _];
 bool archiveGtk = args is ["--gtk-paper-recap", _, "--sha256", _];
 if (!streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
-    !archiveNativePlan && !archiveGtk && !wholeArchive && !wholeArchivePlan && !wholeArchiveGtk &&
+    !archiveNativePlan && !archiveGtk && !wholeArchive && !compareArchives && !wholeArchivePlan && !wholeArchiveGtk &&
     (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
     Console.Error.WriteLine("Usage: Egm.Omarchy.Preview <local-trace.json>");
@@ -25,6 +27,7 @@ if (!streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream &&
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-probe|--gtk-paper-archive-probe");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --paper-recap <local-recap.json> --sha256 <expected-digest>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --paper-archive <local-archive-dir> --manifest-sha256 <expected-digest>");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --compare-paper-archives <baseline-dir> --baseline-manifest-sha256 <digest> <candidate-dir> --candidate-manifest-sha256 <digest>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-paper-archive-plan|--gtk-paper-archive <local-archive-dir> --manifest-sha256 <expected-digest>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-paper-recap-plan|--gtk-paper-recap <local-recap.json> --sha256 <expected-digest>");
     return args is ["--help"] ? 0 : 2;
@@ -32,6 +35,12 @@ if (!streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream &&
 
 try
 {
+    if (compareArchives)
+    {
+        var report = ArchivedPaperComparison.Load(args[1], args[3], args[4], args[6]);
+        Preview.Emit(report, Console.OpenStandardOutput());
+        return 0;
+    }
     if (wholeArchive || wholeArchivePlan || wholeArchiveGtk)
     {
         // Refuse incomplete or altered artifacts before the native branch can inspect a display.

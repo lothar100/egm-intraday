@@ -72,21 +72,22 @@ def relink_ledger(raw, receipt, recap):
     return pack(v), pack(r)
 
 
-def build_test_archive(engine, tmp, name, input_doc, original_manifest):
+def build_test_archive(engine, tmp, name, input_doc, original_manifest, quotes=QUOTES):
     directory = tmp / name
     directory.mkdir()
     scenario = tmp / f"{name}-scenario.json"
     scenario.write_bytes(pack(input_doc))
     args = ["--scenario", scenario, "--max-quote-age-ms", "250"]
-    paper = run(engine, "paper", QUOTES, *args)
+    paper = run(engine, "paper", quotes, *args)
     check(paper.returncode == 0 and not paper.stderr, paper.stderr)
     (directory / LEDGER).write_bytes(paper.stdout)
     args = ["--scenario", scenario, "--ledger", directory / LEDGER, "--max-quote-age-ms", "250"]
-    verified = run(engine, "verify-ledger", QUOTES, *args)
-    fresh_recap = run(engine, "paper-recap", QUOTES, *args)
+    verified = run(engine, "verify-ledger", quotes, *args)
+    fresh_recap = run(engine, "paper-recap", quotes, *args)
     good(verified)
     fresh = good(fresh_recap)
     m = json.loads(original_manifest)
+    m["quoteSha256"] = fresh["quoteSha256"]
     m["reproductionScenarioSha256"] = fresh["reproductionScenarioSha256"]
     return directory, rewrite_archive(directory, m, paper.stdout, verified.stdout, fresh_recap.stdout)
 
