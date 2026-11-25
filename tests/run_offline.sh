@@ -48,6 +48,7 @@ suite=(
     verify_omarchy_preview
     verify_archived_paper_recap
     verify_archived_paper_windows
+    verify_paper_archive_record
     verify_snapshot_pipe
     verify_native_projection
     verify_native_stream
@@ -113,6 +114,7 @@ for tester in "${suite[@]}"; do
         verify_omarchy_preview) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-preview.json";;
         verify_archived_paper_recap) python3 "tests/$tester.py" "$dll" "$preview" "$d";;
         verify_archived_paper_windows) python3 "tests/$tester.py" "$dll" "$preview" "$d" --keep;;
+        verify_paper_archive_record) python3 "tests/$tester.py" "$dll" "$preview" "$d";;
         verify_snapshot_pipe) python3 "tests/$tester.py" "$dll" "$preview" "$d/snapshot-pipe.json";;
         verify_native_projection) python3 "tests/$tester.py" "$preview" "$d/omarchy-trace.json" \
             "$d/omarchy-native-plan.json" "$dest/gtk-symbols.json";;

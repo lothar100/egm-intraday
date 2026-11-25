@@ -182,7 +182,7 @@ See the [engine restart contract](egm/incremental-engine-restart.md) for `engine
 
 ### Open a saved paper session
 
-The [archived paper session](egm/archived-paper-session.md) verifies a saved ledger against the original replay and shows simulated fills, booked cash, quote-gate reasons and residual exposure in the read-only headless client or optional static Wayland windows. Its ended result never appears as current market or account state. The native window plan can be checked without opening a display.
+The [archived paper session](egm/archived-paper-session.md) verifies a saved ledger against the original replay and shows simulated fills, booked cash, quote-gate reasons and residual exposure in the read-only headless client or optional static Wayland windows. A one-command synthetic recorder can prepare the ledger, verification receipt, recap and handoff pin in a new local archive. An ended result never appears as current market or account state. The native window plan can be checked without opening a display.
 
 ### Inspect what the Omarchy client would show
 

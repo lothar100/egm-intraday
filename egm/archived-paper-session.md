@@ -49,3 +49,24 @@ dotnet run --project src/Egm.Omarchy.Preview -- --native-paper-recap-plan "$evid
 Where a local Linux Wayland display and GTK 3 are available, the optional `--gtk-paper-recap` flag in place of `--native-paper-recap-plan` uses that exact plan. It opens standalone read-only Provenance, Cash and Exposure, Details, and Live Unavailable windows. It loads and validates the archive before initializing GTK; no display path is required by the plan command. The native archive mode uses no snapshot cursor, stream, timer, input pipe or order controls. The labels remain static and mark the session as ended and non-current. Local visual acceptance is separate; the cloud tests do not open a display.
 
 The plan uses exact simulated cash text without inventing a currency, value or P&L. It shows all recorded gate counts. To keep the selectable native text readable, the Details window shows at most the first six fills and the first six rejected actions, in recorded order, with omitted counts. The original `--paper-recap` JSON retains the full lists. The real-replay stress checks cover a longer history, an empty run, and a partially filled sell left outstanding. The deterministic plan hashes are `9fb5028fefed48e04b13257972fa8a3e41bed15aa6e4cc61c5c9d834ed225e28` (flat) and `ce8a67bd4816e5c6267cf3272fdf1fdafcd5dbde6f9645428db29791f5367c03` (open).
+
+## One-command local handoff
+
+Use a trusted local Release built from the intended checkout, with its four files (`Egm.Replay.dll`, `Egm.Snapshot.dll`, the Replay deps file and the Replay runtimeconfig). The offline acceptance build places those under `$acceptance/build/bin/Egm.Replay/release`. With installed .NET 10 and Python 3.11+ on Linux:
+
+```sh
+acceptance="$(mktemp -d)/acceptance"
+bash tests/run_offline.sh "$acceptance"
+scratch=$(mktemp -d)
+release="$acceptance/build/bin/Egm.Replay/release"
+python3 -B ops/record_paper_session.py open "$release" "$scratch/session" > "$scratch/acknowledgment.json"
+pin=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["recapSha256"])' "$scratch/acknowledgment.json")
+dotnet "$acceptance/preview-build/bin/Egm.Omarchy.Preview/release/Egm.Omarchy.Preview.dll" \
+  --paper-recap "$scratch/session/paper-recap.json" --sha256 "$pin"
+```
+
+The recorder accepts only the pinned `flat` or `open` synthetic fixtures and the 250 ms quote age. It copies the checked fixture and Release inputs to private scratch, runs the real paper simulator, exact ledger verifier and recap producer, then checks that the receipt and recap refer to those same bytes. Only after all three stages succeed does it create the new private archive directory outside the repository. It writes `paper-ledger.jsonl`, `ledger-verification.json` and `paper-recap.json` and publishes `archive-manifest.json` last. An existing or linked destination is not overwritten. The manifest records hashes of the copied build and artifacts but does not attest which source built those binaries or authenticate any sender.
+
+Retain the successful acknowledgment **outside** the archive. Use its recap digest in the viewer, not a claimed digest read back from an unknown archive directory. A failed or interrupted run yields no acknowledged pin; if files remain without a trusted acknowledgment, do not treat that directory as a finished handoff. Publication is ordinary local file sync and rename, not proof of power-loss durability or automatic recovery. “Archive prepared” means the fictional replay and verification completed, not that exposure is flat. No account, provider, network transfer, deployment, or display is used by the recorder.
+
+The offline suite drives both cases through the one-command recorder into both clients, verifies unchanged deterministic ledger/recap/view bytes, checks same-build repeatability across paths, and tests duplicate destination, tampered recopied archive, late recap failure and incomplete publication. Manifest hashes include the actual Release fingerprints and may differ between builds.
