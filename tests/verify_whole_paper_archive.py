@@ -218,6 +218,18 @@ def verify(engine, client, evidence):
         new_m["artifacts"]["../external.json"] = new_m["artifacts"].pop(RECAP)
         (bad / MANIFEST).write_bytes(pack(new_m))
         failed(open_archive(bad, sha(pack(new_m))), 1, "manifest shape")
+        for field in ("buildSha256", "artifacts", "quoteSha256", "reproductionScenarioSha256"):
+            manifest = json.loads(original[MANIFEST])
+            manifest[field] = None
+            raw = pack(manifest)
+            (bad / MANIFEST).write_bytes(raw)
+            for result in (open_archive(bad, sha(raw)), native(bad, sha(raw)), gtk(bad, sha(raw), **fake_display)):
+                failed(result, 1, "manifest shape")
+        manifest = json.loads(original[MANIFEST])
+        manifest["artifacts"][RECAP]["sha256"] = None
+        raw = pack(manifest)
+        (bad / MANIFEST).write_bytes(raw)
+        failed(open_archive(bad, sha(raw)), 1, "manifest shape")
         (bad / MANIFEST).write_bytes(original[MANIFEST])
         (bad / RECAP).unlink()
         (bad / RECAP).symlink_to(good_dir / RECAP)
@@ -240,6 +252,13 @@ def verify(engine, client, evidence):
         recap["reproductionScenarioSha256"] = "0" * 64
         bad_pin = rewrite_archive(bad, json.loads(original[MANIFEST]), original[LEDGER], original[RECEIPT], pack(recap))
         failed(open_archive(bad, bad_pin), 1, "recap does not match")
+        for field in ("quoteGateCounts", "fills", "rejections", "bookedCash", "quoteSha256",
+                      "reproductionScenarioSha256", "ledgerSha256"):
+            recap = json.loads(original[RECAP])
+            recap[field] = None
+            bad_pin = rewrite_archive(bad, json.loads(original[MANIFEST]), original[LEDGER], original[RECEIPT], pack(recap))
+            for result in (open_archive(bad, bad_pin), native(bad, bad_pin), gtk(bad, bad_pin, **fake_display)):
+                failed(result, 1, "paper recap JSON structure")
         no_end = b"\n".join(original[LEDGER].splitlines()[:-1]) + b"\n"
         v, r = relink_ledger(no_end, original[RECEIPT], original[RECAP])
         failed(open_archive(bad, rewrite_archive(bad, json.loads(original[MANIFEST]), no_end, v, r)), 1, "ledger is incomplete")
@@ -251,6 +270,7 @@ def verify(engine, client, evidence):
             (lambda rs: rs[2].update(index=4), "action order or shape"),
             (lambda rs: rs[3].update(position=0), "position does not match"),
             (lambda rs: rs[-1].update(workingOrderId=None), "working order does not match"),
+            (lambda rs: rs[-1].update(orders=None), "terminal ledger shape"),
         ):
             changed = deepcopy(rows)
             mutate(changed)

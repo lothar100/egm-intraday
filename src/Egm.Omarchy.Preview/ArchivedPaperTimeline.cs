@@ -42,7 +42,7 @@ internal static class ArchivedPaperTimeline
         Require(dir.Exists && (dir.Attributes & FileAttributes.ReparsePoint) == 0, "Expected a local archive directory.");
         var manifestBytes = FileBytes(dir, "archive-manifest.json", 8192);
         Require(SnapshotCodec.Hash(manifestBytes) == expectedSha256, "Paper archive manifest does not match the expected SHA-256.");
-        var m = Read<Manifest>(manifestBytes);
+        var m = Read<Manifest>(manifestBytes, "Invalid archive manifest shape.");
         Require(m.SchemaVersion == 1 && m.Kind == "offlineSyntheticPaperArchive" && m.Case is "flat" or "open" &&
             m.Status == "endedNotCurrent" && m.Verification == "byteExactReplay" && m.MaxQuoteAgeMs == 250 &&
             SnapshotCodec.IsDigest(m.QuoteSha256) && SnapshotCodec.IsDigest(m.ReproductionScenarioSha256) &&
@@ -53,7 +53,7 @@ internal static class ArchivedPaperTimeline
         byte[] receipt = Member(dir, ReceiptName, m.Artifacts[ReceiptName], 4096);
         byte[] recap = Member(dir, RecapName, m.Artifacts[RecapName], PaperRecapCodec.ByteLimit);
 
-        var source = Read<VerificationReceipt>(receipt);
+        var source = Read<VerificationReceipt>(receipt, "Invalid archive verification receipt shape.");
         Require(source.SchemaVersion == 1 && source.Kind == "ledgerVerified" &&
             source.LedgerSha256 == m.Artifacts[LedgerName].Sha256 && source.ByteCount == ledger.Length,
             "Archive verification receipt does not match its saved ledger.");
@@ -92,7 +92,7 @@ internal static class ArchivedPaperTimeline
             detectEncodingFromByteOrderMarks: false);
         for (int i = 1; i <= r.ActionCount; i++)
         {
-            var a = ReadLine<LedgerAction>(text);
+            var a = ReadLine<LedgerAction>(text, "Invalid archive ledger action shape.");
             Require(a.SchemaVersion == 1 && a.Kind == "action" && a.Index == i &&
                 a.Line >= Math.Max(1, previousQuote) && a.Line <= r.QuoteCount && gates.ContainsKey(a.QuoteResult) &&
                 (anchoredGates.TryAdd(a.Line, a.QuoteResult) || anchoredGates[a.Line] == a.QuoteResult) &&
@@ -147,7 +147,7 @@ internal static class ArchivedPaperTimeline
                 a.OriginalIndex, a.QuoteResult, position, displayedFill, a.Order));
             previousQuote = a.Line;
         }
-        var end = ReadLine<LedgerEnd>(text);
+        var end = ReadLine<LedgerEnd>(text, "Invalid archive terminal ledger shape.");
         Require(text.ReadLine() is null && end.SchemaVersion == 1 && end.Kind == "complete" &&
             end.Index == r.ActionCount + 1 && end.QuoteSha256 == r.QuoteSha256 && end.QuoteCount == r.QuoteCount &&
             end.ActionCount == r.ActionCount && end.FillCount == r.Fills.Length && end.Position == r.PositionUnits &&
@@ -211,17 +211,31 @@ internal static class ArchivedPaperTimeline
         }, "Archive fill did not reconcile with its prior order state.");
     }
 
-    private static T ReadLine<T>(StreamReader text) where T : class
+    private static T ReadLine<T>(StreamReader text, string diagnostic) where T : class
     {
         var line = text.ReadLine() ?? throw new InvalidDataException("Archive ledger is incomplete.");
-        return JsonSerializer.Deserialize<T>(line, SnapshotCodec.Json) ??
-            throw new InvalidDataException("Missing archive ledger record.");
+        try
+        {
+            return JsonSerializer.Deserialize<T>(line, SnapshotCodec.Json) ?? throw new InvalidDataException(diagnostic);
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException($"{diagnostic} {error.Message}", error);
+        }
     }
 
-    private static T Read<T>(byte[] bytes) where T : class
+    private static T Read<T>(byte[] bytes, string diagnostic) where T : class
     {
         Require(bytes[^1] == (byte)'\n' && bytes.AsSpan().Count((byte)'\n') == 1, "Expected a single archive JSON record.");
-        var model = JsonSerializer.Deserialize<T>(bytes, SnapshotCodec.Json) ?? throw new InvalidDataException("Missing archive record.");
+        T model;
+        try
+        {
+            model = JsonSerializer.Deserialize<T>(bytes, SnapshotCodec.Json) ?? throw new InvalidDataException(diagnostic);
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException($"{diagnostic} {error.Message}", error);
+        }
         Require(bytes.AsSpan(0, bytes.Length - 1).SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(model, SnapshotCodec.Json)),
             "Expected a canonical archive JSON record.");
         return model;

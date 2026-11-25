@@ -66,8 +66,16 @@ public static class PaperRecapCodec
         if (body.Length is < 2 or > ByteLimit) throw new InvalidDataException("Invalid paper recap byte count.");
         if (!SnapshotCodec.IsDigest(expectedSha256) || SnapshotCodec.Hash(body) != expectedSha256)
             throw new InvalidDataException("Paper recap does not match the expected SHA-256.");
-        var recap = JsonSerializer.Deserialize<PaperRecap>(body, SnapshotCodec.Json) ??
-            throw new InvalidDataException("Missing paper recap.");
+        PaperRecap recap;
+        try
+        {
+            recap = JsonSerializer.Deserialize<PaperRecap>(body, SnapshotCodec.Json) ??
+                throw new InvalidDataException("Missing paper recap.");
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException($"Invalid paper recap JSON structure. {error.Message}", error);
+        }
         if (!body.AsSpan().SequenceEqual(Encode(recap)))
             throw new InvalidDataException("Expected the canonical, complete paper recap.");
         return recap;
