@@ -10,14 +10,16 @@ from verify_whole_paper_archive import (LEDGER, MANIFEST, QUOTES, RECAP, RECEIPT
                                         good, pack, record, relink_ledger, rewrite_archive, run, sha)
 
 MODE = "--compare-paper-archives"
+PLAN = "--native-paper-comparison-plan"
+GTK = "--gtk-paper-comparison"
 BASELINE_PIN = "--baseline-manifest-sha256"
 CANDIDATE_PIN = "--candidate-manifest-sha256"
 FLAT = QUOTES.with_name("synthetic-paper-scenario.json")
 
 
 def verify(engine, client, evidence):
-    def diff(left, lp, right, rp, **env):
-        return run(client, MODE, left, BASELINE_PIN, lp, right, CANDIDATE_PIN, rp, **env)
+    def diff(left, lp, right, rp, mode=MODE, **env):
+        return run(client, mode, left, BASELINE_PIN, lp, right, CANDIDATE_PIN, rp, **env)
 
     def view(path, pin):
         return good(run(client, "--paper-archive", path, "--manifest-sha256", pin))
@@ -69,6 +71,28 @@ def verify(engine, client, evidence):
               comparison["baseline"]["bookedSimulatedCash"]["netCashMovement"] == "0.16" and
               comparison["candidate"]["bookedSimulatedCash"]["netCashMovement"] == "-200.06",
               "Lost pending cancellation, residual position, or distinct booked cash")
+        native = diff(flat, flat_pin, open_, open_pin, mode=PLAN)
+        plan = good(native)
+        check(native.stdout == diff(flat, flat_pin, open_, open_pin, mode=PLAN, zone="America/New_York",
+                                    wayland="invalid-wayland", runtime=root).stdout, "Display/tz changed native plan")
+        check(plan["kind"] == "omarchyArchivedPaperComparisonWindowPlan" and plan["status"] == "endedNotCurrent" and
+              plan["readOnly"] and not plan["controlsAvailable"] and not plan["liveAvailable"] and
+              not plan["performanceComparisonAvailable"], "Native comparison claimed live data or ranking")
+        windows = {w["role"]: w for w in plan["initialWindows"]}
+        check(list(windows) == ["explorer", "paper", "detail", "liveDisabled"] and
+              all("not current state" in w["body"] for w in windows.values()), "Missing native roles or replay disclaimer")
+        check(plan["baselineManifestSha256"] == flat_pin and plan["candidateManifestSha256"] == open_pin and
+              flat_pin in windows["explorer"]["body"] and open_pin in windows["explorer"]["body"] and
+              shared["quoteSha256"] in windows["explorer"]["body"], "Native provenance omitted a pin")
+        check("0.16" in windows["paper"]["body"] and "-200.06" in windows["paper"]["body"] and
+              "cancellation pending" in windows["paper"]["body"] and "not profit or loss" in windows["paper"]["body"],
+              "Native comparison lost cash or unresolved exposure")
+        check(windows["detail"]["scrollable"] and "First different recorded action: 4." in windows["detail"]["body"] and
+              all(f"Action 4, quote {comparison['firstDifferentRecordedAction'][side]['quoteLine']}:" in
+                  windows["detail"]["body"] for side in ("baseline", "candidate")), "Wrong visible divergence")
+        failed(diff(flat, flat_pin, open_, flat_pin, mode=PLAN), 1, "Candidate archive:")
+        failed(diff(flat, flat_pin, open_, flat_pin, mode=GTK), 1, "Candidate archive:")
+        failed(diff(flat, flat_pin, open_, open_pin, mode=GTK), 3, "no GTK initialization was attempted")
         reversed_ = good(diff(open_, open_pin, flat, flat_pin))
         check(reversed_["firstDifferentRecordedAction"]["candidate"] == comparison["firstDifferentRecordedAction"]["baseline"] and
               reversed_["candidate"] == comparison["baseline"], "Sides swapped irreversibly or lost their pins")
@@ -82,6 +106,10 @@ def verify(engine, client, evidence):
         check(same["sameRecordedScenario"] and same["sameRecordedBuildFingerprints"] and same["sameVerifiedArtifactBytes"] and
               same["commonRecordedActionPrefixCount"] == len(saved_flat["timeline"]) and
               same["firstDifferentRecordedAction"] is None, "Identical archive yielded a difference")
+
+        identical_plan = good(diff(flat, flat_pin, copied, flat_pin, mode=PLAN))
+        check("No different recorded action." in identical_plan["initialWindows"][2]["body"],
+              "Native comparison invented a divergence")
 
         # The manifest records the producer fingerprints, but the reader cannot attest the build binaries.
         renamed = json.loads(flat_manifest)
@@ -103,6 +131,9 @@ def verify(engine, client, evidence):
         check(prefix["baseline"]["finalRecordedExposure"]["heldUnits"] == 3 and
               prefix["baseline"]["finalRecordedExposure"]["workingOrder"]["side"] == "sell",
               "Shorter replay invented a liquidation")
+        shorter_plan = good(diff(shortened, shortened_pin, flat, flat_pin, mode=PLAN))
+        check("Baseline:\nNo action recorded at this ordinal." in shorter_plan["initialWindows"][2]["body"],
+              "Native comparison invented a missing action")
         trial["actions"] = []
         empty, empty_pin = build_test_archive(engine, root, "empty", trial, flat_manifest)
         zero = good(diff(flat, flat_pin, empty, empty_pin))
@@ -115,7 +146,8 @@ def verify(engine, client, evidence):
         trial["quoteSha256"] = sha(other_quotes.read_bytes())
         other, other_pin = build_test_archive(engine, root, "different-tape", trial, flat_manifest, quotes=other_quotes)
         check(view(other, other_pin)["session"]["detail"]["quoteGateCounts"] == gates, "Test changed more than tape bytes")
-        failed(diff(flat, flat_pin, other, other_pin), 1, "same quote bytes")
+        for mode in (MODE, PLAN, GTK):
+            failed(diff(flat, flat_pin, other, other_pin, mode=mode), 1, "same quote bytes")
 
         # Intentionally re-pin simulated contradictions which are each valid on their own. This exercises the pair gate.
         parts = {name: (flat / name).read_bytes() for name in (LEDGER, RECEIPT, RECAP)}
@@ -162,7 +194,7 @@ def verify(engine, client, evidence):
         check((open_ / MANIFEST).read_bytes() == open_manifest and (flat / MANIFEST).read_bytes() == flat_manifest,
               "Viewer changed a recorder-owned archive")
 
-    print("PASS: verified archive pair, shared quote evidence, first action difference, no cash/mark ranking")
+    print("PASS: verified archive pair, shared quote evidence, first action difference, native plan/boundary, no cash/mark ranking")
 
 
 if __name__ == "__main__":

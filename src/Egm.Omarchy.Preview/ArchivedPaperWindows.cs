@@ -10,6 +10,10 @@ internal sealed record ArchivedPaperLifecycleWindowPlan(int SchemaVersion, strin
     string ArchiveManifestSha256, string FixtureCase, bool ReadOnly, bool ControlsAvailable, bool LiveAvailable,
     NativeWindow[] InitialWindows);
 
+internal sealed record ArchivedPaperComparisonWindowPlan(int SchemaVersion, string Kind, string Status,
+    string BaselineManifestSha256, string CandidateManifestSha256, bool ReadOnly, bool ControlsAvailable,
+    bool LiveAvailable, bool PerformanceComparisonAvailable, NativeWindow[] InitialWindows);
+
 internal static class ArchivedPaperWindows
 {
     private const int RowLimit = 6;
@@ -28,6 +32,47 @@ internal static class ArchivedPaperWindows
         };
         return new(1, "omarchyArchivedPaperLifecycleWindowPlan", "endedNotCurrent", archive.ManifestSha256,
             archive.FixtureCase, true, false, false, [specs[0], specs[1], detail, specs[3]]);
+    }
+
+    internal static ArchivedPaperComparisonWindowPlan Build(VerifiedPaperComparison pair)
+    {
+        const string heading = "Saved synthetic paper comparison. Both replays ended; this is not current state.";
+        var (baseline, candidate, sharedAnchors, combinedAnchors, common, leftNext, rightNext) = pair;
+        var input = baseline.Recap;
+        string provenance = heading + string.Create(CultureInfo.InvariantCulture,
+            $"\n\nBaseline manifest SHA-256: {baseline.ManifestSha256}\nCandidate manifest SHA-256: {candidate.ManifestSha256}\n" +
+            $"Shared quote SHA-256: {input.QuoteSha256}\nRecorded quotes: {input.QuoteCount}; max age {input.MaxQuoteAgeMs} ms.\n" +
+            $"Quote lines with recorded action evidence: {sharedAnchors} in both, {combinedAnchors} across either.\n\n" +
+            $"Saved artifacts and recorded gate evidence were checked. This does not rerun quote decisions, attest a build or authenticate the sender.");
+        string cash = heading + "\n\n" + Side("Baseline", baseline) + "\n\n" + Side("Candidate", candidate) +
+            "\n\nBooked cash movement is not profit or loss. No valuation or ranking is available.";
+        string detail = heading + FormattableString.Invariant($"\n\nMatching recorded action prefix: {common}.\n\n") +
+            (leftNext is null && rightNext is null ? "No different recorded action." :
+                FormattableString.Invariant($"First different recorded action: {common + 1}.\n\n") +
+                "Baseline:\n" + (leftNext is null ? "No action recorded at this ordinal." : Row(leftNext)) +
+                "\n\nCandidate:\n" + (rightNext is null ? "No action recorded at this ordinal." : Row(rightNext)));
+        return new(1, "omarchyArchivedPaperComparisonWindowPlan", "endedNotCurrent", baseline.ManifestSha256,
+            candidate.ManifestSha256, true, false, false, false,
+        [
+            new("explorer", "EGM | Paper Comparison | Provenance", 820, 570, provenance, Scrollable: true),
+            new("paper", "EGM | Paper Comparison | Cash and Exposure", 740, 530, cash, Scrollable: true),
+            new("detail", "EGM | Paper Comparison | First Difference", 840, 600, detail, Scrollable: true),
+            new("liveDisabled", "EGM | Live unavailable | OFFLINE", 480, 220,
+                heading + "\n\nLive view unavailable. No orders or market data.")
+        ]);
+    }
+
+    private static string Side(string label, VerifiedPaperArchive archive)
+    {
+        var run = archive.Recap;
+        string state = run.PositionUnits == 0 && run.WorkingOrder is null
+            ? "Flat in the recorded replay." : "Unresolved exposure at replay end.";
+        string working = run.WorkingOrder is { } w
+            ? FormattableString.Invariant(
+                $"Working {w.Side} {w.OrderId}: {w.OutstandingUnits} outstanding, cancellation {(w.CancelPending ? "pending" : "not pending")}.")
+            : "No working order at replay end.";
+        return FormattableString.Invariant(
+            $"{label} ({archive.FixtureCase} fixture): {state}\nHeld units: {run.PositionUnits}\n{working}\nBooked simulated cash movement: {run.BookedCash.NetCashMovement}");
     }
 
     private static string Row(ArchivedOrderAction row)

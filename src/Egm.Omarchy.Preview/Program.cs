@@ -10,7 +10,8 @@ bool nativeStreamPlan = args is ["--native-stream-plan", _] or ["--native-stream
 bool nativeProbe = args is ["--gtk-probe"] or ["--gtk-paper-archive-probe"];
 bool paperRecap = args is ["--paper-recap", _, "--sha256", _];
 bool wholeArchive = args is ["--paper-archive", _, "--manifest-sha256", _];
-bool compareArchives = args is ["--compare-paper-archives", _, "--baseline-manifest-sha256", _,
+bool compareArchives = args is ["--compare-paper-archives" or "--native-paper-comparison-plan" or "--gtk-paper-comparison",
+    _, "--baseline-manifest-sha256", _,
     _, "--candidate-manifest-sha256", _];
 bool wholeArchivePlan = args is ["--native-paper-archive-plan", _, "--manifest-sha256", _];
 bool wholeArchiveGtk = args is ["--gtk-paper-archive", _, "--manifest-sha256", _];
@@ -27,7 +28,7 @@ if (!streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream &&
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-probe|--gtk-paper-archive-probe");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --paper-recap <local-recap.json> --sha256 <expected-digest>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --paper-archive <local-archive-dir> --manifest-sha256 <expected-digest>");
-    Console.Error.WriteLine("       Egm.Omarchy.Preview --compare-paper-archives <baseline-dir> --baseline-manifest-sha256 <digest> <candidate-dir> --candidate-manifest-sha256 <digest>");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --compare-paper-archives|--native-paper-comparison-plan|--gtk-paper-comparison <baseline-dir> --baseline-manifest-sha256 <digest> <candidate-dir> --candidate-manifest-sha256 <digest>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-paper-archive-plan|--gtk-paper-archive <local-archive-dir> --manifest-sha256 <expected-digest>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-paper-recap-plan|--gtk-paper-recap <local-recap.json> --sha256 <expected-digest>");
     return args is ["--help"] ? 0 : 2;
@@ -38,7 +39,14 @@ try
     if (compareArchives)
     {
         var report = ArchivedPaperComparison.Load(args[1], args[3], args[4], args[6]);
-        Preview.Emit(report, Console.OpenStandardOutput());
+        if (args[0] == "--compare-paper-archives")
+            Preview.Emit(ArchivedPaperComparison.Present(report), Console.OpenStandardOutput());
+        else
+        {
+            var plan = ArchivedPaperWindows.Build(report);
+            if (args[0] == "--gtk-paper-comparison") return GtkDesktop.Run(plan.InitialWindows);
+            Preview.Emit(plan, Console.OpenStandardOutput());
+        }
         return 0;
     }
     if (wholeArchive || wholeArchivePlan || wholeArchiveGtk)

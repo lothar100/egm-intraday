@@ -122,3 +122,23 @@ The report separates matches in recorded scenario digest, recorded build fingerp
 The example shares three recorded actions. At action 4, the flat archive records a simulated fill on quote 7 while its cancellation is pending; the open archive records a rejected simulated fill on duplicate quote 4. They end with separate recorded cash movements and exposures: flat with 0.16 booked simulated cash movement versus two held and buy B still pending cancellation with three outstanding and −200.06 booked simulated cash movement. Those are separate run facts, not a performance difference. There is no valuation, gain ranking, market connection, display or action control.
 
 The offline suite also checks identical archives, recorded build metadata changes without execution changes, a strictly shorter valid action prefix, zero shared action anchors, a different independently replayed tape, conflicting histograms, shared anchors or combined counts, and no partial result when either input fails. Like the single-archive view, this expects ordinary trusted local directories and independently obtained pins.
+
+### Native comparison windows
+
+The same two independently pinned archives can feed a managed window plan or static GTK3 windows.
+Use the same ordered arguments as `--compare-paper-archives`, replacing only the command flag:
+
+```sh
+dotnet /path/to/Egm.Omarchy.Preview.dll --native-paper-comparison-plan \
+  /path/to/baseline --baseline-manifest-sha256 "$BASELINE_PIN" \
+  /path/to/candidate --candidate-manifest-sha256 "$CANDIDATE_PIN"
+```
+
+The plan is JSON and needs no display. On an approved local Wayland session, substitute
+`--gtk-paper-comparison` to open the static windows. The two archive pins and shared gate evidence
+are checked before any GTK initialization. Provenance shows the two manifest pins and shared
+quote evidence. Cash and Exposure keeps the sides separate, including open units and pending
+cancellations. First Difference shows the matching action prefix and the first different rows;
+a missing row means no action was recorded at that ordinal. There is no mark, P&L, ranking,
+live data, order control, or rerun of the quote gates. The offline suite checks the window plan
+and fail-closed launcher behavior; it does not verify actual Wayland rendering.

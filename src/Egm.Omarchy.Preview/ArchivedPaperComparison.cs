@@ -2,9 +2,12 @@ using System.Text.Json;
 
 namespace Egm.Omarchy.Preview;
 
+internal sealed record VerifiedPaperComparison(VerifiedPaperArchive Baseline, VerifiedPaperArchive Candidate,
+    int SharedAnchors, int CombinedAnchors, int CommonPrefix, ArchivedOrderAction? BaselineNext, ArchivedOrderAction? CandidateNext);
+
 internal static class ArchivedPaperComparison
 {
-    internal static object Load(string baselineDirectory, string baselinePin, string candidateDirectory, string candidatePin)
+    internal static VerifiedPaperComparison Load(string baselineDirectory, string baselinePin, string candidateDirectory, string candidatePin)
     {
         var baseline = ReadSide("Baseline", baselineDirectory, baselinePin);
         var candidate = ReadSide("Candidate", candidateDirectory, candidatePin);
@@ -35,6 +38,14 @@ internal static class ArchivedPaperComparison
         var leftNext = prefix < baseline.Timeline.Length ? baseline.Timeline[prefix] : null;
         var rightNext = prefix < candidate.Timeline.Length ? candidate.Timeline[prefix] : null;
 
+        return new(baseline, candidate, sharedAnchors, combinedGates.Count, prefix, leftNext, rightNext);
+    }
+
+    internal static object Present(VerifiedPaperComparison comparison)
+    {
+        var (baseline, candidate, sharedAnchors, combinedAnchors, prefix, leftNext, rightNext) = comparison;
+        var left = baseline.Recap;
+        var right = candidate.Recap;
         return new
         {
             schemaVersion = 1, kind = "omarchyArchivedPaperComparison", status = "endedNotCurrent",
@@ -43,7 +54,7 @@ internal static class ArchivedPaperComparison
             sharedInput = new
             {
                 left.QuoteSha256, left.MaxQuoteAgeMs, left.QuoteCount, left.QuoteGateCounts,
-                jointlyAnchoredQuoteCount = sharedAnchors, combinedAnchoredQuoteCount = combinedGates.Count
+                jointlyAnchoredQuoteCount = sharedAnchors, combinedAnchoredQuoteCount = combinedAnchors
             },
             sameRecordedScenario = left.ReproductionScenarioSha256 == right.ReproductionScenarioSha256,
             sameRecordedBuildFingerprints = baseline.RecordedBuildSha256.SequenceEqual(candidate.RecordedBuildSha256),
