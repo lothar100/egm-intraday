@@ -9,10 +9,11 @@ bool nativeStream = args is ["--gtk-stream", _];
 bool nativeStreamPlan = args is ["--native-stream-plan", _] or ["--native-stream-plan", _, "--close-check"];
 bool nativeProbe = args is ["--gtk-probe"];
 bool paperRecap = args is ["--paper-recap", _, "--sha256", _];
+bool wholeArchive = args is ["--paper-archive", _, "--manifest-sha256", _];
 bool archiveNativePlan = args is ["--native-paper-recap-plan", _, "--sha256", _];
 bool archiveGtk = args is ["--gtk-paper-recap", _, "--sha256", _];
 if (!streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
-    !archiveNativePlan && !archiveGtk &&
+    !archiveNativePlan && !archiveGtk && !wholeArchive &&
     (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
     Console.Error.WriteLine("Usage: Egm.Omarchy.Preview <local-trace.json>");
@@ -21,12 +22,18 @@ if (!streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream &&
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-stream-plan|--gtk-stream <selected-run-id>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-probe");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --paper-recap <local-recap.json> --sha256 <expected-digest>");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --paper-archive <local-archive-dir> --manifest-sha256 <expected-digest>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-paper-recap-plan|--gtk-paper-recap <local-recap.json> --sha256 <expected-digest>");
     return args is ["--help"] ? 0 : 2;
 }
 
 try
 {
+    if (wholeArchive)
+    {
+        Preview.Emit(ArchivedPaperTimeline.Load(args[1], args[3]), Console.OpenStandardOutput());
+        return 0;
+    }
     if (paperRecap)
     {
         Preview.Emit(ArchivedPaperPresentation.Load(args[1], args[3]), Console.OpenStandardOutput());
@@ -73,7 +80,7 @@ try
     Preview.Write(args[0], Console.OpenStandardOutput());
     return 0;
 }
-catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException
+catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or OverflowException
     or InvalidDataException or ArgumentException or InvalidOperationException or FormatException or KeyNotFoundException)
 {
     Console.Error.WriteLine($"Headless preview failed: {error.Message}");

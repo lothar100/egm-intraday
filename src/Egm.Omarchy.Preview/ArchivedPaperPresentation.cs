@@ -21,7 +21,7 @@ internal static class ArchivedPaperPresentation
         return PaperRecapCodec.Decode(bytes[..n], expectedSha256);
     }
 
-    private static object Present(PaperRecap r, string expectedSha256) => new
+    internal static object Present(PaperRecap r, string expectedSha256) => new
         {
             schemaVersion = 1,
             kind = "omarchyArchivedPaperSession",

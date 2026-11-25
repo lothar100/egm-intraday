@@ -70,3 +70,19 @@ The recorder accepts only the pinned `flat` or `open` synthetic fixtures and the
 Retain the successful acknowledgment **outside** the archive. Use its recap digest in the viewer, not a claimed digest read back from an unknown archive directory. A failed or interrupted run yields no acknowledged pin; if files remain without a trusted acknowledgment, do not treat that directory as a finished handoff. Publication is ordinary local file sync and rename, not proof of power-loss durability or automatic recovery. “Archive prepared” means the fictional replay and verification completed, not that exposure is flat. No account, provider, network transfer, deployment, or display is used by the recorder.
 
 The offline suite drives both cases through the one-command recorder into both clients, verifies unchanged deterministic ledger/recap/view bytes, checks same-build repeatability across paths, and tests duplicate destination, tampered recopied archive, late recap failure and incomplete publication. Manifest hashes include the actual Release fingerprints and may differ between builds.
+
+## Open the whole archive and inspect its order lifecycle
+
+Use the manifest pin from the successful acknowledgment kept outside the archive. This is separate from the recap pin used by the summary and static native windows:
+
+```sh
+manifest_pin=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["archiveManifestSha256"])' "$scratch/acknowledgment.json")
+dotnet "$acceptance/preview-build/bin/Egm.Omarchy.Preview/release/Egm.Omarchy.Preview.dll" \
+  --paper-archive "$scratch/session" --manifest-sha256 "$manifest_pin"
+```
+
+The headless client checks the expected manifest digest before parsing. It reads only the three fixed artifact names, bounds and matches their exact sizes and bytes, reconciles the receipt and recap to the saved ledger, and requires recorded target-order transitions and a terminal row that agree with the ordered actions. An incomplete archive, changed member, conflicting receipt or inconsistent lifecycle fails without a partial view. This is integrity and recorded-state consistency checking against an independently trusted manifest pin, not rerunning order admission or the original market-data replay, authenticating an archive sender, or attesting the executable. The client opens nothing as market or account state. Archive paths are ordinary local files in a recorder-owned directory; this is not a hostile filesystem or extraction sandbox.
+
+The ordered timeline shows action index, quote line, requested side/units where recorded, action outcome, quote gate, simulated fill if any, held units afterward, and the state of that action's target order. A duplicate shows its original action index and does not add a fill. The quote-gate verdict and the action outcome are separate: on quote line 4 of the open fixture, the cancellation request is accepted even though the quote was a duplicate, and the separate fill attempt on that same line is rejected. Buy B remains pending with 3 outstanding and 2 held when replay ends. In the flat fixture a fill can occur while cancellation is pending; the later simulated confirmation changes the order to canceled and clears outstanding units. None of these states says that any live order exists, was canceled, or is safe to trade.
+
+The offline tests run both recorder cases, exercise a separate simulator-generated duplicate in a test archive, and reject incorrect pins, missing publication, modified members, unsupported member names, non-regular test inputs, inconsistent receipt/recap, and forged or incomplete timelines. Whole-archive output includes its actual manifest pin, which depends on the specific Release build. The recap-only and native-plan fixture hashes above do not change. No display is opened by this mode.
