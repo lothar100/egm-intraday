@@ -19,6 +19,18 @@ Each pair uses one session's exact shared quotes, environment assumptions and pr
 - Both trading arms followed the same recorded path in **eval-halt** and independently ended one unit long. Each booked −100.10 in fictional cash. Two later observations were halted and the next ready quote arrived after the exit deadline. Its +0.06 mark is hypothetical, not a fill or booked result. The paired difference is absent, not zero, even though the paths and marks match.
 - The trading pair resolved **three of four** eval windows together. It has no complete eval difference. The separate 100 ns stress fixture yields resolved fixed-vs-no-trade differences before and exactly at the inclusive reopen deadline, but none one tick after. None of these synthetic observations tests provider timing or financial returns.
 
+## Worked example: one quote inside the window, no exit
+
+In the frozen report, find session `eval-halt`, arm `fixedEntry`, and its `unresolvedExitEvidence`. The summary counts three post-entry quotes. It groups lines 5 and 6 as `quoteGateBlocked` / `marketHalted`, and line 7 as `receivedAfterDeadline` / `ready`. To see why only one quote counts as inside the time window, find the same session and arm in the [exit audit](strategy-exit-audit.md) and read `postEntryRows`:
+
+| Quote line | Source strictly after target? | Receipt by deadline? | Why it did not fill |
+| --- | --- | --- | --- |
+| 5 | No | Yes | Market halted; source also equals the target |
+| 6 | Yes | Yes | Market halted even inside the window |
+| 7 | Yes | No | Market ready, but receipt was late |
+
+Line 6 is the only one counted inside the window, not evidence of a missed fill. Line 7 supplies the hypothetical mark but books no sale, so `exitQuoteLine` and `resolvedNet` stay null. This example uses the frozen fixture, not the separate one-tick deadline stress fixture.
+
 The offline suite reconciles every pair and arm to both legacy outputs using exact decimals, checks same-case determinism across time zones, and covers different intent times, one-sided unresolved outcomes, no post-entry observations, late invalid data, and unchanged legacy commands. The new bare token `strategy-matched-report` is reserved; to replay a quote file with that name, pass an explicit path like `./strategy-matched-report`. Run it through `bash tests/run_offline.sh`, or use `python3 -B tests/verify_strategy_matched.py /path/to/Egm.Replay.dll` after a Release build.
 
 | Deterministic report SHA-256 | Value |
