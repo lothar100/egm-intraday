@@ -47,9 +47,9 @@ function observation(reply) {
     return report('diagnosticsOnly', Object.freeze({ symbol: scope, bid, ask }));
 }
 
-// The trusted test harness owns exchange and the logical scheduler. The simulated untrusted client
-// only gets invoke; it cannot configure or observe the trusted side. This is not process isolation.
-export function createOfflineRelayFixture({ exchange, scheduler }) {
+// Trusted harness only: exchange, logical scheduler and optional synchronous durable fixture claim.
+// The simulated client only gets invoke; it cannot configure or observe the trusted side.
+export function createOfflineRelayFixture({ exchange, scheduler, claim }) {
     let consumed = false;
     let work = Promise.resolve();
     return Object.freeze({
@@ -73,6 +73,13 @@ export function createOfflineRelayFixture({ exchange, scheduler }) {
                         abort.abort();
                         throw timeout;
                     }
+                }
+                if (claim !== undefined) {
+                    let granted;
+                    try { granted = claim(); } catch { return report('claimUnavailable'); }
+                    if (granted === false) return report('permitDenied');
+                    if (granted !== true) return report('claimUnavailable');
+                    guard(); // A claim that commits too late remains spent, without starting signing.
                 }
                 let fired;
                 const deadline = new Promise(resolve => { fired = resolve; });
@@ -108,8 +115,8 @@ export function createOfflineRelayFixture({ exchange, scheduler }) {
                     }
                 })();
                 return await Promise.race([deadline, work]);
-            } catch {
-                return report('fixtureFailed');
+            } catch (error) {
+                return report(error === timeout ? 'deadline' : 'fixtureFailed');
             } finally {
                 try { cancel(); } catch { /* No trusted scheduler errors cross the fixture boundary. */ }
             }
