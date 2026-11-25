@@ -6,7 +6,9 @@ namespace Egm.Replay;
 internal sealed record StudyInput(int SchemaVersion, StudySession?[] Sessions);
 internal sealed record StudySession(string Id, string Split, DateTimeOffset StartAtUtc, JsonElement[] Quotes);
 
-internal static class StrategyStudy
+internal enum StrategyProjection { Study, ExitAudit, Matched }
+
+internal static partial class StrategyStudy
 {
     private const string Protocol = "synthetic-strategy-v1";
     private const string ProtocolSha256 = "e260a8dbbc9d8cd593b1fa7eca54214dd72e7baa1684a300a36f853a1976f634";
@@ -18,15 +20,17 @@ internal static class StrategyStudy
     private const int ExitReceiptWindowSeconds = 3;
     private static readonly string[] Arms = ["noTrade", "fixedEntry", "trailingBid"];
 
-    internal static void Write(string path, Stream output, bool explainExits = false)
+    internal static void Write(string path, Stream output, StrategyProjection projection)
     {
+        bool explainExits = projection != StrategyProjection.Study;
         var bytes = PaperScenario.ReadBounded(path, "studyByteLimit");
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
         var input = document.RootElement.Deserialize<StudyInput>(QuoteReplayReader.Json);
         if (input is not { SchemaVersion: 1, Sessions.Length: >= 2 and <= 32 })
             throw new InvalidDataException("Expected study schemaVersion 1 and 2 to 32 sessions.");
         var sessions = new List<SessionResult>(input.Sessions.Length);
-        var exitSessions = explainExits ? new List<ExitSession>(input.Sessions.Length) : null;
+        var exitSessions = projection == StrategyProjection.ExitAudit ? new List<ExitSession>(input.Sessions.Length) : null;
+        var matchedSessions = projection == StrategyProjection.Matched ? new List<MatchedSession>(input.Sessions.Length) : null;
         var ids = new HashSet<string>(StringComparer.Ordinal);
         DateTimeOffset? previousEnd = null;
         bool sawDev = false, sawEval = false;
@@ -58,10 +62,13 @@ internal static class StrategyStudy
                 if (exitArms is not null)
                     exitArms.Add(Explain(arms[j], rows!));
             }
-            sessions.Add(new(session.Id, session.Split, session.StartAtUtc, end, audits.Length,
-                audits.Count(q => q.EntryDataReady), arms));
+            var sessionResult = new SessionResult(session.Id, session.Split, session.StartAtUtc, end, audits.Length,
+                audits.Count(q => q.EntryDataReady), arms);
+            sessions.Add(sessionResult);
             if (exitSessions is not null)
                 exitSessions.Add(new(session.Id, session.Split, session.StartAtUtc, end, exitArms!.ToArray()));
+            if (matchedSessions is not null)
+                matchedSessions.Add(MatchSession(sessionResult, exitArms!));
         }
         if (!sawDev || !sawEval)
             throw new InvalidDataException("Both dev and eval must be nonempty.");
@@ -71,17 +78,22 @@ internal static class StrategyStudy
                      let results = sessions.Where(s => s.Split == split).Select(s => s.Arms.Single(r => r.Arm == arm)).ToArray()
                      select Summarize(split, arm, results);
         var inputSha256 = Convert.ToHexStringLower(SHA256.HashData(bytes));
-        object report = exitSessions is not null ? new
+        object report = projection switch
         {
-            schemaVersion = 1, kind = "syntheticStrategyExitAudit", protocol = Protocol, protocolSha256 = ProtocolSha256,
-            inputSha256, syntheticOnly = true, quoteAgeMs = QuoteAgeMs, feePerFill = Fee, slippagePerFill = Slippage,
-            sessions = exitSessions
-        } : new
-        {
-            schemaVersion = 1, kind = "syntheticStrategyStudy", protocol = Protocol, protocolSha256 = ProtocolSha256,
-            inputSha256,
-            syntheticOnly = true, quoteAgeMs = QuoteAgeMs, feePerFill = Fee, slippagePerFill = Slippage,
-            sessions, totals = totals.ToArray()
+            StrategyProjection.ExitAudit => new
+            {
+                schemaVersion = 1, kind = "syntheticStrategyExitAudit", protocol = Protocol, protocolSha256 = ProtocolSha256,
+                inputSha256, syntheticOnly = true, quoteAgeMs = QuoteAgeMs, feePerFill = Fee, slippagePerFill = Slippage,
+                sessions = exitSessions
+            },
+            StrategyProjection.Matched => Matched(inputSha256, matchedSessions!),
+            _ => new
+            {
+                schemaVersion = 1, kind = "syntheticStrategyStudy", protocol = Protocol, protocolSha256 = ProtocolSha256,
+                inputSha256,
+                syntheticOnly = true, quoteAgeMs = QuoteAgeMs, feePerFill = Fee, slippagePerFill = Slippage,
+                sessions, totals = totals.ToArray()
+            }
         };
         output.Write(JsonSerializer.SerializeToUtf8Bytes(report, QuoteReplayReader.Json));
         output.WriteByte((byte)'\n');

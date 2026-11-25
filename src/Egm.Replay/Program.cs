@@ -16,6 +16,7 @@ const string resumeUsage = "Usage: Egm.Replay risk-resume <quotes> --scenario <s
 const string drainUsage = "Usage: Egm.Replay drain-rehearsal <quotes> --scenario <scenario> --policy <policy> --after-actions <nonnegative integer> --max-quote-age-ms <positive integer>";
 const string studyUsage = "Usage: Egm.Replay strategy-study <synthetic-session-manifest.json>";
 const string exitAuditUsage = "Usage: Egm.Replay strategy-exit-audit <synthetic-session-manifest.json>";
+const string matchedUsage = "Usage: Egm.Replay strategy-matched-report <synthetic-session-manifest.json>";
 const string captureUsage = "Usage: Egm.Replay capture-readiness <local-capture.json> --max-quote-age-ms <positive integer>";
 const string reconnectUsage = "Usage: Egm.Replay reconnect-rehearsal <pre.json> <post.json> --boundary-at-utc <UTC> --max-quote-age-ms <positive integer>";
 const string snapshotUsage = "Usage: Egm.Replay snapshot-rehearsal <quotes> --scenario <scenario> --policy <policy> --max-quote-age-ms <positive integer>";
@@ -30,23 +31,28 @@ if (args is ["--help"])
     return 0;
 }
 
-if (args is ["strategy-study", _] || args.FirstOrDefault() == "strategy-exit-audit")
+if (args is ["strategy-study", _] || args.FirstOrDefault() is "strategy-exit-audit" or "strategy-matched-report")
 {
-    bool explainExits = args[0] == "strategy-exit-audit";
+    var (projection, title, help) = args[0] switch
+    {
+        "strategy-matched-report" => (StrategyProjection.Matched, "Strategy matched report", matchedUsage),
+        "strategy-exit-audit" => (StrategyProjection.ExitAudit, "Strategy exit audit", exitAuditUsage),
+        _ => (StrategyProjection.Study, "Strategy study", studyUsage)
+    };
     if (args.Length != 2)
     {
-        Console.Error.WriteLine(exitAuditUsage);
+        Console.Error.WriteLine(help);
         return 2;
     }
     try
     {
-        StrategyStudy.Write(args[1], Console.OpenStandardOutput(), explainExits);
+        StrategyStudy.Write(args[1], Console.OpenStandardOutput(), projection);
         return 0;
     }
     catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
         or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
     {
-        Console.Error.WriteLine($"{(explainExits ? "Strategy exit audit" : "Strategy study")} failed: {error.Message}");
+        Console.Error.WriteLine($"{title} failed: {error.Message}");
         return 1;
     }
 }
