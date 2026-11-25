@@ -1,3 +1,4 @@
+using Egm.Snapshot;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
@@ -8,8 +9,6 @@ namespace Egm.Replay;
 
 internal sealed class PaperCashReport
 {
-    private static readonly BigInteger Scale = BigInteger.Pow(10, 28);
-
     public static void Write(string path, Stream output)
     {
         using var snapshot = PaperLedgerInput.OpenSnapshot(path);
@@ -98,7 +97,7 @@ internal sealed class PaperCashReport
                 Require(previous is null || previous == price, "Different prices on the same side at one anchor.");
                 if (buy) ask = price; else bid = price;
                 Require(bid is null || ask is null || bid <= ask, "Crossed fill prices at one anchor.");
-                var amount = Scaled(price) * units;
+                var amount = PaperMoney.Scaled(price) * units;
                 if (buy) buys += amount; else sells += amount;
                 fills++;
             }
@@ -118,8 +117,8 @@ internal sealed class PaperCashReport
             return JsonSerializer.Serialize(new
             {
                 schemaVersion = 1, kind = "paperCashMovement", quoteSha256 = digest,
-                actionCount = actions, fillCount = fills, grossBuyCost = Money(buys),
-                grossSellProceeds = Money(sells), netCashMovement = Money(sells - buys),
+                actionCount = actions, fillCount = fills, grossBuyCost = PaperMoney.Format(buys),
+                grossSellProceeds = PaperMoney.Format(sells), netCashMovement = PaperMoney.Format(sells - buys),
                 positionUnits = row.GetProperty("position").GetInt32(),
                 workingOrderId = row.GetProperty("workingOrderId").GetString()
             });
@@ -172,22 +171,8 @@ internal sealed class PaperCashReport
         Require(decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
             && value > 0, "Invalid or out-of-range price.");
         string trimmed = point < 0 ? raw : raw.TrimEnd('0').TrimEnd('.');
-        Require(Money(Scaled(value)) == trimmed, "Fill price cannot be represented exactly.");
+        Require(PaperMoney.Format(PaperMoney.Scaled(value)) == trimmed, "Fill price cannot be represented exactly.");
         return value;
-    }
-
-    private static BigInteger Scaled(decimal value)
-    {
-        var bits = decimal.GetBits(value);
-        var coefficient = ((BigInteger)(uint)bits[2] << 64) | ((BigInteger)(uint)bits[1] << 32) | (uint)bits[0];
-        return coefficient * BigInteger.Pow(10, 28 - ((bits[3] >> 16) & 255));
-    }
-
-    private static string Money(BigInteger scaled)
-    {
-        var units = BigInteger.DivRem(BigInteger.Abs(scaled), Scale, out var fraction);
-        var whole = (scaled.Sign < 0 ? "-" : "") + units.ToString(CultureInfo.InvariantCulture);
-        return fraction.IsZero ? whole : whole + "." + fraction.ToString("D28", CultureInfo.InvariantCulture).TrimEnd('0');
     }
 
     private static void Require(bool valid, string message)

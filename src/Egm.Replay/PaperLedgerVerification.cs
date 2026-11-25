@@ -11,13 +11,8 @@ internal static class PaperLedgerVerification
     {
         using var candidate = PaperLedgerInput.OpenSnapshot(ledgerPath);
         var scenario = PaperScenario.Load(quotePath, scenarioPath);
-        using var reproduction = new MemoryStream();
-        using (var writer = new StreamWriter(reproduction, new UTF8Encoding(false), leaveOpen: true))
-            new PaperOrderProcessor(new PaperLedger(writer)).Run(scenario, reader, maxQuoteAgeMs);
-
+        ReproduceAndVerify(candidate, scenario, maxQuoteAgeMs, reader);
         var saved = candidate.GetBuffer().AsSpan(0, checked((int)candidate.Length));
-        var expected = reproduction.GetBuffer().AsSpan(0, checked((int)reproduction.Length));
-        CheckMatch(expected, saved);
 
         var receipt = JsonSerializer.SerializeToUtf8Bytes(new
         {
@@ -28,6 +23,17 @@ internal static class PaperLedgerVerification
         });
         output.Write(receipt);
         output.WriteByte((byte)'\n');
+    }
+
+    internal static void ReproduceAndVerify(MemoryStream candidate, PaperScenario scenario, int maxQuoteAgeMs,
+        QuoteReplayReader reader, Func<TextWriter, PaperLedger>? capture = null, Action<QuoteAudit>? observe = null)
+    {
+        using var reproduction = new MemoryStream();
+        using (var writer = new StreamWriter(reproduction, new UTF8Encoding(false), leaveOpen: true))
+            new PaperOrderProcessor(capture?.Invoke(writer) ?? new PaperLedger(writer))
+                .Run(scenario, reader, maxQuoteAgeMs, observe: observe);
+        CheckMatch(reproduction.GetBuffer().AsSpan(0, checked((int)reproduction.Length)),
+            candidate.GetBuffer().AsSpan(0, checked((int)candidate.Length)));
     }
 
     private static void CheckMatch(ReadOnlySpan<byte> expected, ReadOnlySpan<byte> saved)

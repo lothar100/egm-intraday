@@ -8,6 +8,7 @@ const string usage = "Usage: Egm.Replay <quotes.jsonl> --max-quote-age-ms <posit
 const string paperUsage = "Usage: Egm.Replay paper <quotes.jsonl> --scenario <scenario.json> --max-quote-age-ms <positive integer>";
 
 const string verifyUsage = "Usage: Egm.Replay verify-ledger <quotes.jsonl> --scenario <scenario.json> --ledger <ledger.jsonl> --max-quote-age-ms <positive integer>";
+const string recapUsage = "Usage: Egm.Replay paper-recap <quotes.jsonl> --scenario <scenario.json> --ledger <ledger.jsonl> --max-quote-age-ms <positive integer>";
 
 const string riskUsage = "Usage: Egm.Replay risk-rehearsal <quotes.jsonl> --scenario <scenario.json> --policy <policy.json> --max-quote-age-ms <positive integer>";
 const string checkpointUsage = "Usage: Egm.Replay risk-checkpoint <quotes> --scenario <scenario> --policy <policy> --prefix <retained.jsonl> --max-quote-age-ms <positive integer>";
@@ -101,6 +102,29 @@ if (args is ["cash-report", var ledgerPath])
     catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
     {
         Console.Error.WriteLine($"Cash report failed: {error.Message}");
+        return 1;
+    }
+}
+
+if (args.FirstOrDefault() == "paper-recap")
+{
+    if (args is not ["paper-recap", _, "--scenario", _, "--ledger", _, "--max-quote-age-ms", _] ||
+        !int.TryParse(args[7], NumberStyles.None, CultureInfo.InvariantCulture, out int limit) || limit <= 0)
+    {
+        Console.Error.WriteLine(recapUsage);
+        return 2;
+    }
+    var recapReader = new QuoteReplayReader(limit);
+    try
+    {
+        PaperSessionRecap.Write(args[1], args[3], args[5], limit, recapReader, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        var location = recapReader.LineNumber > 0 ? $" at quote line {recapReader.LineNumber}" : "";
+        Console.Error.WriteLine($"Paper recap failed{location}: {error.Message}");
         return 1;
     }
 }

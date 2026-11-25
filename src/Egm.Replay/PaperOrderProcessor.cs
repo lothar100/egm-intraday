@@ -12,14 +12,15 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
     private bool draining;
     private PaperOrder? WorkingOrder => workingOrderId is null ? null : orders[workingOrderId];
 
-    public void Run(PaperScenario scenario, QuoteReplayReader reader, int maxQuoteAgeMs, DrainBoundary? drain = null)
+    public void Run(PaperScenario scenario, QuoteReplayReader reader, int maxQuoteAgeMs, DrainBoundary? drain = null,
+        Action<QuoteAudit>? observe = null)
     {
-        foreach (var _ in Steps(scenario, reader, maxQuoteAgeMs, drain)) { }
+        foreach (var _ in Steps(scenario, reader, maxQuoteAgeMs, drain, observe)) { }
     }
 
     // False: one action fully applied. True: the entire quote/scenario run validated and completed.
     internal IEnumerable<bool> Steps(PaperScenario scenario, QuoteReplayReader reader, int maxQuoteAgeMs,
-        DrainBoundary? drain = null)
+        DrainBoundary? drain = null, Action<QuoteAudit>? observe = null)
     {
         int processed = 0;
         if (drain is not null && (drain.AfterActions < 0 || drain.AfterActions > scenario.Actions.Length))
@@ -27,6 +28,7 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
         if (drain?.AfterActions == 0) StartDrain(drain);
         foreach (var audit in reader.Read(scenario.Quotes))
         {
+            observe?.Invoke(audit);
             while (processed < scenario.Actions.Length && scenario.Actions[processed].Line == audit.Line)
             {
                 Apply(scenario.Actions[processed], processed + 1, audit);
