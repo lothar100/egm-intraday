@@ -4,6 +4,14 @@ using Egm.Snapshot;
 
 namespace Egm.Omarchy.Preview;
 
+internal sealed record ArchivedOrderState(string OrderId, string Side, int Original, int Filled, int Canceled,
+    int Outstanding, string Lifecycle, bool CancelPending);
+internal sealed record ArchivedOrderAction(int ActionIndex, long QuoteLine, string ActionType, string Id, string OrderId,
+    string? RequestedSide, int? RequestedUnits, string Outcome, string? Reason, int? OriginalActionIndex,
+    string QuoteGate, int HeldUnitsAfter, RecapFill? SimulatedFill, ArchivedOrderState? OrderAfter);
+internal sealed record VerifiedPaperArchive(string ManifestSha256, string FixtureCase, string RecapSha256,
+    PaperRecap Recap, ArchivedOrderAction[] Timeline);
+
 internal static class ArchivedPaperTimeline
 {
     private const string LedgerName = "paper-ledger.jsonl";
@@ -19,16 +27,14 @@ internal static class ArchivedPaperTimeline
         int MaxQuoteAgeMs, string QuoteSha256, string ReproductionScenarioSha256,
         Dictionary<string, string> BuildSha256, Dictionary<string, Artifact> Artifacts);
     private sealed record VerificationReceipt(int SchemaVersion, string Kind, string LedgerSha256, int ByteCount);
-    private sealed record LedgerOrder(string OrderId, string Side, int Original, int Filled, int Canceled,
-        int Outstanding, string Lifecycle, bool CancelPending);
     private sealed record LedgerFill(string Id, string OrderId, string Side, int Units, decimal Price);
     private sealed record LedgerAction(int SchemaVersion, string Kind, int Index, long Line, string QuoteResult,
         string Type, string Id, string OrderId, string? Side, int? Units, string Outcome, string? Reason,
-        int? OriginalIndex, LedgerFill? Fill, LedgerOrder? Order, int Position);
+        int? OriginalIndex, LedgerFill? Fill, ArchivedOrderState? Order, int Position);
     private sealed record LedgerEnd(int SchemaVersion, string Kind, int Index, string QuoteSha256, int MaxQuoteAgeMs,
-        int QuoteCount, int ActionCount, int FillCount, int Position, string? WorkingOrderId, LedgerOrder[] Orders);
+        int QuoteCount, int ActionCount, int FillCount, int Position, string? WorkingOrderId, ArchivedOrderState[] Orders);
 
-    internal static object Load(string directory, string expectedSha256)
+    internal static VerifiedPaperArchive Read(string directory, string expectedSha256)
     {
         Require(SnapshotCodec.IsDigest(expectedSha256), "Expected the manifest SHA-256 from the archive handoff.");
         var dir = new DirectoryInfo(directory);
@@ -55,25 +61,26 @@ internal static class ArchivedPaperTimeline
         Require(r.LedgerSha256 == source.LedgerSha256 && r.LedgerByteCount == source.ByteCount &&
             r.QuoteSha256 == m.QuoteSha256 && r.ReproductionScenarioSha256 == m.ReproductionScenarioSha256 &&
             r.MaxQuoteAgeMs == m.MaxQuoteAgeMs, "Archive recap does not match its manifest and verification receipt.");
-        var timeline = Timeline(ledger, r);
-        return new
-        {
-            schemaVersion = 1, kind = "omarchyArchivedPaperLifecycle", status = "endedNotCurrent", readOnly = true,
-            controlsAvailable = false, liveAvailable = false, archiveManifestSha256 = expectedSha256,
-            fixtureCase = m.Case, artifactCheck = "matchedExpectedManifestAndAllThreeMemberDigests",
-            note = "The client checks these saved artifacts; it does not reproduce the ledger or authenticate the sender.",
-            session = ArchivedPaperPresentation.Present(r, recapHash),
-            timeline
-        };
+        return new(expectedSha256, m.Case, recapHash, r, ReadTimeline(ledger, r));
     }
 
-    private static object[] Timeline(byte[] bytes, PaperRecap r)
+    internal static object Present(VerifiedPaperArchive archive) => new
+    {
+        schemaVersion = 1, kind = "omarchyArchivedPaperLifecycle", status = "endedNotCurrent", readOnly = true,
+        controlsAvailable = false, liveAvailable = false, archiveManifestSha256 = archive.ManifestSha256,
+        fixtureCase = archive.FixtureCase, artifactCheck = "matchedExpectedManifestAndAllThreeMemberDigests",
+        note = "The client checks these saved artifacts; it does not reproduce the ledger or authenticate the sender.",
+        session = ArchivedPaperPresentation.Present(archive.Recap, archive.RecapSha256),
+        timeline = archive.Timeline
+    };
+
+    private static ArchivedOrderAction[] ReadTimeline(byte[] bytes, PaperRecap r)
     {
         Require(bytes[^1] == (byte)'\n' && !bytes.AsSpan().Contains((byte)'\r'), "Expected an LF-terminated archive ledger.");
-        var rows = new List<object>(r.ActionCount);
+        var rows = new List<ArchivedOrderAction>(r.ActionCount);
         var fills = new List<RecapFill>(r.Fills.Length);
         var rejects = new List<RecapRejection>(r.Rejections.Length);
-        var orderStates = new Dictionary<string, LedgerOrder>(StringComparer.Ordinal);
+        var orderStates = new Dictionary<string, ArchivedOrderState>(StringComparer.Ordinal);
         var anchoredGates = new Dictionary<long, string>();
         var gates = r.QuoteGateCounts.ToDictionary(g => g.Reason, g => g.Count, StringComparer.Ordinal);
         var actions = new List<LedgerAction>(r.ActionCount);
@@ -134,13 +141,8 @@ internal static class ArchivedPaperTimeline
             if (a.Outcome == "rejected")
                 rejects.Add(new(i, a.Line, a.Type, a.Reason!, a.QuoteResult));
             actions.Add(a);
-            rows.Add(new
-            {
-                actionIndex = i, quoteLine = a.Line, actionType = a.Type, a.Id, a.OrderId,
-                requestedSide = a.Side, requestedUnits = a.Units,
-                a.Outcome, a.Reason, originalActionIndex = a.OriginalIndex, quoteGate = a.QuoteResult,
-                heldUnitsAfter = position, simulatedFill = displayedFill, orderAfter = a.Order
-            });
+            rows.Add(new(i, a.Line, a.Type, a.Id, a.OrderId, a.Side, a.Units, a.Outcome, a.Reason,
+                a.OriginalIndex, a.QuoteResult, position, displayedFill, a.Order));
             previousQuote = a.Line;
         }
         var end = ReadLine<LedgerEnd>(text);
@@ -162,7 +164,7 @@ internal static class ArchivedPaperTimeline
         return rows.ToArray();
     }
 
-    private static void CheckOrder(LedgerOrder o)
+    private static void CheckOrder(ArchivedOrderState o)
     {
         Require(SnapshotCodec.IsId(o.OrderId) && o.Side is "buy" or "sell" && o.Original > 0 &&
             o.Filled >= 0 && o.Canceled >= 0 && o.Outstanding >= 0 && (long)o.Filled + o.Canceled + o.Outstanding == o.Original &&
@@ -172,12 +174,12 @@ internal static class ArchivedPaperTimeline
     }
 
     // Check continuity of the recorded target-order states; this does not rerun order admission or read quotes.
-    private static void CheckTransition(LedgerAction a, LedgerOrder after, LedgerOrder? before)
+    private static void CheckTransition(LedgerAction a, ArchivedOrderState after, ArchivedOrderState? before)
     {
         if (a.Type == "submit")
         {
             Require(before is null && a.QuoteResult == "ready" && after ==
-                new LedgerOrder(a.OrderId, a.Side!, a.Units!.Value, 0, 0, a.Units.Value, "open", false),
+                new ArchivedOrderState(a.OrderId, a.Side!, a.Units!.Value, 0, 0, a.Units.Value, "open", false),
                 "Archive submitted order did not start clean or match its recorded request.");
             return;
         }

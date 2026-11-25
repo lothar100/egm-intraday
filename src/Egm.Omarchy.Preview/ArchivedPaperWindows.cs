@@ -6,17 +6,64 @@ namespace Egm.Omarchy.Preview;
 internal sealed record ArchivedPaperWindowPlan(int SchemaVersion, string Kind, string Status, string RecapSha256,
     bool ReadOnly, bool ControlsAvailable, bool LiveAvailable, NativeWindow[] InitialWindows);
 
+internal sealed record ArchivedPaperLifecycleWindowPlan(int SchemaVersion, string Kind, string Status,
+    string ArchiveManifestSha256, string FixtureCase, bool ReadOnly, bool ControlsAvailable, bool LiveAvailable,
+    NativeWindow[] InitialWindows);
+
 internal static class ArchivedPaperWindows
 {
     private const int RowLimit = 6;
     private const string Heading = "Saved paper session. Replay ended; this is not current state.";
 
-    internal static ArchivedPaperWindowPlan Build(PaperRecap run, string digest)
+    internal static ArchivedPaperLifecycleWindowPlan Build(VerifiedPaperArchive archive)
+    {
+        var specs = Build(archive.Recap, archive.RecapSha256, archive.ManifestSha256).InitialWindows;
+        var timeline = archive.Timeline;
+        string entries = timeline.Length == 0 ? "None recorded." : string.Join("\n\n", timeline.Select(Row));
+        var detail = specs[2] with
+        {
+            Title = "EGM | Saved Paper | Order Lifecycle",
+            Body = Heading + FormattableString.Invariant($"\n\nOrdered scripted actions ({timeline.Length}):\n\n{entries}"),
+            Scrollable = true
+        };
+        return new(1, "omarchyArchivedPaperLifecycleWindowPlan", "endedNotCurrent", archive.ManifestSha256,
+            archive.FixtureCase, true, false, false, [specs[0], specs[1], detail, specs[3]]);
+    }
+
+    private static string Row(ArchivedOrderAction row)
+    {
+        string action = row.ActionType switch
+        {
+            "submit" => "Submit", "fill" => "Fill",
+            "requestCancel" => "Request cancellation", "confirmCancel" => "Confirm cancellation",
+            _ => throw new InvalidOperationException("Unexpected archived action type.")
+        };
+        string input = row.RequestedUnits is int units
+            ? FormattableString.Invariant($"; requested {units} units{(row.RequestedSide is { } side ? $" ({side})" : "")}") : "";
+        string reason = row.Reason is { } code ? $" ({code})" : "";
+        string original = row.OriginalActionIndex is int i ? FormattableString.Invariant($"; repeats action {i}") : "";
+        string fill = row.SimulatedFill is { } f
+            ? FormattableString.Invariant($"Simulated fill: {f.Side} {f.Units} at {f.Price}; fill {f.Id}.")
+            : "No simulated fill.";
+        string order = row.OrderAfter is { } o ? string.Create(CultureInfo.InvariantCulture,
+            $"Target order after action: {o.Side} {o.OrderId}, {o.Lifecycle}; {o.Outstanding} outstanding, " +
+            $"{o.Filled} filled, {o.Canceled} canceled; cancellation {(o.CancelPending ? "pending" : "not pending")}.")
+            : "No recorded state for the target order after this action.";
+        return string.Create(CultureInfo.InvariantCulture,
+            $"Action {row.ActionIndex}, quote {row.QuoteLine}: {action}; target order {row.OrderId}; action ID {row.Id}{input}\n" +
+            $"Action outcome: {row.Outcome}{reason}{original}. Quote gate: {row.QuoteGate}.\n{fill}\n{order}\n" +
+            $"Held units after action: {row.HeldUnitsAfter}.");
+    }
+
+    internal static ArchivedPaperWindowPlan Build(PaperRecap run, string digest, string? manifestSha256 = null)
     {
         string gates = string.Join("\n", run.QuoteGateCounts.Select(g => FormattableString.Invariant($"{g.Reason}: {g.Count}")));
+        string check = manifestSha256 is null ? "Matched the expected archive digest." :
+            "Matched the expected manifest digest and all three member digests.";
+        string manifest = manifestSha256 is null ? "" : $"Manifest SHA-256: {manifestSha256}\n";
         string explorer = Heading + string.Create(CultureInfo.InvariantCulture,
-            $"\n\nMatched the expected archive digest. This view does not rerun the ledger or authenticate its sender.\n" +
-            $"Recap SHA-256: {digest}\nLedger SHA-256: {run.LedgerSha256}\nQuote SHA-256: {run.QuoteSha256}\n" +
+            $"\n\n{check} This view does not rerun the ledger or authenticate its sender.\n" +
+            $"{manifest}Recap SHA-256: {digest}\nLedger SHA-256: {run.LedgerSha256}\nQuote SHA-256: {run.QuoteSha256}\n" +
             $"Reproduction scenario SHA-256: {run.ReproductionScenarioSha256}\n" +
             $"\nQuote gate verdicts ({run.QuoteCount} recorded quotes; max age {run.MaxQuoteAgeMs} ms):\n{gates}");
         string exposure = run.PositionUnits == 0 && run.WorkingOrder is null

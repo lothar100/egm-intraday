@@ -3,6 +3,7 @@ from copy import deepcopy
 from hashlib import sha256
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -34,9 +35,10 @@ def member(raw):
     return dict(byteCount=len(raw), sha256=sha(raw))
 
 
-def run(dll, *args, zone="UTC"):
+def run(dll, *args, zone="UTC", runtime="", wayland=""):
     return subprocess.run(["dotnet", dll, *args], capture_output=True, timeout=10, stdin=subprocess.DEVNULL,
-                          env=dict(os.environ, TZ=zone, LANG="C", DISPLAY="", WAYLAND_DISPLAY=""))
+                          env=dict(os.environ, TZ=zone, LANG="C", DISPLAY="", WAYLAND_DISPLAY=wayland,
+                                   XDG_RUNTIME_DIR=str(runtime), WAYLAND_SOCKET=""))
 
 
 def good(p):
@@ -70,12 +72,40 @@ def relink_ledger(raw, receipt, recap):
     return pack(v), pack(r)
 
 
+def build_test_archive(engine, tmp, name, input_doc, original_manifest):
+    directory = tmp / name
+    directory.mkdir()
+    scenario = tmp / f"{name}-scenario.json"
+    scenario.write_bytes(pack(input_doc))
+    args = ["--scenario", scenario, "--max-quote-age-ms", "250"]
+    paper = run(engine, "paper", QUOTES, *args)
+    check(paper.returncode == 0 and not paper.stderr, paper.stderr)
+    (directory / LEDGER).write_bytes(paper.stdout)
+    args = ["--scenario", scenario, "--ledger", directory / LEDGER, "--max-quote-age-ms", "250"]
+    verified = run(engine, "verify-ledger", QUOTES, *args)
+    fresh_recap = run(engine, "paper-recap", QUOTES, *args)
+    good(verified)
+    fresh = good(fresh_recap)
+    m = json.loads(original_manifest)
+    m["reproductionScenarioSha256"] = fresh["reproductionScenarioSha256"]
+    return directory, rewrite_archive(directory, m, paper.stdout, verified.stdout, fresh_recap.stdout)
+
+
 def verify(engine, client, evidence):
     def open_archive(path, pin, zone="UTC"):
         return run(client, "--paper-archive", path, "--manifest-sha256", pin, zone=zone)
 
+    def native(path, pin, **env):
+        return run(client, "--native-paper-archive-plan", path, "--manifest-sha256", pin, **env)
+
+    def gtk(path, pin, **env):
+        return run(client, "--gtk-paper-archive", path, "--manifest-sha256", pin, **env)
+
     with TemporaryDirectory() as root:
         tmp = Path(root)
+        no_compositor = tmp / "no-compositor"
+        no_compositor.mkdir(mode=0o700)
+        fake_display = dict(runtime=no_compositor, wayland="no-wayland-socket")
         tested = {}
         for c in ("flat", "open"):
             directory = tmp / c
@@ -115,25 +145,70 @@ def verify(engine, client, evidence):
                       rows[3]["simulatedFill"] is None and rows[3]["orderAfter"] == requested["orderAfter"] and
                       data["session"]["paper"]["finalRecordedExposure"]["disposition"] == "unresolvedAtReplayEnd",
                       "Quote-blocked fill changed pending exposure or lost distinct action outcome")
+            plan_p = native(directory, pin)
+            plan = good(plan_p)
+            check(plan_p.stdout == native(directory, pin, zone="America/New_York", **fake_display).stdout and
+                  plan["kind"] == "omarchyArchivedPaperLifecycleWindowPlan" and plan["archiveManifestSha256"] == pin and
+                  plan["status"] == "endedNotCurrent" and plan["fixtureCase"] == c and plan["readOnly"] and
+                  not plan["controlsAvailable"] and not plan["liveAvailable"] and
+                  not any(k in plan for k in ("cursor", "selectedRunId", "revision")), "Native plan labels or identity")
+            explorer, paper, detail, live = plan["initialWindows"]
+            check([x["role"] for x in (explorer, paper, detail, live)] == ["explorer", "paper", "detail", "liveDisabled"] and
+                  [x["role"] for x in (explorer, paper, detail, live) if x.get("scrollable")] == ["detail"] and
+                  all("Replay ended; this is not current state." in w["body"] for w in plan["initialWindows"]) and
+                  pin in explorer["body"] and "all three member digests" in explorer["body"] and
+                  "does not rerun the ledger or authenticate its sender" in explorer["body"] and
+                  "Cash movement is not profit or loss." in paper["body"] and "Live view unavailable." in live["body"],
+                  "Native roles, read-only archive provenance and no live controls")
+            blocks = detail["body"].split("\n\n")[2:]
+            check(len(blocks) == len(rows) and all(
+                block.startswith(f'Action {row["actionIndex"]}, quote {row["quoteLine"]}: ') and
+                f'Quote gate: {row["quoteGate"]}.' in block and f'Held units after action: {row["heldUnitsAfter"]}.' in block
+                for block, row in zip(blocks, rows)), "Native action count, chronology, gate or exposure drifted")
+            check("Request cancellation" in blocks[2] and "Action outcome: accepted. Quote gate: duplicate." in blocks[2] and
+                  "3 outstanding, 2 filled, 0 canceled; cancellation pending." in blocks[2],
+                  "Native UI depicted a request as a confirmation or lost its quote gate")
+            if c == "flat":
+                check("Simulated fill: buy 1 at 100.05; fill F2." in blocks[3] and "cancellation pending." in blocks[3] and
+                      "Confirm cancellation" in blocks[4] and "0 outstanding, 3 filled, 2 canceled; cancellation not pending." in blocks[4] and
+                      "Flat in the recorded replay." in paper["body"], "Native archive lost fill before confirmation")
+                check("Simulated fill: sell 3 at 100.09; fill F3." in blocks[-1] and
+                      "Target order after action: sell S, filled; 0 outstanding, 3 filled, 0 canceled" in blocks[-1] and
+                      blocks[-1].endswith("Held units after action: 0."), "Native archive lost final simulated close")
+            else:
+                check("Action outcome: rejected (quoteNotReady). Quote gate: duplicate." in blocks[3] and
+                      "No simulated fill." in blocks[3] and "cancellation pending." in blocks[3] and
+                      "Working buy B: 3 outstanding, cancellation pending." in paper["body"],
+                      "Native archive merged same-anchor outcomes or flattened residual exposure")
             if evidence:
-                with (evidence / f"whole-paper-archive-{c}.json").open("xb") as f:
-                    f.write(good_p.stdout)
+                for prefix, output in (("whole-paper-archive", good_p), ("native-whole-paper-archive", plan_p)):
+                    with (evidence / f"{prefix}-{c}.json").open("xb") as f:
+                        f.write(output.stdout)
             tested[c] = (directory, pin)
 
         good_dir, pin = tested["open"]
         original = {name: (good_dir / name).read_bytes() for name in (MANIFEST, LEDGER, RECEIPT, RECAP)}
         failed(run(client, "--paper-archive", good_dir), 2, "Usage")
         failed(open_archive(good_dir, "0" * 64), 1, "expected SHA-256")
+        failed(run(client, "--native-paper-archive-plan", good_dir), 2, "Usage")
+        failed(gtk(good_dir, pin), 3, "no GTK initialization")
+        failed(native(good_dir, sha(original[RECAP])), 1, "expected SHA-256")
+        failed(gtk(good_dir, "0" * 64, **fake_display), 1, "expected SHA-256")
+        failed(gtk(good_dir, "0" * 64), 1, "expected SHA-256")
         interrupted = tmp / "unpublished"
         interrupted.mkdir()
         (interrupted / ".archive-manifest.pending").write_bytes(original[MANIFEST])
         failed(open_archive(interrupted, pin), 1, MANIFEST)
+        failed(native(interrupted, pin), 1, MANIFEST)
+        failed(gtk(interrupted, pin, **fake_display), 1, MANIFEST)
 
         bad = tmp / "tampered"
         shutil.copytree(good_dir, bad)
         for name in (LEDGER, RECEIPT, RECAP):
             (bad / name).write_bytes(original[name][:-1] + b" ")
             failed(open_archive(bad, pin), 1, "member digest")
+            failed(native(bad, pin), 1, "member digest")
+            failed(gtk(bad, pin, **fake_display), 1, "member digest")
             (bad / name).write_bytes(original[name])
         (bad / MANIFEST).write_bytes(original[MANIFEST][:-1] + b" \n")
         failed(open_archive(bad, pin), 1, "expected SHA-256")
@@ -158,6 +233,8 @@ def verify(engine, client, evidence):
         rec["ledgerSha256"] = "0" * 64
         bad_pin = rewrite_archive(bad, json.loads(original[MANIFEST]), original[LEDGER], pack(rec), original[RECAP])
         failed(open_archive(bad, bad_pin), 1, "receipt does not match")
+        failed(native(bad, bad_pin), 1, "receipt does not match")
+        failed(gtk(bad, bad_pin, **fake_display), 1, "receipt does not match")
         recap = json.loads(original[RECAP])
         recap["reproductionScenarioSha256"] = "0" * 64
         bad_pin = rewrite_archive(bad, json.loads(original[MANIFEST]), original[LEDGER], original[RECEIPT], pack(recap))
@@ -178,28 +255,17 @@ def verify(engine, client, evidence):
             mutate(changed)
             raw = b"".join(pack(x) for x in changed)
             v, r = relink_ledger(raw, original[RECEIPT], original[RECAP])
-            failed(open_archive(bad, rewrite_archive(bad, json.loads(original[MANIFEST]), raw, v, r)), 1, reason)
+            inconsistent = rewrite_archive(bad, json.loads(original[MANIFEST]), raw, v, r)
+            failed(open_archive(bad, inconsistent), 1, reason)
+            if reason in ("did not remain pending", "working order does not match"):
+                failed(native(bad, inconsistent), 1, reason)
+                failed(gtk(bad, inconsistent, **fake_display), 1, reason)
 
         # The producer only offers the two frozen cases. Use a separately materialized *test* archive
         # from an actual simulator/verification run to exercise a duplicate request's original link.
-        trial = tmp / "duplicate-evidence"
-        trial.mkdir()
-        scenario = tmp / "duplicate-scenario.json"
         input_doc = json.loads(OPEN.read_bytes())
         input_doc["actions"].append(dict(input_doc["actions"][1], line=7))
-        scenario.write_bytes(pack(input_doc))
-        args = ["--scenario", scenario, "--max-quote-age-ms", "250"]
-        paper = run(engine, "paper", QUOTES, *args)
-        check(paper.returncode == 0 and not paper.stderr, paper.stderr)
-        (trial / LEDGER).write_bytes(paper.stdout)
-        args = ["--scenario", scenario, "--ledger", trial / LEDGER, "--max-quote-age-ms", "250"]
-        verified = run(engine, "verify-ledger", QUOTES, *args)
-        fresh_recap = run(engine, "paper-recap", QUOTES, *args)
-        good(verified)
-        fresh = good(fresh_recap)
-        mm = json.loads(original[MANIFEST])
-        mm["reproductionScenarioSha256"] = fresh["reproductionScenarioSha256"]
-        trial_pin = rewrite_archive(trial, mm, paper.stdout, verified.stdout, fresh_recap.stdout)
+        trial, trial_pin = build_test_archive(engine, tmp, "duplicate-evidence", input_doc, original[MANIFEST])
         view = good(open_archive(trial, trial_pin))
         last = view["timeline"][-1]
         check(last["outcome"] == "duplicate" and last["originalActionIndex"] == 2 and
@@ -207,7 +273,38 @@ def verify(engine, client, evidence):
               last["heldUnitsAfter"] == 2 and last["orderAfter"]["cancelPending"] and
               view["session"]["paper"]["bookedCash"]["netCashMovement"] == "-200.06",
               "Duplicate action created economic effect or lost its original link")
-    print("PASS: whole pinned archive lifecycle, request vs confirm, member/receipt/terminal corruption fails closed")
+        duplicate_body = good(native(trial, trial_pin))["initialWindows"][2]["body"].split("\n\n")[-1]
+        check("Action 5, quote 7: Fill" in duplicate_body and
+              "Action outcome: duplicate (duplicateId); repeats action 2. Quote gate: ready." in duplicate_body and
+              "No simulated fill." in duplicate_body, "Native archive lost duplicate link or confused action and quote")
+
+        base = json.loads(OPEN.read_bytes())
+        n = 1000 - len(base["actions"])
+        base["actions"] += [dict(line=7, type="fill", id=f"D{i}", orderId="unknown", units=1) for i in range(n)]
+        dense, dense_pin = build_test_archive(engine, tmp, "dense-evidence", base, original[MANIFEST])
+        dense_body = good(native(dense, dense_pin))["initialWindows"][2]["body"]
+        check("Ordered scripted actions (1000):" in dense_body and
+              list(map(int, re.findall(r"^Action (\d+), quote", dense_body, re.M))) == list(range(1, 1001)) and
+              "Action 1000, quote 7: Fill; target order unknown; action ID D995" in dense_body and
+              dense_body.endswith("Held units after action: 2."), "Scrollable native archive dropped or truncated rows")
+        base["actions"] = []
+        empty, empty_pin = build_test_archive(engine, tmp, "empty-evidence", base, original[MANIFEST])
+        empty_body = good(native(empty, empty_pin))["initialWindows"][2]["body"]
+        check(empty_body.endswith("Ordered scripted actions (0):\n\nNone recorded."), "Native empty archive invented actions")
+    archive_probe_p = run(client, "--gtk-paper-archive-probe")
+    archive_probe = good(archive_probe_p)
+    base_probe = good(run(client, "--gtk-probe"))
+    check(not archive_probe["displayInitialized"] and archive_probe["kind"] == "gtk3SymbolProbe" and
+          [lib["library"] for lib in base_probe["libraries"]] == [lib["library"] for lib in archive_probe["libraries"]] and
+          all(set(old["missingExports"]) <= set(new["missingExports"])
+              for old, new in zip(base_probe["libraries"], archive_probe["libraries"])) and
+          (archive_probe["exportsAvailable"] == all(lib["loadable"] and not lib["missingExports"]
+                                                   for lib in archive_probe["libraries"])),
+          "Archive probe invented display behavior or omitted dependencies")
+    if evidence:
+        with (evidence.parent / "gtk-archive-symbols.json").open("xb") as f:
+            f.write(archive_probe_p.stdout)
+    print("PASS: whole pinned archive, request vs confirm, corrupt artifacts fail closed, native static lifecycle incl. 1000 actions")
 
 
 if __name__ == "__main__":

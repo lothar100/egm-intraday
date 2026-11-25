@@ -86,3 +86,16 @@ The headless client checks the expected manifest digest before parsing. It reads
 The ordered timeline shows action index, quote line, requested side/units where recorded, action outcome, quote gate, simulated fill if any, held units afterward, and the state of that action's target order. A duplicate shows its original action index and does not add a fill. The quote-gate verdict and the action outcome are separate: on quote line 4 of the open fixture, the cancellation request is accepted even though the quote was a duplicate, and the separate fill attempt on that same line is rejected. Buy B remains pending with 3 outstanding and 2 held when replay ends. In the flat fixture a fill can occur while cancellation is pending; the later simulated confirmation changes the order to canceled and clears outstanding units. None of these states says that any live order exists, was canceled, or is safe to trade.
 
 The offline tests run both recorder cases, exercise a separate simulator-generated duplicate in a test archive, and reject incorrect pins, missing publication, modified members, unsupported member names, non-regular test inputs, inconsistent receipt/recap, and forged or incomplete timelines. Whole-archive output includes its actual manifest pin, which depends on the specific Release build. The recap-only and native-plan fixture hashes above do not change. No display is opened by this mode.
+
+### Native Order Lifecycle window
+
+Use the same archive directory and **manifest** pin above. Print the window plan without needing GTK or a display:
+
+```sh
+preview="$acceptance/preview-build/bin/Egm.Omarchy.Preview/release/Egm.Omarchy.Preview.dll"
+dotnet "$preview" --native-paper-archive-plan "$scratch/session" --manifest-sha256 "$manifest_pin"
+```
+
+On a local Linux Wayland session with GTK 3, substitute `--gtk-paper-archive` for `--native-paper-archive-plan`. Both commands verify the same three saved artifacts and lifecycle before opening any windows. The **Order Lifecycle** window is read-only and scrollable; it shows every recorded scripted action (up to the archive's 1,000-action limit), not just fills or rejections. Its text separates the action outcome from the quote gate and shows whether outstanding units are still pending cancellation or were canceled on a later confirmation. It is a static archive, with no stream, engine controls, or live state.
+
+The offline suite tests the plan, corrupt-artifact rejection in the GTK command before display initialization, and no-display exit. Use `dotnet "$preview" --gtk-paper-archive-probe` to check the GTK library exports without opening a display. These checks do not establish visual usability. For local visual acceptance, open the two synthetic archives separately in an existing Wayland session: check scrolling/text selection in **Order Lifecycle**, reopen it from **Views** after closing it, and compare the pending order in the open archive against the later confirmation in the flat archive. Closing every window should exit the viewer. Hyprland tiling, appearance, keyboard/scroll behavior and close/reopen have not been accepted on a real desktop by these headless tests.

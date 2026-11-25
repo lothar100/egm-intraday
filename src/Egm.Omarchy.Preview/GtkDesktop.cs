@@ -21,16 +21,23 @@ internal static class GtkDesktop
             string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_SOCKET"));
     }
 
-    internal static NativeAbiProbe Probe()
+    private static readonly string[] ScrollableExports =
+    [
+        "gtk_scrolled_window_new", "gtk_scrolled_window_set_policy", "gtk_text_view_new",
+        "gtk_text_view_set_editable", "gtk_text_view_set_cursor_visible", "gtk_text_view_set_wrap_mode",
+        "gtk_text_view_get_buffer", "gtk_text_buffer_set_text"
+    ];
+
+    internal static NativeAbiProbe Probe(bool includeScrollable = false)
     {
         NativeLibraryCheck[] libs =
         [
-            Inspect(Gtk, "gtk_init_check", "gtk_window_new", "gtk_window_set_title", "gtk_window_set_default_size",
+            Inspect(Gtk, [ "gtk_init_check", "gtk_window_new", "gtk_window_set_title", "gtk_window_set_default_size",
                 "gtk_window_present", "gtk_box_new", "gtk_box_pack_start", "gtk_container_add",
                 "gtk_container_set_border_width", "gtk_label_new", "gtk_label_set_text", "gtk_label_set_xalign", "gtk_label_set_line_wrap",
                 "gtk_label_set_selectable", "gtk_menu_bar_new", "gtk_menu_new", "gtk_menu_item_new_with_label",
                 "gtk_menu_item_set_submenu", "gtk_menu_shell_append", "gtk_widget_show_all", "gtk_main",
-                "gtk_main_level", "gtk_main_quit"),
+                "gtk_main_level", "gtk_main_quit", .. (includeScrollable ? ScrollableExports : []) ]),
             Inspect(GObject, "g_signal_connect_data"),
             Inspect(Gdk, "gdk_set_allowed_backends"),
             Inspect(GLib, "g_timeout_add", "g_source_remove")
@@ -55,8 +62,14 @@ internal static class GtkDesktop
 
     private static int Run(NativeWindow[] specs, NativePipeFeed? feed)
     {
-        if (!HasDisplayEnvironment()) return 3;
-        if (!Probe().ExportsAvailable)
+        if (!HasDisplayEnvironment())
+        {
+            Console.Error.WriteLine("Native GTK needs a local Linux Wayland display; no GTK initialization was attempted.");
+            return 3;
+        }
+        bool scrollable = specs.Any(x => x.Scrollable);
+        if (scrollable && feed is not null) throw new InvalidOperationException("Scrollable text is for static archives only.");
+        if (!Probe(scrollable).ExportsAvailable)
         {
             Console.Error.WriteLine("Required GTK 3 native exports unavailable; no display initialized.");
             return 3;
@@ -130,7 +143,7 @@ internal static class GtkDesktop
             var spec = specs.Single(x => x.Role == role);
             nint window = gtk_window_new(0); // GTK_WINDOW_TOPLEVEL, not transient or user-positioned.
             if (window == 0) throw new InvalidOperationException("GTK failed to create the requested top-level.");
-            nint label = gtk_label_new(spec.Body); // Plain UTF-8 text, not markup.
+            nint label = spec.Scrollable ? 0 : gtk_label_new(spec.Body); // Plain UTF-8 text, not markup.
             var slot = new NativeSlot(window, label, []);
             windows.Add(spec.Role, slot);
             gtk_window_set_title(window, spec.Title);
@@ -148,17 +161,34 @@ internal static class GtkDesktop
             {
                 string name = target.Role switch
                 {
-                    "explorer" => "Explorer", "paper" => "Paper", "detail" => "Detail", _ => "Live (unavailable)"
+                    "explorer" => "Explorer", "paper" => "Paper", "detail" => target.Scrollable ? "Order lifecycle" : "Detail",
+                    _ => "Live (unavailable)"
                 };
                 nint item = gtk_menu_item_new_with_label(name);
                 gtk_menu_shell_append(menu, item);
                 Bind(slot, item, "activate", () => Open(target.Role));
             }
             gtk_box_pack_start(box, bar, 0, 1, 0);
-            gtk_label_set_xalign(label, 0);
-            gtk_label_set_line_wrap(label, 1);
-            gtk_label_set_selectable(label, 1);
-            gtk_box_pack_start(box, label, 1, 1, 0);
+            if (spec.Scrollable)
+            {
+                nint scroller = gtk_scrolled_window_new(0, 0);
+                nint view = gtk_text_view_new();
+                if (scroller == 0 || view == 0) throw new InvalidOperationException("GTK could not create archive text widgets.");
+                gtk_scrolled_window_set_policy(scroller, 2, 1); // GTK_POLICY_NEVER horizontally; GTK_POLICY_AUTOMATIC vertically.
+                gtk_text_view_set_wrap_mode(view, 3); // GTK_WRAP_WORD_CHAR.
+                gtk_text_view_set_editable(view, 0);
+                gtk_text_view_set_cursor_visible(view, 0);
+                gtk_text_buffer_set_text(gtk_text_view_get_buffer(view), spec.Body, -1); // Null-terminated UTF-8, never markup.
+                gtk_container_add(scroller, view);
+                gtk_box_pack_start(box, scroller, 1, 1, 0);
+            }
+            else
+            {
+                gtk_label_set_xalign(label, 0);
+                gtk_label_set_line_wrap(label, 1);
+                gtk_label_set_selectable(label, 1);
+                gtk_box_pack_start(box, label, 1, 1, 0);
+            }
             Bind(slot, window, "destroy", () =>
             {
                 if (windows.TryGetValue(spec.Role, out var current) && current.Handle == window)
@@ -209,6 +239,15 @@ internal static class GtkDesktop
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_label_set_xalign(nint label, float align);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_label_set_line_wrap(nint label, int wrap);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_label_set_selectable(nint label, int selectable);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_scrolled_window_new(nint horizontal, nint vertical);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_scrolled_window_set_policy(nint window, int horizontal, int vertical);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_text_view_new();
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_text_view_set_editable(nint view, int editable);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_text_view_set_cursor_visible(nint view, int visible);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_text_view_set_wrap_mode(nint view, int mode);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_text_view_get_buffer(nint view);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_text_buffer_set_text(nint buffer,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string text, int byteLength);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_menu_bar_new();
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_menu_new();
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_menu_item_new_with_label([MarshalAs(UnmanagedType.LPUTF8Str)] string label);
