@@ -165,6 +165,13 @@ def verify(dll, evidence):
         check(one["resolution"] == "referenceUnresolved" and one["resolvedNetDifference"] is None and
               one["firstDifferentRecordedEvent"] == chop["firstDifferentRecordedEvent"],
               "One-sided unresolved reference leaked a difference or changed the preceding event")
+        check(asymmetric["inputSha256"] != report["inputSha256"] and
+              asymmetric["protocolSha256"] == report["protocolSha256"], "Changed fixture lost source identity")
+        check([s for s in asymmetric["sessions"] if s["id"] != "eval-chop"] ==
+              [s for s in report["sessions"] if s["id"] != "eval-chop"] and
+              [s for s in asymmetric["splits"] if s["split"] == "dev"] ==
+              [s for s in report["splits"] if s["split"] == "dev"],
+              "An eval-only halt changed unrelated sessions or dev aggregates")
         delayed = variant(lambda quotes: quotes[4].update(bid=100.05, ask=100.07))
         delta = comparison(delayed, "eval-chop")
         check(delta["firstDifferentRecordedEvent"] == dict(stage="intent", firstQuoteLine=3, candidateQuoteLine=5,
