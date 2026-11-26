@@ -78,6 +78,20 @@ def verify(dll, directory):
            o["firstReadySnapshot"] is None and
            o["boundaryToFirstReceiptTicks"]==0, "Equality or all-excluded trace")
 
+    # Same post-boundary snapshot; one 100 ns tick past the age cap must not recover readiness.
+    edge=deepcopy(base_after)
+    edge["quotes"]=edge["quotes"][:6]
+    edge["quotes"][-1]["receivedAtUtc"]="2026-01-05T14:30:01.8000000Z"
+    at_limit=good(pre,edge)["after"]
+    expect(at_limit["rows"][-1]["decision"]=="ready" and at_limit["readyQuoteCount"]==1 and
+           at_limit["firstReadySnapshot"]["line"]==6 and at_limit["boundaryToFirstReadyReceiptTicks"]==8000000,
+           "Snapshot at the age ceiling was not counted as the first recovery")
+    edge["quotes"][-1]["receivedAtUtc"]="2026-01-05T14:30:01.8000001Z"
+    over=good(pre,edge)["after"]
+    expect(over["rows"][-1]["decision"]=="staleQuote" and over["readyQuoteCount"]==0 and
+           over["firstReadySnapshot"] is None and over["boundaryToFirstReadyReceiptTicks"] is None,
+           "Snapshot one tick too old produced a recovery duration")
+
     mixed=deepcopy(base_after)
     mixed["quotes"] = [mixed["quotes"][5], deepcopy(mixed["quotes"][0]), deepcopy(mixed["quotes"][6])]
     mixed["quotes"][1]["receivedAtUtc"]="2026-01-05T14:30:01.64Z"
