@@ -137,6 +137,24 @@ def different_sources_and_limits(replay, original):
 
     candidate = replay.write("other-quote-bytes.jsonl", replay.quotes.read_bytes() + b"\n")
     require_failure(replay.verify("digest-mismatch", original, quotes=candidate), "digest mismatch", "quotesha256")
+    # Equivalent quote JSON is still a different source. Re-pin the scenario
+    # without changing its actions so the verifier reaches comparison.
+    reformatted_bytes = replay.quotes.read_bytes().replace(b"\n", b" \n", 1)
+    reformatted = replay.write("equivalent-quotes.jsonl", reformatted_bytes)
+    quote_pin = digest(reformatted_bytes)
+    repinned = replay.write("equivalent-scenario.json", json.dumps(
+        dict(replay.scenario_payload, quoteSha256=quote_pin)).encode())
+    new_ledger = replay.paper(quotes=reformatted, scenario=repinned)
+    check(new_ledger.returncode == 0 and not new_ledger.stderr, "Equivalent source did not replay")
+    new_rows = new_ledger.stdout.splitlines()
+    check(new_rows[:-1] == original.splitlines()[:-1] and
+          json.loads(new_rows[-1]) == dict(json.loads(original.splitlines()[-1]), quoteSha256=quote_pin),
+          "Only the completion row's quote pin should change")
+    replay.different("wrong-quote-pin-with-same-actions", new_ledger.stdout, original,
+                     quotes=reformatted, scenario=repinned)
+    replay.success("right-quote-pin-with-same-actions", new_ledger.stdout,
+                   quotes=reformatted, scenario=repinned)
+
     older = replay.write("unsupported-scenario.json", json.dumps(dict(changed, schemaVersion=2)).encode())
     require_failure(replay.verify("scenario-error", original, scenario=older), "scenario error", "schemaversion")
     surrogate = dict(changed, actions=[dict(changed["actions"][0], id="\ud800")])
