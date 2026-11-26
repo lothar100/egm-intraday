@@ -1,4 +1,5 @@
 """Verify the finite one-command archive handoff with real offline replay subprocesses."""
+from errno import EEXIST
 from hashlib import sha256
 import json
 import os
@@ -9,6 +10,7 @@ import stat
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from time import monotonic, sleep
 
 from verify_archived_paper_recap import PINS
 from verify_archived_paper_windows import PLAN_SHA
@@ -40,11 +42,13 @@ def verify(engine, client, evidence):
             return subprocess.run([sys.executable, "-B", SCRIPT, case, release, output],
                                   capture_output=True, timeout=35, env=tool_env)
 
+        reference_acks = {}
         for case in ("flat", "open"):
             dest = work / case
             p = record(case, dest)
             check(p.returncode == 0 and not p.stderr and p.stdout.endswith(b"\n") and p.stdout.count(b"\n") == 1,
                   (p.returncode, p.stderr))
+            reference_acks[case] = p.stdout
             ack = json.loads(p.stdout)
             saved = {name: (dest / name).read_bytes() for name in NAMES}
             manifest = json.loads(saved[NAMES[-1]])
@@ -86,6 +90,76 @@ def verify(engine, client, evidence):
         repeat = record("open", again)
         check(repeat.returncode == 0 and json.loads(repeat.stdout)["archiveManifestSha256"] ==
               h((work / "open" / NAMES[-1]).read_bytes()), "Archive depends on temporary path")
+
+        # Both CLI processes must clear the early absence check before competing for mkdir.
+        rendezvous = """
+from pathlib import Path
+import runpy
+import sys
+from time import monotonic, sleep
+
+script, case, release, dest, ready, gate = sys.argv[1:]
+output = Path(dest)
+mkdir = Path.mkdir
+def claim(path, *args, **kwargs):
+    if path == output:
+        Path(ready).touch(exist_ok=False)
+        deadline = monotonic() + 40
+        while not Path(gate).exists():
+            if monotonic() >= deadline:
+                raise TimeoutError("Timed out waiting for the publication gate")
+            sleep(0.01)
+    return mkdir(path, *args, **kwargs)
+Path.mkdir = claim
+sys.argv = [script, case, release, dest]
+sys.path.insert(0, str(Path(script).parent))
+runpy.run_path(script, run_name="__main__")
+"""
+        target = work.resolve() / "contended"
+        gate = work / "publication-gate"
+        ready = {case: work / f"ready-{case}" for case in reference_acks}
+        children = {}
+        results = {}
+        try:
+            for case, marker in ready.items():
+                children[case] = subprocess.Popen(
+                    [sys.executable, "-B", "-c", rendezvous, SCRIPT, case, release, target, marker, gate],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
+                    env={**os.environ, "LC_ALL": "C"})
+            deadline = monotonic() + 35
+            while not all(marker.exists() for marker in ready.values()):
+                check(monotonic() < deadline and all(p.poll() is None for p in children.values()),
+                      "Both recorders must reach the final publication boundary")
+                sleep(0.01)
+            check(not target.exists(), "An archive was created before the publication gate opened")
+            gate.touch(exist_ok=False)
+            for case, child in children.items():
+                out, err = child.communicate(timeout=10)
+                results[case] = (child.returncode, out, err)
+        finally:
+            for child in children.values():
+                if child.poll() is None:
+                    try:
+                        os.killpg(child.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                child.communicate(timeout=5)
+        winners = [case for case, (status, _, _) in results.items() if status == 0]
+        check(len(winners) == 1, ("Expected exactly one recorder to publish", results))
+        winner, = winners
+        loser, = ready.keys() - {winner}
+        check(results[winner] == (0, reference_acks[winner], b""), "Winning acknowledgment changed")
+        status, out, err = results[loser]
+        check(status == 1 and not out and err.startswith(f"Paper archive failed: [Errno {EEXIST}]".encode()),
+              ("Losing recorder must fail at exclusive directory creation without a pin", results[loser]))
+        check({member.name: member.read_bytes() for member in target.iterdir()} ==
+              {name: (work / winner / name).read_bytes() for name in NAMES},
+              "Contended archive differs from the winning fixture")
+        pin = json.loads(reference_acks[winner])["archiveManifestSha256"]
+        shown = runner(client, "--paper-archive", target, "--manifest-sha256", pin)
+        reference = runner(client, "--paper-archive", work / winner, "--manifest-sha256", pin)
+        check(shown.returncode == reference.returncode == 0 and not shown.stderr and not reference.stderr and
+              shown.stdout == reference.stdout and shown.stdout, "Cannot reopen winner with its independent pin")
 
         alias = work / "alias"
         alias.symlink_to(ROOT, target_is_directory=True)
@@ -197,7 +271,7 @@ launcher.record('open', release, output)
         outcome = open_whole("--paper-archive", recovered)
         check(outcome.returncode == 0 and not outcome.stderr and outcome.stdout == expected["--paper-archive"].stdout,
               "Recovered archive did not reopen with the independent pin")
-    print("PASS: verified synthetic archive, independent pin, real recorder interruption, no-clobber and fresh retry")
+    print("PASS: verified synthetic archive, independent pin, real recorder interruption, exclusive publication and fresh retry")
 
 
 if __name__ == "__main__":
