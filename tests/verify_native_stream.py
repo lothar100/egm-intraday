@@ -8,6 +8,8 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from verify_snapshot_pipe import RISK, framed
+
 
 FIX=Path(__file__).resolve().parents[1]/"fixtures"
 REFERENCE="957e777557f9a11332088e3167483ffe0f676453ff85d9d60bf190b223a27a88"
@@ -73,6 +75,59 @@ def verify(replay,preview,root,evidence=None):
               f"Local input ended: {reason}" in body and "Stale last-known snapshot" in body,
               "Native projection dropped the last validated position on stream failure")
 
+    # A restarted producer must not replace a still-attached view. A deliberate fresh
+    # attachment presents the restored paper exposure and then the genuine resumed fill.
+    engine = ["dotnet", replay]
+    age = ["--max-quote-age-ms", "250"]
+    checkpoint = run([*engine, "engine-checkpoint", *files, "--after-actions", "4", *age])
+    check(checkpoint.returncode == 0 and not checkpoint.stderr, checkpoint)
+    receipt = root / "native-stream-restart-receipt"
+    with receipt.open("xb") as f:
+        f.write(checkpoint.stdout)
+    resumed = run([*engine, "engine-resume", *files, "--checkpoint", receipt,
+                   "--restart-epoch", "native-restarted", *age])
+    check(resumed.returncode == 0 and not resumed.stderr, resumed)
+    resume = json.loads(resumed.stdout)
+    restored = resume["restored"]
+    resumed_frames = [restored, *resume["suffix"]]
+    check(resume["checkpoint"] == current(4) and resume["finalRiskReportSha256"] == RISK.decode(),
+          "Native restart fixture lost its source checkpoint or canonical outcome")
+
+    old = run(command, input=frames[4] + framed(restored))
+    check(old.returncode == 1 and not old.stderr and old.stdout, old)
+    rejected = json.loads(old.stdout)
+    stale = rejected["finalPlan"]
+    stale_body = stale["initialWindows"][1]["body"]
+    check(rejected["endReason"] == "resetRequired" and not rejected["completeBeforeEnd"] and
+          stale["cursor"] == dict(opening["cursor"], status="staleLastKnown") and
+          "Held units: 2" in stale_body and "Reserved buy units: 2" in stale_body and
+          "Working order: B" in stale_body and "Local input ended: resetRequired" in stale_body,
+          "Old native attachment overwrote or lost the last known unresolved order")
+
+    fresh = run(command, input=b"".join(map(framed, resumed_frames)))
+    check(fresh.returncode == 0 and not fresh.stderr and fresh.stdout, fresh)
+    attached = json.loads(fresh.stdout)
+    plans = [entry["plan"] for entry in attached["updates"]]
+    check([plan["cursor"]["revision"] for plan in plans] == [None, *range(4, 13)],
+          "A fresh native attachment skipped or replayed revisions before the cut")
+    for plan, frame in zip(plans[1:], resumed_frames, strict=True):
+        snap = frame["snapshot"]
+        check(plan["cursor"] == dict(status="validatedSnapshot", runId=run_id, epoch="native-restarted",
+                                     revision=snap["revision"], snapshotSha256=frame["snapshotSha256"]) and
+              not plan["controlsAvailable"], "Resumed native projection lost its source or enabled controls")
+    restore_body = plans[1]["initialWindows"][1]["body"]
+    fill_body = plans[2]["initialWindows"][1]["body"]
+    check("Held units: 2" in restore_body and "Reserved buy units: 2" in restore_body and
+          "Working order: B" in restore_body and "Type: requestCancel" in plans[1]["initialWindows"][2]["body"] and
+          "Held units: 3" in fill_body and "Reserved buy units: 1" in fill_body,
+          "Reattached native view lost pending exposure or the first resumed fill")
+    ended = attached["finalPlan"]
+    end_body = ended["initialWindows"][1]["body"]
+    check(attached["completeBeforeEnd"] and attached["endReason"] == "endOfStream" and
+          ended["cursor"] == dict(plans[-1]["cursor"], status="staleLastKnown") and
+          "Stale last-known snapshot" in end_body and "Replay input completed: yes" in end_body,
+          "Resumed native display remained fresh or erased completed evidence at EOF")
+
     r=run(["dotnet",preview,"--gtk-stream",run_id],input=frames[0])
     check(r.returncode==3 and not r.stdout and b"no GTK initialization" in r.stderr,
           "Headless native stream attempted a display")
@@ -102,7 +157,7 @@ def verify(replay,preview,root,evidence=None):
     if evidence:
         with evidence.open("xb") as f: f.write(p.stdout)
         with evidence.with_name("native-stream-close.json").open("xb") as f: f.write(r)
-    print(f"PASS: actual frames update native plans; stale EOF/failure; a pending stdin read did not block close; SHA-256 {digest}")
+    print(f"PASS: actual frames update native plans; stale EOF/failure and checkpoint reattachment; a pending stdin read did not block close; SHA-256 {digest}")
 
 
 if __name__=="__main__":
