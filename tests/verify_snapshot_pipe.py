@@ -152,6 +152,34 @@ def verify(replay,preview,work,evidence=None):
     read(pull(b"".join(map(framed,restarted))),"endOfStream",0,restarted[-1])
     read(pull(framed(restarted[0])+frames[3]),"resetRequired",1,restarted[0])
 
+    # Both producers complete legitimately, but changing the risk policy changes the
+    # selected run. Even its valid terminal frame cannot replace the open original.
+    other_policy = work / "other-policy"
+    other_policy.write_bytes(enc(dict(json.loads(p.read_bytes()), maxPotentialUnits=5)))
+    other = run(["dotnet", replay, "snapshot-pipe", q, "--scenario", s, "--policy", other_policy,
+                 "--max-quote-age-ms", "250"])
+    check(other.returncode == 0 and b"completed at revision 12" in other.stderr, other)
+    alternative = []
+    offset = 0
+    while offset < len(other.stdout):
+        size = struct.unpack_from(">I", other.stdout, offset)[0]
+        end = offset + 4 + size
+        check(0 < size <= 2048 and end <= len(other.stdout), "Invalid alternate producer frame")
+        alternative.append(json.loads(other.stdout[offset + 4:end]))
+        offset = end
+    check(len(alternative) == len(want), "Alternate policy changed the number of snapshots")
+    foreign = alternative[-1]
+    foreign_run = foreign["snapshot"]["runId"]
+    check(foreign_run != run_id and foreign["snapshot"]["state"]["maxPotentialUnits"] == 5 and
+          foreign["snapshot"]["state"]["complete"], "Alternate policy did not yield a distinct completed run")
+    read(pull(framed(foreign)), "resetRequired", 1, None, 1)
+    open_original = want[4]
+    guarded = read(pull(frames[4] + framed(foreign) + frames[-1]), "resetRequired", 1, open_original, 2)
+    check(guarded["applied"] == 1 and open_original["snapshot"]["state"]["contingentBuyUnits"] == 2,
+          "Wrong-run terminal frame displaced the selected exposure")
+    explicitly_selected = run(["dotnet", preview, "--snapshot-stream", foreign_run], input=other.stdout)
+    read(explicitly_selected, "endOfStream", 0, foreign, len(alternative))
+
     # Close the reader before spawn. Terminal risk digest on independent stderr proves full computation,
     # even if the platform console stream suppresses the expected low-level EPIPE.
     reader_fd, writer_fd=os.pipe()
