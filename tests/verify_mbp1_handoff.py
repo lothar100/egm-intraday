@@ -66,6 +66,18 @@ def verify(folder, evidence=None):
     check(ref["eligibilityNotes"] == ["providerCaptureClockNotLocal","noVerifiedSnapshotStatusOrSequenceContinuity",
            "legacyPrecisionLoss","captureOrderNotMonotonic","samplingIncompleteOrUnknown"], "Guard notes")
     check(ok(run(orig.replace(b"\n", b"\r\n")))["counts"] == ref["counts"], "Valid CRLF lost data")
+    # Same observations, different delivered order. A monotonic capture clock
+    # does not remove the sequence anomalies or qualify provider data for replay.
+    reordered = b"\n".join((hdr, rows[0], rows[3], rows[1], rows[2], rows[4])) + b"\n"
+    ordered = ok(run(reordered))
+    check(ordered["csvSha256"] == sha(reordered) and ordered["csvSha256"] != ref["csvSha256"] and
+          ordered["counts"] == dict(ref["counts"], captureDecreases=0, sequenceDecreases=2, sequenceRepeats=1),
+          "Inspector did not distinguish delivered order from observation content")
+    check(ordered["eligibilityNotes"] == [note for note in ref["eligibilityNotes"]
+                                          if note != "captureOrderNotMonotonic"] and
+          not ordered["replayEligible"] and not ordered["localReceiptAvailable"] and
+          not ordered["coverageVerified"] and ordered["strategyResults"] is None,
+          "Monotonic provider capture was promoted to local replay or verified coverage")
     candidate = ok(run(orig, dict(origin="userSuppliedHistorical", rights="authorizedOfflineProcessing",
                                 retention="privateNoRepo", sampling="allExportedRows")))
     check(candidate["origin"] == "userSuppliedHistorical" and not candidate["coverageVerified"] and
