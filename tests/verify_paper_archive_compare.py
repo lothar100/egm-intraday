@@ -108,6 +108,19 @@ def verify(engine, client, evidence):
             with (evidence / "paper-archive-comparison.json").open("xb") as f:
                 f.write(expected.stdout)
 
+        # Moving the two verified archives must not change evidence or reveal their paths.
+        relocated = root / "saved paper sessions"
+        relocated.mkdir()
+        moved_flat = relocated / "baseline [flat]"
+        moved_open = relocated / "candidate [open]"
+        shutil.copytree(flat, moved_flat)
+        shutil.copytree(open_, moved_open)
+        for mode, reference in ((MODE, expected), (PLAN, native)):
+            relocated_result = diff(moved_flat, flat_pin, moved_open, open_pin, mode=mode)
+            check(relocated_result.returncode == 0 and not relocated_result.stderr and
+                  relocated_result.stdout == reference.stdout,
+                  "Relocated archive pair changed the report or native plan")
+
         copied = root / "copy"
         shutil.copytree(flat, copied)
         same = good(diff(flat, flat_pin, copied, flat_pin))
