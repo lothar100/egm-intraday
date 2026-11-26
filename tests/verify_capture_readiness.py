@@ -80,8 +80,17 @@ def verify(dll, directory):
           d["readyUnderDeclaredClock"] == 7 and d["audit"] is None and
           d["provenance"]["receiptClock"] == "providerCaptureUtc",
           "Provider-server clock was called local replay")
+    provider = d
     x["provenance"]["receiptClock"] = "localObservedUtc"
-    check(good(x)["status"] == "declaredLocalReplay", "Local label launders provenance")
+    local = good(x)
+    check(local["status"] == "declaredLocalReplay" and local["replayEligible"] and
+          local["audit"] == [json.loads(row) for row in legacy.splitlines()],
+          "Declared local receipt clock lost the existing quote audit")
+    # Same rows and age: clock provenance changes eligibility and audit visibility,
+    # not the counts in the provider-clock diagnostic.
+    check(all(provider[k] == local[k] for k in ("histogram","readyUnderDeclaredClock","receivedCount","quoteCount"))
+          and provider["captureSha256"] != local["captureSha256"],
+          "Receipt-clock declaration changed the counts or failed to change the capture identity")
     x["provenance"]["clockRelation"] = "unverified"
     blocked(x, ["clockRelationUnverified"])
     x["provenance"].update(replayRights="unknown", sequenceBasis="other", snapshotBasis="unavailable",
