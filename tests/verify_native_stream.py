@@ -1,4 +1,6 @@
 """Headless native stream presentation, stale evidence and close while real stdin remains open."""
+from array import array
+import fcntl
 import json
 import os
 from hashlib import sha256
@@ -6,6 +8,8 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
+import termios
+import time
 from tempfile import TemporaryDirectory
 
 from verify_snapshot_pipe import RISK, enc, framed
@@ -17,6 +21,34 @@ REFERENCE="957e777557f9a11332088e3167483ffe0f676453ff85d9d60bf190b223a27a88"
 
 def check(value,error):
     if not value: raise AssertionError(error)
+
+
+def check_fragmented_frame(command, env, frames, reference):
+    # Observe each deliberately short write being drained before sending more.
+    # Back-to-back writes alone could be coalesced into a complete read.
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, env=env) as consumer:
+        try:
+            write_fd = consumer.stdin.fileno()
+            queued = array("i", [0])
+            deadline = time.monotonic() + 12
+            first = frames[0]
+            for part in (first[:1], first[1:4], first[4:17]):
+                check(os.write(write_fd, part) == len(part), "Short fixture write")
+                while True:
+                    fcntl.ioctl(write_fd, termios.FIONREAD, queued, True)
+                    check(consumer.poll() is None, "Reader exited before the first frame was complete")
+                    if queued[0] == 0:
+                        break
+                    check(time.monotonic() < deadline, "Reader did not consume the partial frame")
+                    time.sleep(.01)
+            out, err = consumer.communicate(input=first[17:] + b"".join(frames[1:]), timeout=12)
+            check(consumer.returncode == 0 and not err and out == reference,
+                  "Short header or payload reads changed a canonical native stream")
+        finally:
+            if consumer.poll() is None:
+                consumer.kill()
+                consumer.wait(timeout=12)
 
 
 def verify(replay,preview,root,evidence=None):
@@ -63,6 +95,7 @@ def verify(replay,preview,root,evidence=None):
     check(run(command,input=producer.stdout,env=dict(env,TZ="America/New_York")).stdout==p.stdout,"Native plan timezone")
     digest=sha256(p.stdout).hexdigest()
     check(digest==REFERENCE,"Native stream reference digest")
+    check_fragmented_frame(command, env, frames, p.stdout)
 
     for last,reason in [(b"","endOfStream"),(frames[5][:-1],"truncatedPayload"),
                         (struct.pack(">I",2049),"invalidSize")]:
@@ -236,7 +269,7 @@ def verify(replay,preview,root,evidence=None):
     if evidence:
         with evidence.open("xb") as f: f.write(p.stdout)
         with evidence.with_name("native-stream-close.json").open("xb") as f: f.write(r)
-    print(f"PASS: actual frames update native plans; stale EOF/failure and checkpoint reattachment with success and late fault; a pending stdin read did not block close; SHA-256 {digest}")
+    print(f"PASS: actual and fragmented frames update native plans; stale EOF/failure and checkpoint reattachment with success and late fault; a pending stdin read did not block close; SHA-256 {digest}")
 
 
 if __name__=="__main__":
