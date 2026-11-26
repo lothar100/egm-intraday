@@ -133,7 +133,27 @@ def run_cases(release, evidence):
         check(sha(trusted) == expected and json.loads(trusted)["checkpointSha256"] == RECEIPT_SHA, "Control pin drift")
         check(stat.S_IMODE(good.stat().st_mode) == 0o700 and stat.S_IMODE((good / RECORD).stat().st_mode) == 0o600,
               "Control publication permissions changed")
-        control_resume = accepted(invoke("resume", release, good, expected))
+        local_control = invoke("resume", release, good, expected)
+        control_resume = accepted(local_control)
+        # A retained build can be relocated byte for byte; a new build is not assumed equivalent.
+        relocated = root / "relocated-release"
+        relocated.mkdir()
+        original = {name: (release / name).read_bytes() for name in host.BUILD}
+        for name, data in original.items():
+            with (relocated / name).open("xb") as file:
+                file.write(data)
+        copied_resume = invoke("resume", relocated, good, expected)
+        check(accepted(copied_resume) == control_resume and copied_resume.stdout == local_control.stdout,
+              "Exact Release copies changed the verified resume acknowledgment")
+        runtime = relocated / "Egm.Replay.runtimeconfig.json"
+        runtime.write_bytes(original[runtime.name] + b"\n")
+        rejected(invoke("resume", relocated, good, expected), b"Tested build bytes differ")
+        check((good / RECORD).read_bytes() == trusted and
+              all((release / name).read_bytes() == data for name, data in original.items()),
+              "Relocation or rejection modified trusted inputs")
+        reopened = invoke("resume", release, good, expected)
+        check(accepted(reopened) == control_resume and reopened.stdout == local_control.stdout,
+              "The original Release could not resume after rejecting changed copies")
         rejected(invoke("checkpoint", release, good, DECLARED_SOURCE), b"Choose a new state directory")
         check((good / RECORD).read_bytes() == trusted, "Duplicate prepare clobbered prior good state")
 
@@ -191,7 +211,7 @@ def run_cases(release, evidence):
         with (evidence / "dot-publication-crash.json").open("xb") as file:
             file.write(raw)
     print("Publication process-kill evidence SHA-256 " + sha(raw))
-    print("PASS: real SIGKILL around publication, pending fail-closed, independent pin and cancel-pending resume parity")
+    print("PASS: real SIGKILL around publication, pending fail-closed, independent pin, exact Release relocation and cancel-pending resume parity")
 
 
 if __name__ == "__main__":
