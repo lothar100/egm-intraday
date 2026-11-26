@@ -8,7 +8,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from verify_snapshot_pipe import RISK, framed
+from verify_snapshot_pipe import RISK, enc, framed
 
 
 FIX=Path(__file__).resolve().parents[1]/"fixtures"
@@ -128,6 +128,50 @@ def verify(replay,preview,root,evidence=None):
           "Stale last-known snapshot" in end_body and "Replay input completed: yes" in end_body,
           "Resumed native display remained fresh or erased completed evidence at EOF")
 
+    # Resume a separately pinned fixture whose final quote is malformed. The engine
+    # reports the fault; the view receives one genuine frame and then incomplete EOF.
+    quotes = root / "restart-fault-quotes.jsonl"
+    scenario = root / "restart-fault-scenario.json"
+    policy = root / "restart-fault-policy.json"
+    quote_bytes = files[0].read_bytes() + b"{}\n"
+    quote_pin = sha256(quote_bytes).hexdigest()
+    scenario_data = json.loads(files[2].read_bytes())
+    scenario_bytes = enc(dict(scenario_data, quoteSha256=quote_pin, actions=scenario_data["actions"][:4]))
+    policy_bytes = enc(dict(json.loads(files[4].read_bytes()), quoteSha256=quote_pin,
+                            scenarioSha256=sha256(scenario_bytes).hexdigest()))
+    for path, raw in ((quotes, quote_bytes), (scenario, scenario_bytes), (policy, policy_bytes)):
+        with path.open("xb") as f:
+            f.write(raw)
+    fault_inputs = [quotes, "--scenario", scenario, "--policy", policy]
+    cut = run([*engine, "engine-checkpoint", *fault_inputs, "--after-actions", "4", *age])
+    check(cut.returncode == 0 and not cut.stderr, cut)
+    fault_receipt = root / "native-stream-fault-receipt"
+    with fault_receipt.open("xb") as f:
+        f.write(cut.stdout)
+    failed = run([*engine, "engine-resume", *fault_inputs, "--checkpoint", fault_receipt,
+                  "--restart-epoch", "native-fault-restarted", *age])
+    check(failed.returncode == 1 and b"faulted after checkpoint" in failed.stderr and failed.stdout, failed)
+    fault = json.loads(failed.stdout)
+    fault_frame = fault["restored"]
+    fault_run = fault_frame["snapshot"]["runId"]
+    check(fault_run != run_id and fault["runStatus"] == "faulted" and fault["revision"] == 4 and
+          fault["observerStale"] and not fault["suffix"] and fault["finalRiskReportSha256"] is None,
+          "Malformed quote did not produce a distinct, unfinished restart fixture")
+    interrupted = run([*command[:-1], fault_run], input=framed(fault_frame))
+    check(interrupted.returncode == 1 and not interrupted.stderr and interrupted.stdout, interrupted)
+    notice = json.loads(interrupted.stdout)
+    check([entry["plan"]["cursor"]["revision"] for entry in notice["updates"]] == [None, 4] and
+          notice["endReason"] == "endOfStream" and not notice["completeBeforeEnd"],
+          "Fresh attachment fabricated progress or completion after the restart fault")
+    known = notice["finalPlan"]
+    known_body = known["initialWindows"][1]["body"]
+    check(known["cursor"] == dict(status="staleLastKnown", runId=fault_run, epoch="native-fault-restarted",
+                                  revision=4, snapshotSha256=fault_frame["snapshotSha256"]) and
+          not known["controlsAvailable"] and "Held units: 2" in known_body and
+          "Reserved buy units: 2" in known_body and "Working order: B" in known_body and
+          "Local input ended: endOfStream" in known_body and "Replay input completed: no" in known_body,
+          "Incomplete native EOF lost the restored order or presented it as complete")
+
     r=run(["dotnet",preview,"--gtk-stream",run_id],input=frames[0])
     check(r.returncode==3 and not r.stdout and b"no GTK initialization" in r.stderr,
           "Headless native stream attempted a display")
@@ -157,7 +201,7 @@ def verify(replay,preview,root,evidence=None):
     if evidence:
         with evidence.open("xb") as f: f.write(p.stdout)
         with evidence.with_name("native-stream-close.json").open("xb") as f: f.write(r)
-    print(f"PASS: actual frames update native plans; stale EOF/failure and checkpoint reattachment; a pending stdin read did not block close; SHA-256 {digest}")
+    print(f"PASS: actual frames update native plans; stale EOF/failure and checkpoint reattachment with success and late fault; a pending stdin read did not block close; SHA-256 {digest}")
 
 
 if __name__=="__main__":
