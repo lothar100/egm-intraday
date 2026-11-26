@@ -95,6 +95,17 @@ def verify(dll, directory):
     start, _, end = success(3)
     require(start["disposition"] == "workingSellUntouched" and end["disposition"] == "unresolvedExposure"
             and not end["cancelPending"] and end["workingOutstanding"] == 2, "Working exit was canceled or hidden")
+    # An exit already working at the cut can still flatten on a later ready quote.
+    save(sell + [fill(8,"G","S",2), fill(13,"I","S",2)])
+    start, actions, end = success(3)
+    require(start["disposition"] == "workingSellUntouched" and start["workingOrderId"] == "S"
+            and start["heldUnits"] == start["workingOutstanding"] == 2 and not start["cancelPending"],
+            "Drain replaced or canceled the existing reducing order")
+    require(actions[3]["reason"] == "quoteNotReady" and actions[3]["heldUnits"] == 2
+            and actions[3]["workingOrderId"] == "S" and actions[4]["reason"] is None
+            and actions[4]["heldUnits"] == 0 and actions[4]["workingOrderId"] is None
+            and end["disposition"] == "flatNoWorkingOrder",
+            "A working exit filled before readiness or failed to flatten on a ready quote")
     save(sell + [request_cancel(8,"C2","S")])
     require(success(4)[0]["cancelPending"], "Drain changed an already-pending sell")
     save([a0])
