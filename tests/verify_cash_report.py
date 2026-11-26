@@ -241,6 +241,27 @@ def bounds(runner, reference, report):
     print("PASS: exact resource ceilings and one-over rejection")
 
 
+def precise_round_trip(runner):
+    # Tiny net movement must survive subtracting two large opposing totals.
+    rows = runner.quote_bytes.splitlines()[1:3]
+    quotes = runner.directory / "precision-round-trip-quotes.jsonl"
+    prices = ("1", "1.0000000000000000000000000001")
+    exact = []
+    for row, price in zip(rows, prices, strict=True):
+        raw = json.dumps(dict(json.loads(row), bid=0, ask=0))
+        exact.append(raw.replace('"bid": 0', f'"bid": {price}').replace('"ask": 0', f'"ask": {price}'))
+    quotes.write_bytes(("\n".join(exact) + "\n").encode("ascii"))
+    actions = [submit(1, MAX_UNITS, "Buy"), fill(1, MAX_UNITS, "Buy", "BuyFill"),
+               dict(submit(2, MAX_UNITS, "Sell"), id="C2", side="sell"),
+               fill(2, MAX_UNITS, "Sell", "SellFill")]
+    ledger = runner.make_paper("precision-round-trip", actions, quotes=quotes)
+    runner.compare("precision-round-trip-cash", ledger, buy="2147483647",
+                   sell="2147483647.0000000000000000002147483647",
+                   net="0.0000000000000000002147483647", position=0,
+                   working=None, actions=4, fills=2, quote_digest=digest(quotes.read_bytes()))
+    print("PASS: two opposing maximum-unit fills retain the exact net difference")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python3 tests/verify_cash_report.py <release-dll>")
@@ -249,6 +270,7 @@ def main():
         runner = CaseRunner(dll, Path(directory))
         reference, report = reference_cases(runner)
         exact_decimal_cases(runner)
+        precise_round_trip(runner)
         same_anchor_cases(runner)
         bad_ledgers(runner, reference)
         bounds(runner, reference, report)
