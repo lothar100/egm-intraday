@@ -118,6 +118,23 @@ def verify(dll,d):
         s.write_bytes(encode(dict(orig,quoteSha256=sha(quotes),actions=actions)))
         p.write_bytes(encode(dict(json.loads(pref),quoteSha256=sha(quotes),scenarioSha256=sha(s.read_bytes()))))
 
+    # Finishing the input is not an order cancellation or a flat paper position.
+    save(orig["actions"][:4])
+    _,_,r=same_frames(json.loads(good("engine-rehearsal")),4)
+    check(r["revision"]==5 and len(r["suffix"])==1,"Missing completion after final action checkpoint")
+    restored=r["restored"]["snapshot"]["state"]
+    terminal=r["suffix"][0]["snapshot"]["state"]
+    check(not restored["complete"] and terminal["complete"] and restored["lastAction"]["type"]=="requestCancel",
+          "Restored cancellation request or completion status changed")
+    risk=run("risk-rehearsal")
+    check(risk.returncode==0 and not risk.stderr and risk.stdout.endswith(b"\n") and
+          sha(risk.stdout)==r["finalRiskReportSha256"],"Resumed risk digest differs from uninterrupted run")
+    end=json.loads(risk.stdout.splitlines()[-1])
+    fields=("heldUnits","contingentBuyUnits","potentialUnits","workingOrderId")
+    check(end["kind"]=="riskComplete" and
+          all(tuple(state[k] for k in fields)==(2,2,4,"B") for state in (restored,terminal,end)),
+          "Completion cleared the unresolved order or its exposure")
+
     submit=orig["actions"][1]
     save([submit,submit])
     _,_,r=same_frames(json.loads(good("engine-rehearsal")),1)
@@ -141,7 +158,7 @@ def verify(dll,d):
         r=subprocess.run(["dotnet",dll,name,"--max-quote-age-ms","250"],cwd=d,capture_output=True)
         check(r.returncode==0 and sha(r.stdout)=="3769f9d0d66ac1e8710630e6c3e7089e501a5ecda310396a792948c5b488d755",
               "Legacy filename route")
-    print("PASS: fresh-process checkpoints at 12 cuts, same-epoch state parity, reservations/duplicate history, late fault")
+    print("PASS: fresh-process checkpoints at 12 cuts, same-epoch state parity, open terminal reservation, duplicate history, late fault")
 
 
 if __name__=="__main__":
