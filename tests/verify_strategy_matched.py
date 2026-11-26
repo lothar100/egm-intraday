@@ -147,9 +147,9 @@ def verify(dll, evidence):
         work = Path(temp)
         path = work / "regression.json"
         fixture = json.loads(FIXTURES["frozen"].read_bytes())
-        def variant(change):
+        def variant(change, session_id="eval-chop"):
             synthetic = deepcopy(fixture)
-            quotes = next(s["quotes"] for s in synthetic["sessions"] if s["id"] == "eval-chop")
+            quotes = next(s["quotes"] for s in synthetic["sessions"] if s["id"] == session_id)
             change(quotes)
             path.write_text(json.dumps(synthetic))
             new = good(run(dll, MODE, path))
@@ -181,6 +181,22 @@ def verify(dll, evidence):
         check(comparison(later_edit, "eval-chop") == chop and
               arms(later_edit)["eval-chop"] == arms(report)["eval-chop"],
               "A quote after both relevant horizons changed earlier results")
+
+        # Reopen at the reviewed inclusive deadline. Both arms now exit,
+        # so the previously withheld aggregate must include all eval windows.
+        resolved = variant(lambda quotes: quotes[-1].update(
+            eventAtUtc="2026-01-05T14:31:10.000Z", receivedAtUtc="2026-01-05T14:31:10.000Z"),
+            session_id="eval-halt")
+        resolved_halt = arms(resolved)["eval-halt"]
+        check(all(resolved_halt[arm]["remainingUnits"] == 0 and
+                  resolved_halt[arm]["exitQuoteLine"] == 7 and
+                  resolved_halt[arm]["resolvedNet"] == D(".06")
+                  for arm in ("fixedEntry", "trailingBid")), "Timely reopening did not resolve both arms")
+        complete_pair = next(t for t in resolved["splits"] if (t["split"], identity(t)) == ("eval", PAIRS[-1]))
+        check(complete_pair["sessionCount"] == complete_pair["bothResolvedSessions"] == 4 and
+              complete_pair["unresolvedSessionIds"] == [] and
+              complete_pair["completeNetDifference"] == D(".08"),
+              "Complete eval cohort did not expose the exact all-window difference")
 
         fixture["sessions"][-1]["quotes"][-1]["source"] = "not-synthetic"
         path.write_text(json.dumps(fixture))
