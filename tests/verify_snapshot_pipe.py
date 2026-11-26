@@ -1,4 +1,6 @@
 """Exercise a real finite OS pipe between the paper producer and standalone preview."""
+from array import array
+import fcntl
 from hashlib import sha256
 import json
 import os
@@ -7,6 +9,7 @@ import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+import termios
 import time
 
 
@@ -25,6 +28,39 @@ def sha(x): return sha256(x).hexdigest()
 def framed(x):
     raw=x if isinstance(x,bytes) else enc(x)
     return struct.pack(">I",len(raw))+raw
+
+
+def verify_paused_reader(command,frames,control):
+    # Keep the reader open without draining it, unlike the closed-reader case.
+    with subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.PIPE,pipesize=4096) as producer:
+        try:
+            fd=producer.stdout.fileno()
+            capacity=fcntl.fcntl(fd,fcntl.F_GETPIPE_SZ)
+            atomic_limit=os.fpathconf(fd,"PC_PIPE_BUF")
+            # SnapshotFraming writes each header and payload separately.
+            sizes=[size for frame in frames for size in (4,len(frame)-4)]
+            check(capacity<len(control.stdout) and max(sizes)<=atomic_limit,
+                  ("Fixture must exceed pipe capacity in atomic writes",capacity,atomic_limit))
+            blocked_at=0
+            for size in sizes:
+                if blocked_at+size>capacity: break
+                blocked_at+=size
+            queued=array("i",[0])
+            deadline=time.monotonic()+TIMEOUT
+            while True:
+                fcntl.ioctl(fd,termios.FIONREAD,queued,True)
+                check(producer.poll() is None and queued[0]<=blocked_at,
+                      ("Producer bypassed expected backpressure",queued[0],blocked_at,producer.returncode))
+                if queued[0]==blocked_at: break
+                check(time.monotonic()<deadline,("Producer did not reach pipe capacity",queued[0],blocked_at))
+                time.sleep(.01)
+            out,err=producer.communicate(timeout=TIMEOUT)
+            check(producer.returncode==0 and out==control.stdout and err==control.stderr,
+                  "Draining the paused reader did not restore the exact frames and terminal risk result")
+        finally:
+            if producer.poll() is None:
+                producer.kill()
+                producer.wait(timeout=TIMEOUT)
 
 
 def verify(replay,preview,work,evidence=None):
@@ -81,6 +117,8 @@ def verify(replay,preview,work,evidence=None):
         producer.stdout.close()
         check(producer.wait(timeout=TIMEOUT)==0 and RISK in producer.stderr.read(), "Producer failed in a real pipe")
     check(connected.returncode==0 and connected.stdout==r.stdout,"Actual pipe differed")
+
+    verify_paused_reader(engine("snapshot-pipe"),frames,result)
 
     # Writes are separated, including within the header and within the first body. Timeout is only a test guard.
     with subprocess.Popen(consumer,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE) as client:
@@ -154,7 +192,7 @@ def verify(replay,preview,work,evidence=None):
           "Legacy file dispatch")
     if evidence:
         with evidence.open("xb") as f: f.write(r.stdout)
-    print(f"PASS: real process pipe, EOF/truncation/caps, epoch reset, closed consumer and genuine engine fault; SHA-256 {sha(r.stdout)}")
+    print(f"PASS: real process pipe, paused/closed reader, EOF/truncation/caps, epoch reset and genuine engine fault; SHA-256 {sha(r.stdout)}")
 
 
 if __name__=="__main__":
