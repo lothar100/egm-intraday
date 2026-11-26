@@ -110,6 +110,17 @@ def verify(dll, directory):
     require(rows[9]["originalIndex"] == 7 and rows[-1]["potentialUnits"] == 1, "Retry changed exposure")
     set_actions(actions[:8])
     require(decode(run())[-1]["contingentBuyUnits"] == 0, "Open sell reserved buy capacity")
+    # A delayed acknowledgement for a terminal order must not release the
+    # replacement order's reservation, even after the replacement partly fills.
+    set_actions([submit(2,"start-a","A",4), fill(3,"fill-a","A",1), request_cancel(4,"cancel-a","A"),
+                 confirm_cancel(8,"ack-a","A"), submit(13,"start-b","B",3), fill(18,"partial-b","B",1),
+                 confirm_cancel(19,"late-ack-a","A"), fill(19,"finish-b","B",2)])
+    result = decode(run())
+    require([r["reason"] for r in result[:-1]] == [None] * 6 + ["terminalOrder", None],
+            "Late acknowledgement changed the new order's lifecycle")
+    require([(r["workingOrderId"], r["heldUnits"], r["contingentBuyUnits"], r["potentialUnits"])
+             for r in result[3:8]] == [(None,1,0,1), ("B",1,3,4), ("B",2,2,4), ("B",2,2,4), (None,4,0,4)],
+            "Reservation failed to follow the active order through an old cancellation")
     set_actions([])
     run()
     set_actions([submit(2,"C","B",1),fill(3,"F","B",1),submit(7,"X","Y",2147483647),
