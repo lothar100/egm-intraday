@@ -125,6 +125,24 @@ def verify(dll, client, evidence):
             check(mutant != saved, "Mutation did not apply")
             ledger.write_bytes(mutant)
             bad(rp(scenario), 1, "ledgerMismatch")
+        # All scheduled actions can run before a late quote fails. A matching
+        # saved prefix still must not produce a completed archival recap.
+        late_quotes = tmp / "late-invalid-quotes.jsonl"
+        qbytes = QUOTES.read_bytes()
+        late_quotes.write_bytes(qbytes + b"{}\n")
+        late_scenario = tmp / "late-invalid-scenario.json"
+        late_scenario.write_bytes(exact(dict(json.loads(scenario.read_bytes()),
+                                             quoteSha256=h(late_quotes.read_bytes()))))
+        partial = run(dll, "paper", late_quotes, "--scenario", late_scenario, *args)
+        late_line = f"line {len(qbytes.splitlines()) + 1}"
+        check(partial.returncode == 1 and late_line.encode() in partial.stderr and
+              partial.stdout == b"".join(saved.splitlines(keepends=True)[:-1]),
+              "Late failure did not yield the genuine full action prefix")
+        ledger.write_bytes(partial.stdout)
+        incomplete = rp(late_scenario, q=late_quotes)
+        bad(incomplete, 1, late_line)
+        check(b"ledgerMismatch" not in incomplete.stderr, "Recap hid the quote failure behind a ledger mismatch")
+
         ledger.write_bytes(saved)
         bad(rp(CASES["flat"]), 1, "ledgerMismatch")
         bad(rp(scenario, age=["--max-quote-age-ms", "251"]), 1, "ledgerMismatch")
