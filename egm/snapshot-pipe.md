@@ -23,6 +23,16 @@ The producer emits **zero binary bytes** until rebuilding the prefix, verifying 
 
 Use a fresh attachment for the same selected run and a distinct fixture restart epoch; mixing epochs under an existing attachment requires another explicit attachment. A fresh reader selects by run ID, not by independently certifying the epoch. Even successful EOF is historical/stale last-known state. The offline test drives a real process-to-process pipe and saves `reports/snapshot-resume-pipe.json`. This does not establish hosting, a live data connection, checkpoint authentication, or durable operational recovery.
 
+## Opt in to a nonblocking observer
+
+The untouched `snapshot-pipe` and `snapshot-resume-pipe` commands are still lossless while the reader remains attached, including when it pauses. For the frozen fresh-start fixture only, `python3 ops/observe_snapshot_detach.py RELEASE_DIR` is a Linux rehearsal of the opposite guarantee: the finite paper authority can complete when a local observer stops draining.
+
+An embedding caller must supply an **exclusive write end** of an ordinary **anonymous OS pipe** as stdout, already nonblocking (for example, use `os.pipe2(os.O_NONBLOCK | os.O_CLOEXEC)` in a Python harness and pass its writer as the child's stdout). Keep an independent stderr diagnostic sink. A normal shell pipe is usually blocking; redirection to a file, socket, terminal or unsupported pipe is not a fallback. The relay does not reopen or change the caller's descriptor flags. The offline harness `tests/verify_observer_detach.py` demonstrates both full-capacity and deliberately stalled pipes.
+
+The relay forwards one whole frame per atomic nonblocking write, with no queue. On the first full pipe or closed reader, it permanently stops forwarding while draining the original producer to its exit. A stalled observer sees only a proper prefix and must not infer completion; a genuine producer fault still returns failure. Unsupported or torn transport is an error, not a lossless handoff. Producer diagnostics and the explicit detached/not-detached count are written to stderr after the engine exits. A terminal revision and risk digest describe the authority only; neither a successful write nor the producer's success acknowledges reader processing.
+
+This is a bounded, single-process-pair synthetic proof, not behavior of a running service or remote transport. A relay failure or deadline can abort the direct child. The caller owns its descriptor lifetimes; the rehearsal does not bound a blocked diagnostic sink after the engine exits, model OS scheduling guarantees, authenticate a channel, or establish continuous Dot/desktop operation.
+
 ## Verification
 
 The same 13 canonical snapshot bytes were observed across the real process pipe as in the independent incremental rehearsal. Separate writes fragmented header and body. Empty/unfinished EOF, partial header and payload, oversized/zero-length, invalid payloads, count ceiling, older revisions, new or old epoch frames, and genuine producer failure were exercised. Closing the read descriptor before starting the producer still yielded the exact final risk digest and revision 12 on stderr. This .NET console runtime did not positively detect/report Linux EPIPE; no reader detection is claimed.

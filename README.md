@@ -198,7 +198,7 @@ The standalone [headless preview](egm/omarchy-headless-preview.md) takes real ve
 
 ### Send the synthetic snapshot stream through a real local pipe
 
-The finite [snapshot pipe](egm/snapshot-pipe.md) sends actual paper snapshots from the engine process to the standalone preview over stdin/stdout. Use `snapshot-resume-pipe` to verify a saved checkpoint and stream the restored state and real suffix to a fresh reader. The [one-command host view](egm/dot-host-rehearsal.md#resume-into-one-verified-headless-view) takes the saved handoff and Release pins and reports both process outcomes. This exercises recovery, EOF and framing without opening a port. The offline runner verifies both executables and preserves their JSON reports.
+The finite [snapshot pipe](egm/snapshot-pipe.md) sends actual paper snapshots from the engine process to the standalone preview over stdin/stdout. Use `snapshot-resume-pipe` to verify a saved checkpoint and stream the restored state and real suffix to a fresh reader. The [one-command host view](egm/dot-host-rehearsal.md#resume-into-one-verified-headless-view) takes the saved handoff and Release pins and reports both process outcomes. A separate [opt-in observer rehearsal](egm/snapshot-pipe.md#opt-in-to-a-nonblocking-observer) lets the finite synthetic engine complete when a reader stops draining; existing lossless commands are unchanged. No port or service is started.
 
 ### Prepare a local Omarchy visual check
 
