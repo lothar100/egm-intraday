@@ -1,9 +1,10 @@
+using Egm.Snapshot;
 using System.Text;
 using System.Text.Json;
 
 namespace Egm.Replay;
 
-internal sealed record RiskPolicy(string QuoteSha256, string ScenarioSha256, int MaxPotentialUnits)
+internal sealed record RiskPolicy(string QuoteSha256, string ScenarioSha256, int MaxPotentialUnits, string PolicySha256)
 {
     public static RiskPolicy Load(string path)
     {
@@ -18,7 +19,7 @@ internal sealed record RiskPolicy(string QuoteSha256, string ScenarioSha256, int
             int cap = obj.GetProperty("maxPotentialUnits").GetInt32();
             if (cap <= 0)
                 throw new InvalidDataException("invalidPolicy: maxPotentialUnits must be positive.");
-            return new(Digest(obj, "quoteSha256"), Digest(obj, "scenarioSha256"), cap);
+            return new(Digest(obj, "quoteSha256"), Digest(obj, "scenarioSha256"), cap, SnapshotCodec.Hash(bytes));
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

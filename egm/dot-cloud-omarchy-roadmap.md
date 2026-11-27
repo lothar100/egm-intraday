@@ -45,4 +45,6 @@ The [persisted epoch transition](persisted-epoch-transition.md) lets a fresh off
 
 The opt-in [synthetic Jev window](omarchy-jev-playback.md) plays local option-weight bars next to separate binary demo-rule bars without changing the paper roles or calling a model. The display itself has not been tested on Omarchy.
 
+The opt-in [recorded paper unit-cap pane](omarchy-recorded-paper-rule.md) places real evaluator evidence from completed synthetic paper replays beside, but independent of, synthetic Jev playback and its demo rules. It distinguishes cap block, cap pass/reservation and an earlier gate that prevents evaluation. It does not activate an external model, a live rule feed, or trading.
+
 A [two-invocation Dot host rehearsal](dot-host-rehearsal.md) verified same-workspace file retention and exact finite restart after the first engine child exited. It did not demonstrate continuous execution, automatic recovery, or private inbound reachability.

@@ -68,9 +68,11 @@ internal static class GtkDesktop
 
     internal static int Run(NativeWindow[] specs) => Run(specs, null);
 
-    internal static int RunJev(NativeWindow[] specs) => Run(specs, null, syntheticJev: true);
+    internal static int RunJev(NativeWindow[] specs, RecordedUnitCapSection? recordedRule) =>
+        Run(specs, null, syntheticJev: true, recordedRule);
 
-    private static int Run(NativeWindow[] specs, INativeFeed? feed, bool syntheticJev = false)
+    private static int Run(NativeWindow[] specs, INativeFeed? feed, bool syntheticJev = false,
+        RecordedUnitCapSection? recordedRule = null)
     {
         if (!HasDisplayEnvironment())
         {
@@ -79,7 +81,7 @@ internal static class GtkDesktop
         }
         bool scrollable = specs.Any(x => x.Scrollable);
         if (scrollable && feed is not null) throw new InvalidOperationException("Scrollable text is for static archives only.");
-        if (!Probe(scrollable, syntheticJev).ExportsAvailable)
+        if (!Probe(scrollable || recordedRule is not null, syntheticJev).ExportsAvailable)
         {
             Console.Error.WriteLine("Required GTK 3 native exports unavailable; no display initialized.");
             return 3;
@@ -95,7 +97,7 @@ internal static class GtkDesktop
         var windows = new Dictionary<string, NativeSlot>(StringComparer.Ordinal);
         var playback = JevPlayback.Initial;
         var baseline = specs;
-        if (syntheticJev) specs = playback.WithWindow(baseline);
+        if (syntheticJev) specs = playback.WithWindow(baseline, recordedRule);
         foreach (var spec in specs) Open(spec.Role);
         uint timerId = 0;
         long renderedVersion = 0;
@@ -116,7 +118,7 @@ internal static class GtkDesktop
                             if (next != playback)
                             {
                                 playback = next;
-                                specs = playback.WithWindow(baseline);
+                                specs = playback.WithWindow(baseline, recordedRule);
                                 var decision = JevPlayback.Select(specs, JevPlayback.Role);
                                 if (windows.TryGetValue(JevPlayback.Role, out var jevWindow))
                                     RenderJev(jevWindow, decision);
@@ -228,6 +230,19 @@ internal static class GtkDesktop
                     slot.Jev = new(
                         AddJevGroup(box, data.OptionHeading, data.OptionWeights),
                         AddJevGroup(box, data.RuleHeading, data.DemoHardRules));
+                    if (data.RecordedPaperRule is { } historicalRule)
+                    {
+                        // This receipt is immutable across Jev ticks. Build its independent group only when opening.
+                        nint scroller = gtk_scrolled_window_new(0, 0);
+                        nint historicalBox = gtk_box_new(1, 8);
+                        if (scroller == 0 || historicalBox == 0)
+                            throw new InvalidOperationException("GTK could not create the historical rule pane.");
+                        gtk_scrolled_window_set_policy(scroller, 2, 1);
+                        gtk_container_add(scroller, historicalBox);
+                        gtk_box_pack_start(box, scroller, 1, 1, 0);
+                        var section = AddJevGroup(historicalBox, historicalRule.Heading, historicalRule.Rows, historicalRule.Context);
+                        PaintRows(section.Rows, historicalRule.Rows);
+                    }
                     RenderJev(slot, spec);
                 }
             }
@@ -246,12 +261,20 @@ internal static class GtkDesktop
         }
     }
 
-    private static JevGroup AddJevGroup(nint box, string heading, JevRow[] rows)
+    private static JevGroup AddJevGroup(nint box, string heading, JevRow[] rows, string? context = null)
     {
         nint section = gtk_label_new(heading);
         if (section == 0) throw new InvalidOperationException("GTK could not create a Jev section.");
         gtk_label_set_xalign(section, 0);
         gtk_box_pack_start(box, section, 0, 1, 0);
+        if (context is not null)
+        {
+            nint label = gtk_label_new(context);
+            if (label == 0) throw new InvalidOperationException("GTK could not create a Jev section description.");
+            gtk_label_set_xalign(label, 0);
+            gtk_label_set_line_wrap(label, 1);
+            gtk_box_pack_start(box, label, 0, 1, 0);
+        }
         return new(section, rows.Select(row =>
         {
             nint text = gtk_label_new("");

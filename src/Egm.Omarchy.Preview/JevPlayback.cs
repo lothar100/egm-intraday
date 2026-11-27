@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Egm.Omarchy.Preview;
 
 internal sealed record JevRow(string Id, string Label, int? Percent, string Result, string? Reason)
@@ -9,7 +11,8 @@ internal sealed record JevRow(string Id, string Label, int? Percent, string Resu
 }
 
 internal sealed record JevWindowData(string Status, int? Sequence, string? RecordedAtUtc,
-    string? TopProposalId, string OverallDemoResult, JevRow[] OptionWeights, JevRow[] DemoHardRules)
+    string? TopProposalId, string OverallDemoResult, JevRow[] OptionWeights, JevRow[] DemoHardRules,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RecordedUnitCapSection? RecordedPaperRule = null)
 {
     public string OptionHeading => Status == "historical" ? "SYNTHETIC OPTION WEIGHTS (LAST RECORDED)" : "SYNTHETIC OPTION WEIGHTS";
     public string RuleHeading => Status == "historical" ? "DEMO HARD RULES (LAST RECORDED)" : "DEMO HARD RULES (BINARY)";
@@ -46,9 +49,10 @@ internal readonly record struct JevPlayback(int Position, long LastStepMs)
 
     internal static NativeWindow Select(NativeWindow[] specs, string role) => specs.Single(x => x.Role == role);
 
-    internal NativeWindow[] WithWindow(NativeWindow[] baseline) => [.. baseline, Present()];
+    internal NativeWindow[] WithWindow(NativeWindow[] baseline, RecordedUnitCapSection? recordedRule = null) =>
+        [.. baseline, Present(recordedRule)];
 
-    internal NativeWindow Present()
+    internal NativeWindow Present(RecordedUnitCapSection? recordedRule)
     {
         JevWindowData data;
         if (Position < 0)
@@ -73,10 +77,13 @@ internal readonly record struct JevPlayback(int Position, long LastStepMs)
                 selected, overall, weights, rules);
         }
 
+        data = data with { RecordedPaperRule = recordedRule };
         string timing = data.Status switch
         {
-            "waitingForFixture" => "Waiting for first synthetic event. No decision or rule verdict is available.",
-            "historical" => "Playback ended. Last recorded demo event is historical; no current rule verdict.",
+            "waitingForFixture" => recordedRule is null ? "Waiting for first synthetic event. No decision or rule verdict is available."
+                : "Waiting for first synthetic event. No demo decision or demo rule verdict is available.",
+            "historical" => recordedRule is null ? "Playback ended. Last recorded demo event is historical; no current rule verdict."
+                : "Playback ended. Last recorded demo event is historical; no current demo rule verdict.",
             _ => "Playing a recorded synthetic event, not live input."
         };
         string identity = data.Sequence is { } number
@@ -88,7 +95,8 @@ internal readonly record struct JevPlayback(int Position, long LastStepMs)
             data.OverallDemoResult;
         string body = $"Synthetic Jev playback. Option weights are not probabilities. Nothing executed.\n{timing}{identity}\n" +
             $"Top proposal: {top}\n{result}\nDemo checks do not change paper-engine rules or authorize trades.";
-        return new(Role, "EGM | Jev | SYNTHETIC", 720, 620, body, MenuLabel: "Jev (synthetic)", Jev: data);
+        return new(Role, "EGM | Jev | SYNTHETIC", recordedRule is null ? 720 : 820, recordedRule is null ? 620 : 840,
+            body, MenuLabel: "Jev (synthetic)", Jev: data);
     }
 
     private static JevRow[] Weights(int? wait, int? exit, int? observe) =>

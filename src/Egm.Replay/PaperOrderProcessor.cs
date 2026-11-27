@@ -1,6 +1,11 @@
+using Egm.Snapshot;
+
 namespace Egm.Replay;
 
 internal sealed record DrainBoundary(int AfterActions, Action<string, PaperOrder?, int> Started);
+
+internal readonly record struct EvaluatedPaperAction(int Index, PaperAction Action, QuoteAudit Audit,
+    string Outcome, string? Reason, PaperUnitCapEvaluation? UnitCap, int HeldAfter, int ReservedBuyAfter, bool Filled);
 
 internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialUnits = null)
 {
@@ -22,6 +27,14 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
     internal IEnumerable<bool> Steps(PaperScenario scenario, QuoteReplayReader reader, int maxQuoteAgeMs,
         DrainBoundary? drain = null, Action<QuoteAudit>? observe = null)
     {
+        foreach (var action in Walk(scenario, reader, maxQuoteAgeMs, drain, observe))
+            yield return action is null;
+    }
+
+    // Null is the one terminal marker, reached only after the complete replay is validated.
+    internal IEnumerable<EvaluatedPaperAction?> Walk(PaperScenario scenario, QuoteReplayReader reader, int maxQuoteAgeMs,
+        DrainBoundary? drain = null, Action<QuoteAudit>? observe = null)
+    {
         int processed = 0;
         if (drain is not null && (drain.AfterActions < 0 || drain.AfterActions > scenario.Actions.Length))
             throw new InvalidDataException("drainBoundary: expected a cut between zero and the scenario action count.");
@@ -31,10 +44,10 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
             observe?.Invoke(audit);
             while (processed < scenario.Actions.Length && scenario.Actions[processed].Line == audit.Line)
             {
-                Apply(scenario.Actions[processed], processed + 1, audit);
+                var result = Apply(scenario.Actions[processed], processed + 1, audit);
                 processed++;
                 if (drain?.AfterActions == processed) StartDrain(drain);
-                yield return false;
+                yield return result;
             }
         }
         if (processed != scenario.Actions.Length)
@@ -43,7 +56,7 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
             throw new InvalidDataException($"Action {missing.Id} refers to anchor {missing.Line} past EOF.");
         }
         Complete(scenario, maxQuoteAgeMs, processed);
-        yield return true;
+        yield return null;
     }
 
     private void StartDrain(DrainBoundary drain)
@@ -67,8 +80,13 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
     internal void Complete(PaperScenario scenario, int maxQuoteAgeMs, int processed) =>
         ledger.Complete(scenario, maxQuoteAgeMs, processed, fillCount, position, workingOrderId, orders.Values);
 
-    internal void Apply(PaperAction action, int index, QuoteAudit audit)
+    internal EvaluatedPaperAction Apply(PaperAction action, int index, QuoteAudit audit)
     {
+        // Capture only this action's observation, never data stored on the processor or ledger.
+        EvaluatedPaperAction Result(string outcome, string? reason, PaperUnitCapEvaluation? cap = null,
+            bool filled = false) => new(index, action, audit, outcome, reason, cap, position,
+                WorkingOrder is { Side: "buy" } working ? working.Outstanding : 0, filled);
+
         orders.TryGetValue(action.OrderId, out var order);
         var key = (action.Operator, action.Id);
         if (seen.TryGetValue(key, out var original))
@@ -78,15 +96,15 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
                 duplicate ? "duplicateId" : "conflictingId", original.Index, null, order, WorkingOrder, position);
             if (!duplicate)
                 throw new InvalidDataException($"conflictingId: {action.Id} at action {index}.");
-            return;
+            return Result("duplicate", "duplicateId");
         }
 
-        var rejection = RejectReason(action, order, audit.EntryDataReady);
+        var rejection = RejectReason(action, order, audit.EntryDataReady, out var unitCap);
         if (rejection is not null)
         {
             seen.Add(key, (action, index));
             ledger.Action(index, action, audit, "rejected", rejection, null, null, order, WorkingOrder, position);
-            return;
+            return Result("rejected", rejection, unitCap);
         }
 
         var nextPosition = position;
@@ -130,10 +148,12 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
             fillCount++;
         seen.Add(key, (action, index));
         ledger.Action(index, action, audit, "accepted", null, null, fill, order, WorkingOrder, position);
+        return Result("accepted", null, unitCap, fill is not null);
     }
 
-    private string? RejectReason(PaperAction action, PaperOrder? order, bool ready)
+    private string? RejectReason(PaperAction action, PaperOrder? order, bool ready, out PaperUnitCapEvaluation? unitCap)
     {
+        unitCap = null;
         if (action.Type == "submit")
         {
             if (order is not null) return "orderIdUsed";
@@ -143,8 +163,12 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
             if (action.Side == "sell" && action.Units > position) return "insufficientPosition";
             if (action.Side == "buy" && (long)position + action.Units > int.MaxValue) return "positionCapacity";
             // A prior working order already failed admission above. Its contingent buy units are zero here.
-            if (action.Side == "buy" && maxPotentialUnits is int cap && (long)position + action.Units > cap)
-                return "potentialUnitCap";
+            if (action.Side == "buy" && maxPotentialUnits is int cap)
+            {
+                bool blocked = (long)position + action.Units > cap; // The original cap predicate, evaluated once.
+                unitCap = new(position, 0, cap, !blocked);
+                if (blocked) return "potentialUnitCap";
+            }
             return null;
         }
         if (order is null) return "unknownOrder";

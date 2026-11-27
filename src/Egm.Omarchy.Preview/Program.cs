@@ -3,8 +3,12 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
-bool gtkJev = args is ["--gtk", _, "--synthetic-jev"];
-bool jevPlan = args is ["--native-jev-playback-plan", _];
+bool gtkJev = args is ["--gtk", _, "--synthetic-jev"] or
+    ["--gtk", _, "--synthetic-jev", "--rule-evidence", _, _] or
+    ["--gtk", _, "--synthetic-jev", "--rule-evidence", _, _, "--rule-evidence", _, _];
+bool jevPlan = args is ["--native-jev-playback-plan", _] or
+    ["--native-jev-playback-plan", _, "--rule-evidence", _, _] or
+    ["--native-jev-playback-plan", _, "--rule-evidence", _, _, "--rule-evidence", _, _];
 bool jevProbe = args is ["--gtk-jev-probe"];
 bool streamMode = args is ["--snapshot-stream", _];
 bool recordMode = args is ["--historical-snapshot-record", _, _];
@@ -44,6 +48,7 @@ if (!gtkJev && !jevPlan && !jevProbe && !recordMode && !gtkReattach && !reattach
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-plan|--gtk <local-trace.json>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk <local-trace.json> --synthetic-jev");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-jev-playback-plan <local-trace.json> | --gtk-jev-probe");
+    Console.Error.WriteLine("       Optional for the two Jev playback modes: --rule-evidence <receipt.json> <sha256> (once or twice)");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-stream-plan|--gtk-stream <selected-run-id>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-local-reattach|--native-reattach-plan <selected-run-id> <pinned-epoch> <initial-read-fd> <replacement-read-fd>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-local-restart|--native-restart-plan <run-id> <old-epoch> <new-epoch> <old-snapshot-sha256> <initial-read-fd> <replacement-read-fd>");
@@ -116,8 +121,12 @@ try
         }
         _ = Preview.ParseTrace(args[1], out var fixture);
         var plan = NativePresentation.Build(fixture);
-        if (gtkJev) return GtkDesktop.RunJev(plan.InitialWindows);
-        Preview.Emit(Preview.PlanJev(plan.InitialWindows), Console.OpenStandardOutput());
+        int evidenceStart = gtkJev ? 3 : 2;
+        var recorded = args.Length == evidenceStart ? null : RecordedUnitCapPresentation.Load(
+            Enumerable.Range(0, (args.Length - evidenceStart) / 3).Select(i =>
+                (args[evidenceStart + 3 * i + 1], args[evidenceStart + 3 * i + 2])).ToArray());
+        if (gtkJev) return GtkDesktop.RunJev(plan.InitialWindows, recorded);
+        Preview.Emit(Preview.PlanJev(plan.InitialWindows, recorded), Console.OpenStandardOutput());
         return 0;
     }
     if (recordMode)
@@ -291,16 +300,16 @@ internal static class Preview
         }
     }
 
-    internal static object PlanJev(NativeWindow[] baseline)
+    internal static object PlanJev(NativeWindow[] baseline, RecordedUnitCapSection? recordedRule)
     {
         var state = JevPlayback.Initial;
         return new
         {
-            schemaVersion = 1, kind = "omarchySyntheticJevPlaybackPlan", tickMs = JevPlayback.TickMs, initialWindows = state.WithWindow(baseline),
+            schemaVersion = 1, kind = "omarchySyntheticJevPlaybackPlan", tickMs = JevPlayback.TickMs, initialWindows = state.WithWindow(baseline, recordedRule),
             updates = new long[] { 0, 799, 800, 700, 5000, 5000, 5799, 5800, 6600, 7400, 8199, 8200, 10000 }.Select(t =>
             {
                 state = state.Step(t);
-                var windows = state.WithWindow(baseline);
+                var windows = state.WithWindow(baseline, recordedRule);
                 return new { elapsedMs = t, reopenedJev = JevPlayback.Select(windows, JevPlayback.Role), windows };
             }).ToArray()
         };

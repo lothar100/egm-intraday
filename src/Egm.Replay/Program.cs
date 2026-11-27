@@ -10,6 +10,7 @@ const string paperUsage = "Usage: Egm.Replay paper <quotes.jsonl> --scenario <sc
 const string verifyUsage = "Usage: Egm.Replay verify-ledger <quotes.jsonl> --scenario <scenario.json> --ledger <ledger.jsonl> --max-quote-age-ms <positive integer>";
 const string recapUsage = "Usage: Egm.Replay paper-recap <quotes.jsonl> --scenario <scenario.json> --ledger <ledger.jsonl> --max-quote-age-ms <positive integer>";
 
+const string unitCapUsage = "Usage: Egm.Replay paper-unit-cap-receipt <quotes> --scenario <scenario> --policy <policy> --max-quote-age-ms <positive integer>";
 const string riskUsage = "Usage: Egm.Replay risk-rehearsal <quotes.jsonl> --scenario <scenario.json> --policy <policy.json> --max-quote-age-ms <positive integer>";
 const string exposureAuditUsage = "Usage: Egm.Replay risk-exposure-audit <quotes> --scenario <scenario> --policy <policy> --max-quote-age-ms <positive integer>";
 const string checkpointUsage = "Usage: Egm.Replay risk-checkpoint <quotes> --scenario <scenario> --policy <policy> --prefix <retained.jsonl> --max-quote-age-ms <positive integer>";
@@ -158,6 +159,29 @@ if (args is ["verify-ledger", var verifyQuotes, "--scenario", var verifyScenario
     {
         var location = verificationReader.LineNumber > 0 ? $" at quote line {verificationReader.LineNumber}" : "";
         Console.Error.WriteLine($"Verification failed{location}: {error.Message}");
+        return 1;
+    }
+}
+
+if (args.Length != 3 && args.FirstOrDefault() == "paper-unit-cap-receipt")
+{
+    if (args is not [_, var quotesPath, "--scenario", var receiptScenario, "--policy", var receiptPolicy,
+        "--max-quote-age-ms", var receiptAge] ||
+        !int.TryParse(receiptAge, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) || limit <= 0)
+    {
+        Console.Error.WriteLine(unitCapUsage);
+        return 2;
+    }
+    var unitCapReader = new QuoteReplayReader(limit);
+    try
+    {
+        PaperUnitCapEvidence.Write(quotesPath, receiptScenario, receiptPolicy, limit, unitCapReader, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Paper unit-cap receipt failed: {error.Message}");
         return 1;
     }
 }
