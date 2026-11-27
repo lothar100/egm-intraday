@@ -29,6 +29,29 @@ const string engineResumeUsage = "Usage: Egm.Replay engine-resume <quotes> --sce
 const string pipeUsage = "Usage: Egm.Replay snapshot-pipe <quotes> --scenario <scenario> --policy <policy> --max-quote-age-ms <positive integer>";
 const string resumePipeUsage = "Usage: Egm.Replay snapshot-resume-pipe <quotes> --scenario <scenario> --policy <policy> --checkpoint <receipt.json> --restart-epoch <id> --max-quote-age-ms <positive integer>";
 
+const string quoteChartUsage = "Usage: Egm.Replay recorded-quote-receipt <quotes.jsonl> --max-quote-age-ms <positive integer>";
+
+if (args.Length != 3 && args.FirstOrDefault() == "recorded-quote-receipt")
+{
+    if (args is not [_, var chartQuotes, "--max-quote-age-ms", var chartAge] ||
+        !int.TryParse(chartAge, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) || limit <= 0)
+    {
+        Console.Error.WriteLine(quoteChartUsage);
+        return 2;
+    }
+    try
+    {
+        RecordedQuoteEvidence.Write(chartQuotes, limit, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException or
+        InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Recorded quote chart receipt failed: {error.Message}");
+        return 1;
+    }
+}
+
 if (args is ["--help"])
 {
     Console.WriteLine(usage);

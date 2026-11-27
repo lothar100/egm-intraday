@@ -47,4 +47,6 @@ The opt-in [synthetic Jev window](omarchy-jev-playback.md) plays local option-we
 
 The opt-in [recorded paper unit-cap pane](omarchy-recorded-paper-rule.md) places real evaluator evidence from completed synthetic paper replays beside, but independent of, synthetic Jev playback and its demo rules. It distinguishes cap block, cap pass/reservation and an earlier gate that prevents evaluation. It does not activate an external model, a live rule feed, or trading.
 
+The opt-in [Recorded quotes chart](omarchy-recorded-quotes.md) shows Bid/Ask from actual synthetic-replay Ready decisions while preserving physical record gaps and distinguishing chart history from a live feed, Jev and paper actions. Its plot and symbols are tested offline; no Wayland device or data provider is used.
+
 A [two-invocation Dot host rehearsal](dot-host-rehearsal.md) verified same-workspace file retention and exact finite restart after the first engine child exited. It did not demonstrate continuous execution, automatic recovery, or private inbound reachability.

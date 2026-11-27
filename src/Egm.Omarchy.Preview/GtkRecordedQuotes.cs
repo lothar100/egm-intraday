@@ -1,0 +1,99 @@
+using System.Runtime.InteropServices;
+
+namespace Egm.Omarchy.Preview;
+
+internal static class GtkRecordedQuotes
+{
+    internal const string Gtk = "libgtk-3.so.0";
+    internal const string Cairo = "libcairo.so.2";
+    internal static readonly string[] GtkExports =
+        ["gtk_drawing_area_new", "gtk_widget_get_allocated_width", "gtk_widget_get_allocated_height"];
+    internal static readonly string[] CairoExports =
+        ["cairo_save", "cairo_restore", "cairo_set_source_rgb", "cairo_paint", "cairo_set_line_width",
+         "cairo_set_dash", "cairo_move_to", "cairo_line_to", "cairo_new_path", "cairo_arc", "cairo_fill", "cairo_stroke"];
+
+    // GtkWidget::draw passes the borrowed cairo_t between the widget and user_data,
+    // and returns gboolean (native int). Only the native widget owns this pointer.
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    internal delegate int Draw(nint widget, nint cairo, nint userData);
+
+    internal static nint Create() => gtk_drawing_area_new();
+
+    internal static void Render(nint widget, nint cairo, RecordedQuotePlot plot)
+    {
+        int width = gtk_widget_get_allocated_width(widget), height = gtk_widget_get_allocated_height(widget);
+        const double margin = 12;
+        if (cairo == 0 || width <= 2 * margin || height <= 2 * margin) return;
+        double innerWidth = width - 2 * margin, innerHeight = height - 2 * margin;
+        double X(RecordedQuotePoint point) => margin + (double)point.X * innerWidth;
+        double Y(RecordedQuotePoint point, bool ask) => margin + (double)(ask ? point.AskY : point.BidY) * innerHeight;
+
+        cairo_save(cairo);
+        try
+        {
+            // Use a known, high-contrast background rather than assuming a GTK theme.
+            cairo_set_source_rgb(cairo, 0.98, 0.98, 0.98);
+            cairo_paint(cairo);
+            cairo_set_source_rgb(cairo, 0.31, 0.33, 0.37);
+            cairo_set_line_width(cairo, 1);
+            cairo_set_dash(cairo, null, 0, 0);
+            cairo_new_path(cairo);
+            cairo_move_to(cairo, margin, margin);
+            cairo_line_to(cairo, margin, height - margin);
+            cairo_line_to(cairo, width - margin, height - margin);
+            cairo_stroke(cairo);
+            Series(ask: false, 0.07, 0.28, 0.68);
+            Series(ask: true, 0.73, 0.25, 0.07);
+        }
+        finally
+        {
+            // Path is not part of cairo_save/cairo_restore; do not leave ours behind.
+            cairo_new_path(cairo);
+            cairo_restore(cairo);
+        }
+
+        void Series(bool ask, double red, double green, double blue)
+        {
+            cairo_set_source_rgb(cairo, red, green, blue);
+            cairo_set_line_width(cairo, 2);
+            cairo_set_dash(cairo, ask ? AskDash : null, ask ? AskDash.Length : 0, 0);
+            foreach (var segment in plot.Segments)
+            {
+                var points = segment.Points;
+                if (points.Length < 2) continue;
+                cairo_new_path(cairo);
+                cairo_move_to(cairo, X(points[0]), Y(points[0], ask));
+                for (int i = 1; i < points.Length; ++i) cairo_line_to(cairo, X(points[i]), Y(points[i], ask));
+                cairo_stroke(cairo);
+            }
+            // Even isolated quotes are visible. Hollow larger asks preserve both marks when prices coincide.
+            cairo_set_dash(cairo, null, 0, 0);
+            foreach (var segment in plot.Segments)
+                foreach (var point in segment.Points)
+                {
+                    cairo_new_path(cairo);
+                    cairo_arc(cairo, X(point), Y(point, ask), ask ? 4.5 : 2.5, 0, Math.Tau);
+                    if (ask) cairo_stroke(cairo);
+                    else cairo_fill(cairo);
+                }
+        }
+    }
+
+    private static readonly double[] AskDash = [5, 4];
+
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_drawing_area_new();
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern int gtk_widget_get_allocated_width(nint widget);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern int gtk_widget_get_allocated_height(nint widget);
+    [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_save(nint context);
+    [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_restore(nint context);
+    [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_set_source_rgb(nint context, double red, double green, double blue);
+    [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_paint(nint context);
+    [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_set_line_width(nint context, double width);
+    [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_set_dash(nint context, [In] double[]? dashes, int count, double offset);
+    [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_move_to(nint context, double x, double y);
+    [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_line_to(nint context, double x, double y);
+    [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_new_path(nint context);
+    [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_arc(nint context, double x, double y, double radius, double start, double end);
+    [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_fill(nint context);
+    [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_stroke(nint context);
+}

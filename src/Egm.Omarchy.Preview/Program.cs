@@ -3,6 +3,16 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
+bool chartGtk = args is ["--gtk-recorded-quotes", _, _, "--sha256", _];
+bool chartPlan = args is ["--native-recorded-quotes-plan", _, _, "--sha256", _];
+bool chartProbe = args is ["--gtk-recorded-quotes-probe"];
+if (!chartGtk && !chartPlan && !chartProbe && args.FirstOrDefault() is
+    "--gtk-recorded-quotes" or "--native-recorded-quotes-plan" or "--gtk-recorded-quotes-probe")
+{
+    Console.Error.WriteLine("Usage: Egm.Omarchy.Preview --native-recorded-quotes-plan|--gtk-recorded-quotes <local-trace.json> <receipt.json> --sha256 <digest>");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-recorded-quotes-probe");
+    return 2;
+}
 bool gtkJev = args is ["--gtk", _, "--synthetic-jev"] or
     ["--gtk", _, "--synthetic-jev", "--rule-evidence", _, _] or
     ["--gtk", _, "--synthetic-jev", "--rule-evidence", _, _, "--rule-evidence", _, _];
@@ -38,7 +48,7 @@ bool wholeArchivePlan = args is ["--native-paper-archive-plan", _, "--manifest-s
 bool wholeArchiveGtk = args is ["--gtk-paper-archive", _, "--manifest-sha256", _];
 bool archiveNativePlan = args is ["--native-paper-recap-plan", _, "--sha256", _];
 bool archiveGtk = args is ["--gtk-paper-recap", _, "--sha256", _];
-if (!gtkJev && !jevPlan && !jevProbe && !recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
+if (!chartGtk && !chartPlan && !chartProbe && !gtkJev && !jevPlan && !jevProbe && !recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
     !archiveNativePlan && !archiveGtk && !wholeArchive && !compareArchives && !wholeArchivePlan && !wholeArchiveGtk &&
     (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
@@ -63,6 +73,19 @@ if (!gtkJev && !jevPlan && !jevProbe && !recordMode && !gtkReattach && !reattach
 
 try
 {
+    if (chartProbe)
+    {
+        Preview.Emit(GtkDesktop.Probe(includeRecordedQuotes: true), Console.OpenStandardOutput());
+        return 0;
+    }
+    if (chartGtk || chartPlan)
+    {
+        _ = Preview.ParseTrace(args[1], out var chartFixture);
+        var plan = RecordedQuotePresentation.Load(NativePresentation.Build(chartFixture), args[2], args[4]);
+        if (chartGtk) return GtkDesktop.Run(plan);
+        Preview.Emit(plan, Console.OpenStandardOutput());
+        return 0;
+    }
     if (compareArchives)
     {
         var report = ArchivedPaperComparison.Load(args[1], args[3], args[4], args[6]);
