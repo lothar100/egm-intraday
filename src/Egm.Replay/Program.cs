@@ -11,6 +11,7 @@ const string verifyUsage = "Usage: Egm.Replay verify-ledger <quotes.jsonl> --sce
 const string recapUsage = "Usage: Egm.Replay paper-recap <quotes.jsonl> --scenario <scenario.json> --ledger <ledger.jsonl> --max-quote-age-ms <positive integer>";
 
 const string riskUsage = "Usage: Egm.Replay risk-rehearsal <quotes.jsonl> --scenario <scenario.json> --policy <policy.json> --max-quote-age-ms <positive integer>";
+const string exposureAuditUsage = "Usage: Egm.Replay risk-exposure-audit <quotes> --scenario <scenario> --policy <policy> --max-quote-age-ms <positive integer>";
 const string checkpointUsage = "Usage: Egm.Replay risk-checkpoint <quotes> --scenario <scenario> --policy <policy> --prefix <retained.jsonl> --max-quote-age-ms <positive integer>";
 const string resumeUsage = "Usage: Egm.Replay risk-resume <quotes> --scenario <scenario> --policy <policy> --prefix <retained.jsonl> --checkpoint <receipt.json> --max-quote-age-ms <positive integer>";
 const string drainUsage = "Usage: Egm.Replay drain-rehearsal <quotes> --scenario <scenario> --policy <policy> --after-actions <nonnegative integer> --max-quote-age-ms <positive integer>";
@@ -160,25 +161,30 @@ if (args is ["verify-ledger", var verifyQuotes, "--scenario", var verifyScenario
     }
 }
 
-if (args is ["risk-rehearsal", var riskQuotes, "--scenario", var riskScenario,
+if (args is ["risk-rehearsal" or "risk-exposure-audit", var riskQuotes, "--scenario", var riskScenario,
              "--policy", var policyPath, "--max-quote-age-ms", var riskAge])
 {
+    bool exposureAudit = args[0] == "risk-exposure-audit";
     if (!int.TryParse(riskAge, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) || limit <= 0)
     {
-        Console.Error.WriteLine(riskUsage);
+        Console.Error.WriteLine(exposureAudit ? exposureAuditUsage : riskUsage);
         return 2;
     }
     var riskReader = new QuoteReplayReader(limit);
     try
     {
-        RiskRehearsal.Run(riskQuotes, riskScenario, policyPath, limit, riskReader, Console.OpenStandardOutput());
+        if (exposureAudit)
+            RiskExposureAudit.Write(riskQuotes, riskScenario, policyPath, limit, riskReader, Console.OpenStandardOutput());
+        else
+            RiskRehearsal.Run(riskQuotes, riskScenario, policyPath, limit, riskReader, Console.OpenStandardOutput());
         return 0;
     }
     catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
         or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
     {
         var location = riskReader.LineNumber > 0 ? $" at quote line {riskReader.LineNumber}" : "";
-        Console.Error.WriteLine($"Risk rehearsal failed{location}: {error.Message}");
+        var operation = exposureAudit ? "Risk exposure audit" : "Risk rehearsal";
+        Console.Error.WriteLine($"{operation} failed{location}: {error.Message}");
         return 1;
     }
 }
@@ -343,7 +349,7 @@ switch (args)
         age = paperAge;
         break;
     default:
-        Console.Error.WriteLine(args.FirstOrDefault() switch { "paper" => paperUsage, "verify-ledger" => verifyUsage, "risk-rehearsal" => riskUsage, "drain-rehearsal" => drainUsage, "strategy-study" => studyUsage, "capture-readiness" => captureUsage, "reconnect-rehearsal" => reconnectUsage, "snapshot-rehearsal" => snapshotUsage, "engine-rehearsal" => engineUsage, "snapshot-pipe" => pipeUsage, _ => usage });
+        Console.Error.WriteLine(args.FirstOrDefault() switch { "paper" => paperUsage, "verify-ledger" => verifyUsage, "risk-rehearsal" => riskUsage, "risk-exposure-audit" => exposureAuditUsage, "drain-rehearsal" => drainUsage, "strategy-study" => studyUsage, "capture-readiness" => captureUsage, "reconnect-rehearsal" => reconnectUsage, "snapshot-rehearsal" => snapshotUsage, "engine-rehearsal" => engineUsage, "snapshot-pipe" => pipeUsage, _ => usage });
         return 2;
 }
 

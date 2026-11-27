@@ -26,3 +26,19 @@ A retrospective ledger warning would describe a breached threshold without chang
 Preserve the existing three-argument PaperScenario constructor used by the cash checker. Set an init-only ScenarioSha256 property when Load reads the scenario snapshot. Share the existing bounded read helper with an explicit policy-byte limit. Use a writer method receiving both the targeted order and actual working order on all accepted, rejected, duplicate and conflict paths; derive reservation directly from the latter. The ordinary paper writer retains its wire format. Run the four earlier regression suites on this compatible refactor before wiring the new mode.
 
 Use fixtures/synthetic-risk-scenario.json and fixtures/synthetic-risk-policy.json. Place both first buys at ready anchor 2. Freeze action ID/order pairs C0/X, C1/B, F1/B, C2/B, F2/B, A1/B, C3/Y, C4/Z, F3/Z, C5/S, F4/S. Test positionCapacity before the cap when one held unit plus Int32.MaxValue exceeds representable position. Re-anchoring the same rejected action remains a duplicate after capacity frees; a fresh action ID may reuse its unaccepted order ID. Preserve role-specific ID namespaces. Input and replay errors produce empty stdout because all rows are staged before the final write. A downstream output device can fail during that write.
+
+## Inspect the completed exposure audit
+
+Use the same approved synthetic inputs when you want the position and reservation history summarized:
+
+```sh
+dotnet run --project src/Egm.Replay -- risk-exposure-audit fixtures/synthetic-quotes.jsonl \
+  --scenario fixtures/synthetic-risk-scenario.json --policy fixtures/synthetic-risk-policy.json \
+  --max-quote-age-ms 250
+```
+
+The version-1 JSON report is read-only and not current. Its quote and scenario pins, cap, and age come from that replay's terminal record. `riskReportSha256` identifies the exact canonical risk report including its final LF; it is not proof of provenance or authentication. The audit does not read a saved ledger or change the risk rehearsal format.
+
+`peak` marks the earliest action at the maximum post-action exposure, with its holdings and reserved buy quantities. It is null only if there were no actions. `atCapActionRanges` lists inclusive contiguous action indices, including any rejection or duplicate that leaves exposure unchanged. They exclude initial and terminal rows and do not measure time. `capRejections` excludes retries and actions refused for other reasons. Available units are calculated from exposure immediately before the action. `terminal` preserves held and reserved units and the working order ID, even if the replay ended unresolved.
+
+In the reference replay, the first peak is action 2 (zero held, four reserved). The at-cap action ranges are 2–5 and 8–10. Action 1 asks for five units with four available; action 7 asks for two with one available. The run ends flat. If the replay fails, including on a trailing quote, no audit is emitted. Nothing here measures performance or checks live state.

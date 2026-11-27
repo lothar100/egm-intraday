@@ -89,6 +89,10 @@ dotnet run --project src/Egm.Replay -- risk-rehearsal fixtures/synthetic-quotes.
 
 Each JSON Lines row shows holdings and reserved buy units after the action. The final row summarizes the completed replay. The policy identifies the exact quote and scenario bytes by SHA-256. See the [rehearsal evidence](egm/risk_rehearsal_evidence.md).
 
+### Audit exposure across a paper replay
+
+Run the same pinned fixture and policy with `risk-exposure-audit` in place of `risk-rehearsal` to see the first peak, action ranges at the cap, rejected buys that exceeded the cap, and the ending exposure. The report is historical and paper-only. See [how to read the audit](egm/risk-rehearsal.md#inspect-the-completed-exposure-audit).
+
 ### Recover the missing tail of a paper risk report
 
 Keep the exact complete action rows you already have in `retained.jsonl` (empty is allowed). With the same frozen inputs and age, save a replay checkpoint and recover the suffix to a **different** file. For example, in Bash:
