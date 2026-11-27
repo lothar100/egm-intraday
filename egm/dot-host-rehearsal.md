@@ -28,6 +28,28 @@ python3 ops/dot_restart_rehearsal.py inspect "$state" "$release_dir" "$saved_env
 
 Use the saved out-of-band SHA, not a new digest from an interrupted or untrusted directory. A finite inspection verifies the same exact fixture and Release bytes, rejects any cut or quote line other than 4 before launching the replay, and compares the envelope again before printing. The view identifies the original checkpoint frame and its provenance, including exact build fingerprints and the operator-declared source commit (not an attestation). For the frozen fixture it shows two held units, two reserved buy units and working order B; the last recorded action is the accepted cancellation request, not a cancellation acknowledgment. The view remains stale/unresolved before and after a separate resume because it describes the same historical prefix. It writes no state files, does not advance to the next action and does not check service liveness. Missing, pending-only or wrong-pinned evidence gives no view.
 
+### Resume into one verified headless view
+
+Use engine and preview Release directories from the same previously verified offline run. When preparing the handoff, save the preview bundle SHA outside both the state and Release directories, separately from the envelope SHA:
+
+```sh
+set -o pipefail
+(cd "$preview_release_dir" && LC_ALL=C sha256sum \
+  Egm.Omarchy.Preview.deps.json Egm.Omarchy.Preview.dll \
+  Egm.Omarchy.Preview.runtimeconfig.json Egm.Snapshot.dll | sha256sum)
+```
+
+The bundle digest hashes exactly those four lines in basename order: lowercase ASCII SHA-256, two spaces, basename, and LF. Supply only the digest field from the final line. Keep those files in place and do not substitute a digest recomputed from suspect files or a different build.
+
+```sh
+python3 ops/dot_restart_rehearsal.py resume-view "$state" "$release_dir" "$preview_release_dir" \
+  "$saved_envelope_sha" "$saved_preview_bundle_sha"
+```
+
+The host validates the exact cut-4 handoff and engine/preview bytes before launch, then connects the existing resumed engine directly to one headless observer over an OS pipe. It leaves the envelope alone, waits for both children with one deadline covering drain and exit, and reports nothing on stdout unless both processes succeed, the producer's exact revision-12/risk diagnostic matches, and the observer's exact terminal JSON matches the frozen report. It rechecks the envelope, fixture and executable fingerprints before emitting a single historical result. These before/after checks detect drift; they do not authenticate the checked files, attest the supplied source revision, or make execution race-proof.
+
+The terminal view marks the disconnected observer stale, selects the same run under the fixture epoch `pipe-restored`, and keeps Live unavailable. The observer report pin verifies that final JSON with its frame counters, not a digest of every intermediate frame; [direct wire parity is tested separately](snapshot-pipe.md#feed-a-fresh-reader-from-a-saved-checkpoint). Check `producer` and `observer` independently; neither is proof of a running engine. No service, native window, remote connection, production account or continuing process is started. `reports/dot-restart-view.json` in the offline evidence contains the build-dependent combined result.
+
 ## Observed result
 
 During one Dot cloud rehearsal, the first task ended after the cut-4 child completed and the private 1,309-byte envelope was published. A separate invocation of the work later saw the same selected workspace and matched the out-of-band envelope SHA-256 `d4ea5abec7d97a5cecb6a18d0f35c944f0303dd1e018bb327cb59156ba7e61bd`, before running the recovery child. The earlier command and freshly started recovery ran with external network sockets denied; no persistent process ran between them. The recovery used .NET 10.0.14 and the unchanged tested release of `a1cc81a783441bc7ddf9df47ad52c796e5026081`.
