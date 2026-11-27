@@ -44,6 +44,29 @@ internal static class GtkRecordedQuotes
             cairo_stroke(cairo);
             Series(ask: false, 0.07, 0.28, 0.68);
             Series(ask: true, 0.73, 0.25, 0.07);
+            if (plot.ArchiveMarkers is { } archiveMarkers)
+            {
+                cairo_set_source_rgb(cairo, 0.49, 0.10, 0.45);
+                cairo_set_line_width(cairo, 1.8);
+                cairo_set_dash(cairo, null, 0, 0);
+                foreach (var marker in archiveMarkers)
+                {
+                    double x = margin + (double)marker.X * innerWidth;
+                    double y = margin + (double)marker.Y * innerHeight;
+                    const double radius = 7;
+                    cairo_new_path(cairo);
+                    cairo_move_to(cairo, x, y - radius);
+                    cairo_line_to(cairo, x + radius, y);
+                    cairo_line_to(cairo, x, y + radius);
+                    cairo_line_to(cairo, x - radius, y);
+                    cairo_line_to(cairo, x, y - radius);
+                    cairo_stroke(cairo);
+                    if (marker.FillCount <= 1) continue;
+                    cairo_new_path(cairo);
+                    cairo_arc(cairo, x, y, 1.8, 0, Math.Tau);
+                    cairo_fill(cairo);
+                }
+            }
         }
         finally
         {

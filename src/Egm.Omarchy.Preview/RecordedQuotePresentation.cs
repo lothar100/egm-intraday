@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Egm.Snapshot;
 
 namespace Egm.Omarchy.Preview;
@@ -8,7 +9,8 @@ internal sealed record RecordedQuoteSegment(RecordedQuotePoint[] Points);
 internal sealed record RecordedQuotePlot(string Status, string InputQuoteSha256, string ReceiptSha256,
     string Source, string Instrument, int MaxQuoteAgeMs, string HorizontalAxis, string VerticalAxis,
     string BidStyle, string AskStyle, int FirstLine, int LastLine, decimal? MinPrice, decimal? MaxPrice,
-    int ReadyCount, RecordedQuoteRow[] Rows, RecordedQuoteSegment[] Segments);
+    int ReadyCount, RecordedQuoteRow[] Rows, RecordedQuoteSegment[] Segments,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ArchivedQuoteMarker[]? ArchiveMarkers = null);
 
 internal static class RecordedQuotePresentation
 {
@@ -16,13 +18,7 @@ internal static class RecordedQuotePresentation
 
     internal static NativeWindowPlan Load(NativeWindowPlan baseline, string path, string expectedSha)
     {
-        if (!SnapshotCodec.IsDigest(expectedSha))
-            throw new InvalidDataException("A lowercase recorded quote chart receipt SHA-256 is required.");
-        using var file = File.OpenRead(path);
-        if (!file.CanSeek) throw new InvalidDataException("Expected a seekable local recorded quote chart receipt.");
-        var bytes = new byte[RecordedQuoteReceiptCodec.ByteLimit + 1];
-        int count = file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
-        var receipt = RecordedQuoteReceiptCodec.Decode(bytes[..count], expectedSha);
+        var receipt = ReadReceipt(path, expectedSha);
         return baseline with
         {
             Kind = "omarchyRecordedQuotesWindowPlan",
@@ -30,7 +26,18 @@ internal static class RecordedQuotePresentation
         };
     }
 
-    private static NativeWindow Present(RecordedQuoteReceipt receipt, string expectedSha)
+    internal static RecordedQuoteReceipt ReadReceipt(string path, string expectedSha)
+    {
+        if (!SnapshotCodec.IsDigest(expectedSha))
+            throw new InvalidDataException("A lowercase recorded quote chart receipt SHA-256 is required.");
+        using var file = File.OpenRead(path);
+        if (!file.CanSeek) throw new InvalidDataException("Expected a seekable local recorded quote chart receipt.");
+        var bytes = new byte[RecordedQuoteReceiptCodec.ByteLimit + 1];
+        int count = file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
+        return RecordedQuoteReceiptCodec.Decode(bytes[..count], expectedSha);
+    }
+
+    internal static NativeWindow Present(RecordedQuoteReceipt receipt, string expectedSha)
     {
         var rows = receipt.Rows;
         var ready = rows.Where(row => row.Result == "ready").ToArray();

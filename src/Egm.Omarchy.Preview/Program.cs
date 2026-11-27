@@ -9,6 +9,13 @@ if (!savedTransition && args.FirstOrDefault() is "--native-saved-transition-plan
     Console.Error.WriteLine("Usage: Egm.Omarchy.Preview --native-saved-transition-plan|--gtk-saved-transition <run> <old-epoch> <successor-epoch> <old-digest> < committed-record");
     return 2;
 }
+bool archivedQuoteChart = args is ["--native-archived-quote-chart-plan" or "--gtk-archived-quote-chart",
+    _, "--manifest-sha256", _, _, "--receipt-sha256", _];
+if (!archivedQuoteChart && args.FirstOrDefault() is "--native-archived-quote-chart-plan" or "--gtk-archived-quote-chart")
+{
+    Console.Error.WriteLine("Usage: Egm.Omarchy.Preview --native-archived-quote-chart-plan|--gtk-archived-quote-chart <archive-dir> --manifest-sha256 <pin> <quote-receipt> --receipt-sha256 <pin>");
+    return 2;
+}
 bool chartGtk = args is ["--gtk-recorded-quotes", _, _, "--sha256", _];
 bool chartPlan = args is ["--native-recorded-quotes-plan", _, _, "--sha256", _];
 bool chartProbe = args is ["--gtk-recorded-quotes-probe"];
@@ -54,7 +61,7 @@ bool wholeArchivePlan = args is ["--native-paper-archive-plan", _, "--manifest-s
 bool wholeArchiveGtk = args is ["--gtk-paper-archive", _, "--manifest-sha256", _];
 bool archiveNativePlan = args is ["--native-paper-recap-plan", _, "--sha256", _];
 bool archiveGtk = args is ["--gtk-paper-recap", _, "--sha256", _];
-if (!savedTransition && !chartGtk && !chartPlan && !chartProbe && !gtkJev && !jevPlan && !jevProbe && !recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
+if (!savedTransition && !archivedQuoteChart && !chartGtk && !chartPlan && !chartProbe && !gtkJev && !jevPlan && !jevProbe && !recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
     !archiveNativePlan && !archiveGtk && !wholeArchive && !compareArchives && !wholeArchivePlan && !wholeArchiveGtk &&
     (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
@@ -84,6 +91,15 @@ try
         using var input = Console.OpenStandardInput();
         var plan = SavedTransitionPresentation.Read(input, args[1], args[2], args[3], args[4]);
         if (args[0] == "--gtk-saved-transition") return GtkDesktop.Run(plan.InitialWindows);
+        Preview.Emit(plan, Console.OpenStandardOutput());
+        return 0;
+    }
+    if (archivedQuoteChart)
+    {
+        var archive = ArchivedPaperTimeline.Read(args[1], args[3]);
+        var receipt = RecordedQuotePresentation.ReadReceipt(args[4], args[6]);
+        var plan = ArchivedQuoteChartPresentation.Build(archive, receipt, args[6]);
+        if (args[0] == "--gtk-archived-quote-chart") return GtkDesktop.Run(plan.InitialWindows);
         Preview.Emit(plan, Console.OpenStandardOutput());
         return 0;
     }

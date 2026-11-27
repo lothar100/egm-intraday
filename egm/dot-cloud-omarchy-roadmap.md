@@ -51,4 +51,6 @@ The opt-in [Recorded quotes chart](omarchy-recorded-quotes.md) shows Bid/Ask fro
 
 The [saved Omarchy opener](omarchy-saved-transition.md) opens the committed persisted transition in the four historical views without replay or a running publisher. It distinguishes recorded incomplete r11 from complete r12 even when their paper exposure and last fill match. Native visual acceptance still needs a future manual check.
 
+The [archived quote chart overlay](omarchy-archived-quote-chart.md) joins a separately pinned whole paper archive and complete quote receipt. It plots accepted simulated fills at their exact Ready Bid/Ask coordinates, while the full timeline keeps distinct non-fill, rejected and duplicate diagnostics. Neither archive is used as live state.
+
 A [two-invocation Dot host rehearsal](dot-host-rehearsal.md) verified same-workspace file retention and exact finite restart after the first engine child exited. It did not demonstrate continuous execution, automatic recovery, or private inbound reachability.
