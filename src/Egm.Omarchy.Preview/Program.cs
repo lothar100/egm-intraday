@@ -4,6 +4,7 @@ using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
 bool streamMode = args is ["--snapshot-stream", _];
+bool recordMode = args is ["--historical-snapshot-record", _, _];
 bool nativePlan = args is ["--native-plan", _];
 bool nativeRun = args is ["--gtk", _];
 bool nativeStream = args is ["--gtk-stream", _];
@@ -30,11 +31,12 @@ bool wholeArchivePlan = args is ["--native-paper-archive-plan", _, "--manifest-s
 bool wholeArchiveGtk = args is ["--gtk-paper-archive", _, "--manifest-sha256", _];
 bool archiveNativePlan = args is ["--native-paper-recap-plan", _, "--sha256", _];
 bool archiveGtk = args is ["--gtk-paper-recap", _, "--sha256", _];
-if (!gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
+if (!recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
     !archiveNativePlan && !archiveGtk && !wholeArchive && !compareArchives && !wholeArchivePlan && !wholeArchiveGtk &&
     (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
     Console.Error.WriteLine("Usage: Egm.Omarchy.Preview <local-trace.json>");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --historical-snapshot-record <selected-run-id> <pinned-epoch>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --snapshot-stream <selected-run-id>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-plan|--gtk <local-trace.json>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-stream-plan|--gtk-stream <selected-run-id>");
@@ -93,6 +95,21 @@ try
         var plan = ArchivedPaperWindows.Build(ArchivedPaperPresentation.Read(args[1], args[3]), args[3]);
         if (archiveGtk) return GtkDesktop.Run(plan.InitialWindows);
         Preview.Emit(plan, Console.OpenStandardOutput());
+        return 0;
+    }
+    if (recordMode)
+    {
+        if (!SnapshotCodec.IsDigest(args[1]) || !SnapshotCodec.IsId(args[2])) return 1;
+        // File/descriptor ownership belongs to the caller. This pure bounded decoder
+        // neither opens a path nor treats a trusted local record as a current connection.
+        var bytes = new byte[SnapshotCodec.ByteLimit + 1];
+        using var input = Console.OpenStandardInput();
+        int count = input.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
+        var record = SnapshotCodec.Decode(bytes[..count]);
+        if (record.Snapshot.RunId != args[1] || record.Snapshot.Epoch != args[2] ||
+            !bytes.AsSpan(0, count).SequenceEqual(SnapshotCodec.Encode(record.Snapshot)))
+            return 1;
+        Preview.Emit(record, Console.OpenStandardOutput());
         return 0;
     }
     if (streamMode) return Preview.ReadPipe(args[1], Console.OpenStandardInput(), Console.OpenStandardOutput());

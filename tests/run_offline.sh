@@ -59,6 +59,7 @@ suite=(
     verify_native_stream
     verify_native_reattach
     verify_native_restart
+    verify_latest_snapshot
     verify_mbp1_handoff
     verify_robinhood_quote_fixture
     verify_robinhood_quote_probe
@@ -134,6 +135,7 @@ for tester in "${suite[@]}"; do
         verify_native_stream) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-stream.json";;
         verify_native_reattach) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-reattach.json";;
         verify_native_restart) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-restart.json";;
+        verify_latest_snapshot) python3 "tests/$tester.py" "$dll" "$preview" "$d/latest-snapshot.json";;
         verify_mbp1_handoff) python3 "tests/$tester.py" "$d/mbp1-handoff-diagnostic.json";;
         verify_robinhood_quote_fixture) python3 "tests/$tester.py" "$d";;
         verify_robinhood_quote_probe) python3 "tests/$tester.py" "$d";;
