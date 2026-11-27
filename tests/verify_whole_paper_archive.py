@@ -72,16 +72,16 @@ def relink_ledger(raw, receipt, recap):
     return pack(v), pack(r)
 
 
-def build_test_archive(engine, tmp, name, input_doc, original_manifest, quotes=QUOTES):
+def build_test_archive(engine, tmp, name, input_doc, original_manifest, quotes=QUOTES, max_quote_age_ms=250):
     directory = tmp / name
     directory.mkdir()
     scenario = tmp / f"{name}-scenario.json"
     scenario.write_bytes(pack(input_doc))
-    args = ["--scenario", scenario, "--max-quote-age-ms", "250"]
+    args = ["--scenario", scenario, "--max-quote-age-ms", str(max_quote_age_ms)]
     paper = run(engine, "paper", quotes, *args)
     check(paper.returncode == 0 and not paper.stderr, paper.stderr)
     (directory / LEDGER).write_bytes(paper.stdout)
-    args = ["--scenario", scenario, "--ledger", directory / LEDGER, "--max-quote-age-ms", "250"]
+    args = ["--scenario", scenario, "--ledger", directory / LEDGER, "--max-quote-age-ms", str(max_quote_age_ms)]
     verified = run(engine, "verify-ledger", quotes, *args)
     fresh_recap = run(engine, "paper-recap", quotes, *args)
     good(verified)
@@ -259,6 +259,22 @@ def verify(engine, client, evidence):
             bad_pin = rewrite_archive(bad, json.loads(original[MANIFEST]), original[LEDGER], original[RECEIPT], pack(recap))
             for result in (open_archive(bad, bad_pin), native(bad, bad_pin), gtk(bad, bad_pin, **fake_display)):
                 failed(result, 1, "paper recap JSON structure")
+        # Real CLI evidence at a different age is not interchangeable with the fixed archive contract.
+        original_recap = json.loads(original[RECAP])
+        age_variant, age_pin = build_test_archive(engine, tmp, "different-age",
+            json.loads(OPEN.read_bytes()), original[MANIFEST],
+            max_quote_age_ms=251)
+        other_recap = json.loads((age_variant / RECAP).read_bytes())
+        check(original_recap["maxQuoteAgeMs"] == 250 and other_recap["maxQuoteAgeMs"] == 251 and
+              all(original_recap[k] == other_recap[k] for k in ("quoteSha256", "quoteCount")),
+              "The two real runs must use the same tape at different age settings")
+        manifest = json.loads((age_variant / MANIFEST).read_bytes())
+        repinned = pack(dict(manifest, maxQuoteAgeMs=251))
+        for present in (open_archive, native, gtk):
+            failed(present(age_variant, age_pin), 1, "recap does not match")
+        (age_variant / MANIFEST).write_bytes(repinned)
+        for present in (open_archive, native, gtk):
+            failed(present(age_variant, sha(repinned)), 1, "manifest shape")
         no_end = b"\n".join(original[LEDGER].splitlines()[:-1]) + b"\n"
         v, r = relink_ledger(no_end, original[RECEIPT], original[RECAP])
         failed(open_archive(bad, rewrite_archive(bad, json.loads(original[MANIFEST]), no_end, v, r)), 1, "ledger is incomplete")
