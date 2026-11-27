@@ -26,6 +26,7 @@ const string engineCheckpointUsage = "Usage: Egm.Replay engine-checkpoint <quote
 const string engineInspectUsage = "Usage: Egm.Replay engine-inspect-checkpoint <quotes> --scenario <scenario> --policy <policy> --checkpoint <receipt.json> --max-quote-age-ms <positive integer>";
 const string engineResumeUsage = "Usage: Egm.Replay engine-resume <quotes> --scenario <scenario> --policy <policy> --checkpoint <receipt.json> --restart-epoch <id> --max-quote-age-ms <positive integer>";
 const string pipeUsage = "Usage: Egm.Replay snapshot-pipe <quotes> --scenario <scenario> --policy <policy> --max-quote-age-ms <positive integer>";
+const string resumePipeUsage = "Usage: Egm.Replay snapshot-resume-pipe <quotes> --scenario <scenario> --policy <policy> --checkpoint <receipt.json> --restart-epoch <id> --max-quote-age-ms <positive integer>";
 
 if (args is ["--help"])
 {
@@ -275,36 +276,45 @@ if (args is ["drain-rehearsal", var dq, "--scenario", var ds, "--policy", var dp
 
 string? scenarioPath = null;
 // Preserve the three-argument legacy quote filename route even for command-like names.
-if (args.Length != 3 && args.FirstOrDefault() is "engine-checkpoint" or "engine-inspect-checkpoint" or "engine-resume")
+if (args.Length != 3 && args.FirstOrDefault() is "engine-checkpoint" or "engine-inspect-checkpoint" or "engine-resume" or "snapshot-resume-pipe")
 {
-    bool resume = args[0] == "engine-resume";
-    bool inspect = args[0] == "engine-inspect-checkpoint";
-    bool shape = args[0] switch
+    var (mode, modeUsage) = args[0] switch
     {
-        "engine-resume" => args is [_, _, "--scenario", _, "--policy", _, "--checkpoint", _, "--restart-epoch", _, "--max-quote-age-ms", _],
-        "engine-inspect-checkpoint" => args is [_, _, "--scenario", _, "--policy", _, "--checkpoint", _, "--max-quote-age-ms", _],
+        "snapshot-resume-pipe" => (EngineCheckpointOutput.ResumePipe, resumePipeUsage),
+        "engine-resume" => (EngineCheckpointOutput.ResumeReport, engineResumeUsage),
+        "engine-inspect-checkpoint" => (EngineCheckpointOutput.Inspection, engineInspectUsage),
+        _ => (EngineCheckpointOutput.Receipt, engineCheckpointUsage)
+    };
+    bool resume = mode is EngineCheckpointOutput.ResumeReport or EngineCheckpointOutput.ResumePipe;
+    bool fromReceipt = mode != EngineCheckpointOutput.Receipt;
+    bool shape = mode switch
+    {
+        EngineCheckpointOutput.ResumeReport or EngineCheckpointOutput.ResumePipe =>
+            args is [_, _, "--scenario", _, "--policy", _, "--checkpoint", _, "--restart-epoch", _, "--max-quote-age-ms", _],
+        EngineCheckpointOutput.Inspection => args is [_, _, "--scenario", _, "--policy", _, "--checkpoint", _, "--max-quote-age-ms", _],
         _ => args is [_, _, "--scenario", _, "--policy", _, "--after-actions", _, "--max-quote-age-ms", _]
     };
     int requestedCut = 0;
     if (!shape || !int.TryParse(args[^1], NumberStyles.None, CultureInfo.InvariantCulture, out int limit) || limit <= 0 ||
         (resume ? !SnapshotCodec.IsId(args[9]) :
-         !inspect && !int.TryParse(args[7], NumberStyles.None, CultureInfo.InvariantCulture, out requestedCut)))
+         !fromReceipt && !int.TryParse(args[7], NumberStyles.None, CultureInfo.InvariantCulture, out requestedCut)))
     {
-        Console.Error.WriteLine(resume ? engineResumeUsage : inspect ? engineInspectUsage : engineCheckpointUsage);
+        Console.Error.WriteLine(modeUsage);
         return 2;
     }
     try
     {
-        bool fromReceipt = resume || inspect;
         if (EngineCheckpoint.Write(args[1], args[3], args[5], limit, fromReceipt ? null : requestedCut,
-            fromReceipt ? args[7] : null, resume ? args[9] : null, inspect, Console.OpenStandardOutput())) return 0;
-        Console.Error.WriteLine("Engine resume faulted after checkpoint; stdout contains prior validated state only.");
+            fromReceipt ? args[7] : null, resume ? args[9] : null, mode, Console.OpenStandardOutput())) return 0;
+        if (mode != EngineCheckpointOutput.ResumePipe)
+            Console.Error.WriteLine("Engine resume faulted after checkpoint; stdout contains prior validated state only.");
         return 1;
     }
     catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
         or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
     {
-        Console.Error.WriteLine($"Engine checkpoint failed: {error.Message}");
+        string operation = mode == EngineCheckpointOutput.ResumePipe ? "Snapshot resume pipe" : "Engine checkpoint";
+        Console.Error.WriteLine($"{operation} failed: {error.Message}");
         return 1;
     }
 }

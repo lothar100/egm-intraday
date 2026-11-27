@@ -8,6 +8,11 @@ internal static class SnapshotPipe
     {
         var frozen = RiskRehearsal.LoadPinned(quotes, scenario, policy);
         using var authority = new IncrementalRiskAuthority(frozen.Scenario, frozen.Policy, age);
+        return Write(authority, stdout);
+    }
+
+    internal static bool Write(IncrementalRiskAuthority authority, Stream stdout)
+    {
         bool writable = true;
         Publish();
         EngineStep step;

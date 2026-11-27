@@ -8,6 +8,21 @@ The finite synthetic producer and standalone client can now communicate over a l
 
 Use `bash tests/run_offline.sh` to exercise a real process pair and save `reports/snapshot-pipe.json`. The producer run ID is also in the frozen incremental rehearsal report. A local shell can use the resolved test DLL paths and the run ID to pipe one executable into the other; the runner checks both exit statuses independently. The binary stream is not for direct display in a terminal.
 
+## Feed a fresh reader from a saved checkpoint
+
+`snapshot-resume-pipe` joins the same finite snapshot producer to the [incremental restart contract](incremental-engine-restart.md). Use the exact frozen inputs and an existing canonical receipt. Obtain the intended run ID from the verified receipt or its inspection. In Bash with `pipefail`:
+
+```sh
+set -o pipefail
+dotnet "$replay_dll" snapshot-resume-pipe "$quotes" --scenario "$scenario" --policy "$policy" \
+  --checkpoint "$receipt" --restart-epoch paper-restore-1 --max-quote-age-ms 250 |
+  dotnet "$preview_dll" --snapshot-stream "$run_id"
+```
+
+The producer emits **zero binary bytes** until rebuilding the prefix, verifying the exact receipt and rebind, and checking preserved state. Its first frame is that re-epoched checkpoint at the same revision, not a new genesis; later frames come from the same authority as the remaining actions execute. At the last action cut a valid run still needs a distinct completion frame. A completed replay can end with a working order, held units, and reserved buy exposure; it does not liquidate them. A late fault returns failure with a valid partial stream, no completion frame, and a stale/incomplete result from the reader. Read producer stderr separately for its executed revision and final risk digest, if complete, never as reader acknowledgement.
+
+Use a fresh attachment for the same selected run and a distinct fixture restart epoch; mixing epochs under an existing attachment requires another explicit attachment. A fresh reader selects by run ID, not by independently certifying the epoch. Even successful EOF is historical/stale last-known state. The offline test drives a real process-to-process pipe and saves `reports/snapshot-resume-pipe.json`. This does not establish hosting, a live data connection, checkpoint authentication, or durable operational recovery.
+
 ## Verification
 
 The same 13 canonical snapshot bytes were observed across the real process pipe as in the independent incremental rehearsal. Separate writes fragmented header and body. Empty/unfinished EOF, partial header and payload, oversized/zero-length, invalid payloads, count ceiling, older revisions, new or old epoch frames, and genuine producer failure were exercised. Closing the read descriptor before starting the producer still yielded the exact final risk digest and revision 12 on stderr. This .NET console runtime did not positively detect/report Linux EPIPE; no reader detection is claimed.

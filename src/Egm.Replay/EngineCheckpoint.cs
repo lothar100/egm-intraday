@@ -3,10 +3,12 @@ using System.Text.Json;
 
 namespace Egm.Replay;
 
+internal enum EngineCheckpointOutput { Receipt, Inspection, ResumeReport, ResumePipe }
+
 internal static class EngineCheckpoint
 {
     internal static bool Write(string quotes, string scenarioPath, string policyPath, int age,
-        int? requestedCut, string? checkpointPath, string? restartEpoch, bool inspect, Stream output)
+        int? requestedCut, string? checkpointPath, string? restartEpoch, EngineCheckpointOutput mode, Stream output)
     {
         byte[]? saved = checkpointPath is null ? null : PaperScenario.ReadBounded(checkpointPath, "engineCheckpointByteLimit", 4096);
         int cut;
@@ -51,7 +53,7 @@ internal static class EngineCheckpoint
             !saved.AsSpan(0, canonical.Length).SequenceEqual(canonical))
             throw new InvalidDataException("engineCheckpointMismatch: receipt differs from the verified prefix.");
 
-        if (inspect)
+        if (mode == EngineCheckpointOutput.Inspection)
         {
             var inspection = new
             {
@@ -76,6 +78,9 @@ internal static class EngineCheckpoint
         Require((restored.Snapshot with { Epoch = before.Snapshot.Epoch }) == before.Snapshot &&
             engine.LastQuoteLine == quoteLine, "restore mutated the verified prefix");
         observer.Disconnect();
+
+        // Publish only after verifying the receipt and proving the restored state is unchanged.
+        if (mode == EngineCheckpointOutput.ResumePipe) return SnapshotPipe.Write(engine, output);
 
         var suffix = new List<SnapshotFrame>();
         EngineStep result;
