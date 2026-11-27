@@ -6,7 +6,7 @@ namespace Egm.Replay;
 internal static class EngineCheckpoint
 {
     internal static bool Write(string quotes, string scenarioPath, string policyPath, int age,
-        int? requestedCut, string? checkpointPath, string? restartEpoch, Stream output)
+        int? requestedCut, string? checkpointPath, string? restartEpoch, bool inspect, Stream output)
     {
         byte[]? saved = checkpointPath is null ? null : PaperScenario.ReadBounded(checkpointPath, "engineCheckpointByteLimit", 4096);
         int cut;
@@ -50,6 +50,18 @@ internal static class EngineCheckpoint
         if (saved.Length != canonical.Length + 1 || saved[^1] != (byte)'\n' ||
             !saved.AsSpan(0, canonical.Length).SequenceEqual(canonical))
             throw new InvalidDataException("engineCheckpointMismatch: receipt differs from the verified prefix.");
+
+        if (inspect)
+        {
+            var inspection = new
+            {
+                schemaVersion = 1, kind = "incrementalEngineCheckpointInspection", status = "checkpointNotCurrent",
+                current = false, readOnly = true, terminalStateVerified = false,
+                afterActions = cut, quoteLineRead = quoteLine, checkpoint = before
+            };
+            Write(output, JsonSerializer.SerializeToUtf8Bytes(inspection, QuoteReplayReader.Json));
+            return true;
+        }
 
         var observer = new SnapshotView();
         observer.Attach(engine.Current.RunId);

@@ -1,4 +1,4 @@
-"""Explicit two-invocation synthetic evidence. No service, port or scheduler is created."""
+"""Finite synthetic checkpoint publication, inspection and resume without a service or port."""
 import argparse
 import base64
 import hashlib
@@ -121,7 +121,7 @@ def prepare(state, folder, source_commit):
                          engineRunning=False, exposureStatus="staleUnresolved", terminalStateVerified=False)).decode(), end="")
 
 
-def resume(state, folder, expected_sha):
+def load_handoff(state, folder, expected_sha):
     require(re.fullmatch("[a-f0-9]{64}", expected_sha), "Supply the envelope SHA saved outside the state directory")
     raw = bounded(state / RECORD, ENVELOPE_LIMIT)
     require(sha(raw) == expected_sha, "Retained envelope digest mismatch")
@@ -134,6 +134,39 @@ def resume(state, folder, expected_sha):
     require(obj["buildSha256"] == fingerprints(folder), "Tested build bytes differ")
     receipt = base64.b64decode(obj["checkpointBase64"], validate=True)
     require(0 < len(receipt) <= 4096 and sha(receipt) == obj["checkpointSha256"], "Checkpoint receipt mismatch")
+    return raw, obj, receipt
+
+
+def inspect(state, folder, expected_sha):
+    raw, obj, receipt = load_handoff(state, folder, expected_sha)
+    ck = strict_json(receipt)
+    require(type(ck["afterActions"]) is int and ck["afterActions"] == CUT and
+            type(ck["quoteLineRead"]) is int and ck["quoteLineRead"] == 4,
+            "Inspection requires the frozen cut and quote line")
+    with tempfile.TemporaryDirectory(prefix="egm-dot-inspect-") as td:
+        path = Path(td) / "receipt.json"
+        path.write_bytes(receipt)
+        result = strict_json(invoke(folder, "engine-inspect-checkpoint", ["--checkpoint", path]))
+    frame = result["checkpoint"]
+    snapshot = frame["snapshot"]
+    projection = snapshot["state"]
+    require(result["kind"] == "incrementalEngineCheckpointInspection" and result["schemaVersion"] == 1 and
+            result["status"] == "checkpointNotCurrent" and result["current"] is False and
+            result["readOnly"] is True and result["terminalStateVerified"] is False and
+            result["afterActions"] == ck["afterActions"] == snapshot["revision"] == CUT and
+            result["quoteLineRead"] == ck["quoteLineRead"] == 4 and frame["snapshotSha256"] == ck["snapshotSha256"] and
+            snapshot["runId"] == ck["runId"] and snapshot["epoch"] == ck["verificationEpoch"] and
+            projection["complete"] is False, "Inspection did not match the frozen checkpoint")
+    require(bounded(state / RECORD, ENVELOPE_LIMIT) == raw, "Retained envelope changed during inspection")
+    print(canonical(dict(schemaVersion=1, kind="dotOfflineCheckpointInspection", syntheticOnly=True,
+                         status="staleUnresolved", current=False, readOnly=True, terminalStateVerified=False,
+                         declaredSourceCommit=obj["declaredSourceCommit"], recordedBuildSha256=obj["buildSha256"],
+                         checkpointEnvelopeSha256=sha(raw), checkpointSha256=sha(receipt),
+                         checkpointRevision=CUT, quoteLineRead=result["quoteLineRead"], checkpoint=frame)).decode(), end="")
+
+
+def resume(state, folder, expected_sha):
+    raw, obj, receipt = load_handoff(state, folder, expected_sha)
     # Never repair or modify the retained envelope. Only the private temp receipt is handed to the engine.
     with tempfile.TemporaryDirectory(prefix="egm-dot-resume-") as td:
         path = Path(td) / "receipt.json"
@@ -169,7 +202,7 @@ def resume(state, folder, expected_sha):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
-    for name, argument in [("checkpoint", "source_commit"), ("resume", "expected_sha256")]:
+    for name, argument in [("checkpoint", "source_commit"), ("inspect", "expected_sha256"), ("resume", "expected_sha256")]:
         sub = commands.add_parser(name)
         sub.add_argument("state_dir", type=Path)
         sub.add_argument("release_dir", type=Path, help="Directory holding the previously verified Release DLLs")
@@ -178,6 +211,8 @@ if __name__ == "__main__":
     try:
         if args.mode == "checkpoint":
             prepare(args.state_dir, args.release_dir, args.source_commit)
+        elif args.mode == "inspect":
+            inspect(args.state_dir, args.release_dir, args.expected_sha256)
         else:
             resume(args.state_dir, args.release_dir, args.expected_sha256)
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as e:

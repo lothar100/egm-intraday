@@ -180,7 +180,7 @@ This portless test advances the actual paper engine while a simulated observer i
 
 ### Rebuild a saved engine checkpoint in a new process
 
-See the [engine restart contract](egm/incremental-engine-restart.md) for `engine-checkpoint` and `engine-resume`. A receipt pins the exact processed prefix of the frozen paper run. Restart rebuilds that prefix in a fresh process, then advances under a new snapshot epoch without trusting saved holdings. This is not an operational recovery guarantee.
+See the [engine restart contract](egm/incremental-engine-restart.md) for `engine-checkpoint`, `engine-inspect-checkpoint`, and `engine-resume`. A receipt pins the exact processed prefix of the frozen paper run. Inspect it to view historical simulated exposure without advancing; restart instead advances under a new snapshot epoch after rebuilding the prefix. Neither trusts saved holdings or establishes operational recovery. The [Dot host rehearsal](egm/dot-host-rehearsal.md#inspect-without-resuming) shows how to inspect a retained handoff using its independently saved pin.
 
 ### Open a saved paper session
 

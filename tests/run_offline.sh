@@ -100,6 +100,8 @@ dotnet "$dll" snapshot-rehearsal "$quotes" --scenario "$risk" --policy "$policy"
 dotnet "$dll" engine-rehearsal "$quotes" --scenario "$risk" --policy "$policy" --max-quote-age-ms 250 > "$d/incremental.json"
 dotnet "$dll" engine-checkpoint "$quotes" --scenario "$risk" --policy "$policy" --after-actions 4 \
     --max-quote-age-ms 250 > "$d/engine-checkpoint.json"
+dotnet "$dll" engine-inspect-checkpoint "$quotes" --scenario "$risk" --policy "$policy" \
+    --checkpoint "$d/engine-checkpoint.json" --max-quote-age-ms 250 > "$d/engine-checkpoint-inspection.json"
 dotnet "$dll" engine-resume "$quotes" --scenario "$risk" --policy "$policy" --checkpoint "$d/engine-checkpoint.json" \
     --restart-epoch incremental-restored-epoch --max-quote-age-ms 250 > "$d/engine-resume.json"
 mkdir -- "$dest/quote-cases"

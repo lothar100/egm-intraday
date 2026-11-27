@@ -20,6 +20,14 @@ This operator runbook chooses one frozen synthetic paper run and verifies that i
 
    A fresh child reconstructs the prefix, verifies the exact embedded receipt, changes its fixture epoch and continues. It must preserve the buy reservation and accept the scripted fill before cancellation is acknowledged, then reach the exact final risk digest and exit. The envelope is not changed. A missing, partial, tampered or mismatched handoff fails, not “flat.” Stop at stale/unresolved rather than generating a different handoff and calling it recovered.
 
+### Inspect without resuming
+
+```sh
+python3 ops/dot_restart_rehearsal.py inspect "$state" "$release_dir" "$saved_envelope_sha"
+```
+
+Use the saved out-of-band SHA, not a new digest from an interrupted or untrusted directory. A finite inspection verifies the same exact fixture and Release bytes, rejects any cut or quote line other than 4 before launching the replay, and compares the envelope again before printing. The view identifies the original checkpoint frame and its provenance, including exact build fingerprints and the operator-declared source commit (not an attestation). For the frozen fixture it shows two held units, two reserved buy units and working order B; the last recorded action is the accepted cancellation request, not a cancellation acknowledgment. The view remains stale/unresolved before and after a separate resume because it describes the same historical prefix. It writes no state files, does not advance to the next action and does not check service liveness. Missing, pending-only or wrong-pinned evidence gives no view.
+
 ## Observed result
 
 During one Dot cloud rehearsal, the first task ended after the cut-4 child completed and the private 1,309-byte envelope was published. A separate invocation of the work later saw the same selected workspace and matched the out-of-band envelope SHA-256 `d4ea5abec7d97a5cecb6a18d0f35c944f0303dd1e018bb327cb59156ba7e61bd`, before running the recovery child. The earlier command and freshly started recovery ran with external network sockets denied; no persistent process ran between them. The recovery used .NET 10.0.14 and the unchanged tested release of `a1cc81a783441bc7ddf9df47ad52c796e5026081`.

@@ -33,7 +33,8 @@ def verify(dll,d):
     def run(mode,cut=0,age=250,zone="UTC",epoch="incremental-restored-epoch"):
         args=["dotnet",dll,mode,q,"--scenario",s,"--policy",p]
         if mode=="engine-checkpoint": args+=["--after-actions",str(cut)]
-        if mode=="engine-resume": args+=["--checkpoint",receipt,"--restart-epoch",epoch]
+        if mode in ("engine-inspect-checkpoint","engine-resume"): args+=["--checkpoint",receipt]
+        if mode=="engine-resume": args+=["--restart-epoch",epoch]
         return subprocess.run([*args,"--max-quote-age-ms",str(age)],capture_output=True,
                               env=dict(os.environ,TZ=zone,LANG="C"))
 
@@ -59,7 +60,16 @@ def verify(dll,d):
               ck["quoteLineRead"]==full["snapshots"][cut]["quoteLineRead"] and
               ck["snapshotSha256"]==before["snapshotSha256"] and ck["runId"]==full["runId"],
               "Checkpoint did not identify the actual cut")
+        inspection=good("engine-inspect-checkpoint")
+        check(json.loads(inspection)==dict(schemaVersion=1,kind="incrementalEngineCheckpointInspection",
+              status="checkpointNotCurrent",current=False,readOnly=True,terminalStateVerified=False,
+              afterActions=cut,quoteLineRead=ck["quoteLineRead"],checkpoint=before) and
+              not before["snapshot"]["state"]["complete"] and receipt.read_bytes()==old_receipt,
+              "Inspection did not report the unmodified historical frame")
         out=good("engine-resume")
+        if cut==4:
+            check(inspection==good("engine-inspect-checkpoint",zone="America/New_York"),
+                  "Historical inspection changed after recovery or timezone change")
         r=json.loads(out)
         check(receipt.read_bytes()==old_receipt and r["checkpoint"]==before and r["afterActions"]==cut and
               r["quoteLineReadAtCheckpoint"]==ck["quoteLineRead"] and not r["observerStale"] and not r["fault"] and
@@ -99,12 +109,15 @@ def verify(dll,d):
               valid.replace(b'"kind":',b'"extra":true,"kind":')]:
         receipt.write_bytes(b)
         bad("engine-resume","checkpoint")
+        bad("engine-inspect-checkpoint","checkpoint")
     receipt.write_bytes(valid.ljust(4096))
     bad("engine-resume","engineCheckpointMismatch")
     receipt.write_bytes(valid.ljust(4097))
     bad("engine-resume","engineCheckpointByteLimit")
+    bad("engine-inspect-checkpoint","engineCheckpointByteLimit")
     receipt.write_bytes(valid)
     bad("engine-resume","different frozen run",age=251)
+    bad("engine-inspect-checkpoint","different frozen run",age=251)
     p.write_bytes(encode(dict(json.loads(pref),maxPotentialUnits=50)))
     bad("engine-resume","different frozen run")
     p.write_bytes(pref+b"\n")
@@ -147,18 +160,30 @@ def verify(dll,d):
     save(orig["actions"][:3],qref+b"{}\n")
     ck=json.loads(cut_at(3))
     check(ck["quoteLineRead"]==3,"Checkpoint consumed the bad tail")
+    inspection=json.loads(good("engine-inspect-checkpoint"))
+    check(inspection["quoteLineRead"]==3 and inspection["checkpoint"]["snapshotSha256"]==ck["snapshotSha256"] and
+          inspection["terminalStateVerified"] is False and not inspection["checkpoint"]["snapshot"]["state"]["complete"],
+          "Inspection advanced beyond the valid prefix or asserted terminal state")
     res=run("engine-resume")
     check(res.returncode==1 and b"faulted after checkpoint" in res.stderr,res)
     fault=json.loads(res.stdout)
     check(fault["runStatus"]=="faulted" and fault["observerStale"] and fault["finalRiskReportSha256"] is None and
           fault["revision"]==3 and fault["lastQuoteLine"]==24 and not fault["suffix"],
           "Late malformed quote was ignored or fabricated completion")
-    for name in ("engine-checkpoint","engine-resume"):
+    save(orig["actions"][:3],qref+b'{"different":true}\n')
+    bad("engine-inspect-checkpoint","different frozen run")
+    # Simulate a claimed cut on an input whose first quote fails validation. Here prefix replay,
+    # not the no-match digest check after replay, must be what prevents a view.
+    save(orig["actions"][:3],b"{}\n"+qref)
+    begin=json.loads(cut_at(0))
+    receipt.write_bytes(encode(dict(begin,afterActions=1))+b"\n")
+    bad("engine-inspect-checkpoint","engineCheckpointPrefixFault")
+    for name in ("engine-checkpoint","engine-inspect-checkpoint","engine-resume"):
         (d/name).write_bytes(qref)
         r=subprocess.run(["dotnet",dll,name,"--max-quote-age-ms","250"],cwd=d,capture_output=True)
         check(r.returncode==0 and sha(r.stdout)=="3769f9d0d66ac1e8710630e6c3e7089e501a5ecda310396a792948c5b488d755",
               "Legacy filename route")
-    print("PASS: fresh-process checkpoints at 12 cuts, same-epoch state parity, open terminal reservation, duplicate history, late fault")
+    print("PASS: checkpoints and historical inspection at 12 cuts, restart parity, open terminal reservation, duplicate history, late fault")
 
 
 if __name__=="__main__":

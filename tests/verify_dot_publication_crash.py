@@ -1,4 +1,5 @@
 """Kill an actual local checkpoint writer at two controlled publication boundaries."""
+import base64
 import hashlib
 import json
 import os
@@ -61,9 +62,9 @@ def fault_child(stage, control, state, release):
     raise AssertionError("Fault child bypassed the expected barrier")
 
 
-def invoke(mode, release, state, token):
+def invoke(mode, release, state, token, *, env=None):
     return subprocess.run([sys.executable, "-B", SCRIPT, mode, state, release, token],
-                          capture_output=True, timeout=15)
+                          capture_output=True, timeout=15, env=env)
 
 
 def accepted(process):
@@ -133,12 +134,63 @@ def run_cases(release, evidence):
         check(sha(trusted) == expected and json.loads(trusted)["checkpointSha256"] == RECEIPT_SHA, "Control pin drift")
         check(stat.S_IMODE(good.stat().st_mode) == 0o700 and stat.S_IMODE((good / RECORD).stat().st_mode) == 0o600,
               "Control publication permissions changed")
+        inspection = invoke("inspect", release, good, expected)
+        historical = accepted(inspection)
+        snapshot = historical["checkpoint"]["snapshot"]
+        projection = snapshot["state"]
+        check(historical["kind"] == "dotOfflineCheckpointInspection" and historical["syntheticOnly"] is True and
+              historical["current"] is False and historical["readOnly"] is True and
+              historical["terminalStateVerified"] is False and historical["status"] == "staleUnresolved" and
+              historical["checkpointEnvelopeSha256"] == expected and historical["checkpointSha256"] == RECEIPT_SHA and
+              historical["declaredSourceCommit"] == DECLARED_SOURCE and historical["quoteLineRead"] == 4 and
+              historical["checkpointRevision"] == snapshot["revision"] == 4 and
+              projection["complete"] is False and
+              (projection["heldUnits"], projection["contingentBuyUnits"], projection["potentialUnits"],
+               projection["maxPotentialUnits"], projection["workingOrderId"]) == (2, 2, 4, 4, "B") and
+              projection["lastAction"]["type"] == "requestCancel" and projection["lastAction"]["outcome"] == "accepted",
+              "Inspection lost pinned provenance or historical exposure")
+        rejected(invoke("inspect", release, good, "0" * 64), b"Retained envelope digest mismatch")
+        # The engine can mint a valid cut-5 receipt, but the host contract permits only cut 4.
+        # Give this new, internally consistent envelope its own correct independent test pin.
+        later = host.invoke(release, "engine-checkpoint", ["--after-actions", "5"])
+        check(json.loads(later)["afterActions"] == 5, "Expected an authentic later cut")
+        later_handoff = root / "later-handoff"
+        later_handoff.mkdir(mode=0o700)
+        later_envelope = host.canonical(dict(json.loads(trusted), checkpointSha256=sha(later),
+                                             checkpointBase64=base64.b64encode(later).decode("ascii")))
+        (later_handoff / RECORD).write_bytes(later_envelope)
+        sentinel_bin = root / "sentinel-bin"
+        sentinel_bin.mkdir(mode=0o700)
+        sentinel = sentinel_bin / "dotnet"
+        sentinel.write_text('#!/bin/sh\nprintf invoked > "$EGM_UNEXPECTED_CHILD"\nexit 88\n', encoding="utf-8")
+        sentinel.chmod(0o700)
+        marker = sentinel_bin / "dotnet-invoked"
+        env = dict(os.environ, EGM_UNEXPECTED_CHILD=str(marker),
+                   PATH=f"{sentinel_bin}{os.pathsep}{os.environ['PATH']}")
+        rejected(invoke("inspect", release, later_handoff, sha(later_envelope), env=env),
+                 b"Inspection requires the frozen cut and quote line")
+        check(not marker.exists() and (later_handoff / RECORD).read_bytes() == later_envelope,
+              "Out-of-contract checkpoint launched a child or altered retained bytes")
+        line_mismatch = host.canonical(dict(json.loads(later), afterActions=host.CUT, quoteLineRead=5))
+        wrong_line_envelope = host.canonical(dict(json.loads(trusted), checkpointSha256=sha(line_mismatch),
+                                                  checkpointBase64=base64.b64encode(line_mismatch).decode("ascii")))
+        (later_handoff / RECORD).write_bytes(wrong_line_envelope)
+        rejected(invoke("inspect", release, later_handoff, sha(wrong_line_envelope), env=env),
+                 b"Inspection requires the frozen cut and quote line")
+        check(not marker.exists() and (later_handoff / RECORD).read_bytes() == wrong_line_envelope,
+              "Wrong quote-line metadata launched a child or altered retained bytes")
         local_control = invoke("resume", release, good, expected)
         control_resume = accepted(local_control)
+        after_resume = invoke("inspect", release, good, expected)
+        check(accepted(after_resume) == historical and after_resume.stdout == inspection.stdout and
+              list(good.iterdir()) == [good / RECORD] and (good / RECORD).read_bytes() == trusted,
+              "Resume rewrote the historical view or inspection wrote into the state directory")
         # A retained build can be relocated byte for byte; a new build is not assumed equivalent.
         relocated = root / "relocated-release"
         relocated.mkdir()
         original = {name: (release / name).read_bytes() for name in host.BUILD}
+        check(historical["recordedBuildSha256"] == {name: sha(data) for name, data in original.items()},
+              "Historical inspection did not identify exact Release bytes")
         for name, data in original.items():
             with (relocated / name).open("xb") as file:
                 file.write(data)
@@ -148,6 +200,7 @@ def run_cases(release, evidence):
         runtime = relocated / "Egm.Replay.runtimeconfig.json"
         runtime.write_bytes(original[runtime.name] + b"\n")
         rejected(invoke("resume", relocated, good, expected), b"Tested build bytes differ")
+        rejected(invoke("inspect", relocated, good, expected), b"Tested build bytes differ")
         check((good / RECORD).read_bytes() == trusted and
               all((release / name).read_bytes() == data for name, data in original.items()),
               "Relocation or rejection modified trusted inputs")
@@ -162,6 +215,7 @@ def run_cases(release, evidence):
         check(list(pending.iterdir()) == [pending / PENDING] and (pending / PENDING).read_bytes() == trusted,
               "An actual pre-rename kill did not leave precisely the closed pending file")
         rejected(invoke("resume", release, pending, expected), RECORD.encode())
+        rejected(invoke("inspect", release, pending, expected), RECORD.encode())
         rejected(invoke("checkpoint", release, pending, DECLARED_SOURCE), b"Choose a new state directory")
         check(not (pending / RECORD).exists() and (pending / PENDING).read_bytes() == trusted,
               "Failed recovery promoted/repaired pending-only bytes")
@@ -193,6 +247,10 @@ def run_cases(release, evidence):
         path.unlink()
         path.write_bytes(trusted[:-1])
         rejected(invoke("resume", release, bad, expected), b"Retained envelope digest mismatch")
+        corrupted = (json.dumps(dict(json.loads(trusted), checkpointSha256="0" * 64),
+                                separators=(",", ":")) + "\n").encode()
+        path.write_bytes(corrupted)
+        rejected(invoke("inspect", release, bad, sha(corrupted)), b"Checkpoint receipt mismatch")
         path.write_bytes(trusted.ljust(host.ENVELOPE_LIMIT + 1, b" "))
         rejected(invoke("resume", release, bad, expected), b"Invalid byte count")
 
@@ -211,7 +269,7 @@ def run_cases(release, evidence):
         with (evidence / "dot-publication-crash.json").open("xb") as file:
             file.write(raw)
     print("Publication process-kill evidence SHA-256 " + sha(raw))
-    print("PASS: real SIGKILL around publication, pending fail-closed, independent pin, exact Release relocation and cancel-pending resume parity")
+    print("PASS: SIGKILL publication, pinned historical inspection, pending fail-closed and cancel-pending resume parity")
 
 
 if __name__ == "__main__":
