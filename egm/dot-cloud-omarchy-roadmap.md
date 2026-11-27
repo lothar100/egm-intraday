@@ -49,4 +49,6 @@ The opt-in [recorded paper unit-cap pane](omarchy-recorded-paper-rule.md) places
 
 The opt-in [Recorded quotes chart](omarchy-recorded-quotes.md) shows Bid/Ask from actual synthetic-replay Ready decisions while preserving physical record gaps and distinguishing chart history from a live feed, Jev and paper actions. Its plot and symbols are tested offline; no Wayland device or data provider is used.
 
+The [saved Omarchy opener](omarchy-saved-transition.md) opens the committed persisted transition in the four historical views without replay or a running publisher. It distinguishes recorded incomplete r11 from complete r12 even when their paper exposure and last fill match. Native visual acceptance still needs a future manual check.
+
 A [two-invocation Dot host rehearsal](dot-host-rehearsal.md) verified same-workspace file retention and exact finite restart after the first engine child exited. It did not demonstrate continuous execution, automatic recovery, or private inbound reachability.
