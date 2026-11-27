@@ -140,8 +140,9 @@ def publish_worker(directory, codec, source, outputs, barrier_revision=None, gat
 
 class Publisher:
     """One framed write in flight, one newer unsent value, and no authority-side filesystem I/O."""
-    def __init__(self,directory,preview,run,epoch,barrier_revision=None,gate=None):
-        command = [sys.executable, __file__, "worker", str(directory), str(preview), run, epoch]
+    def __init__(self,directory,preview,run,epoch,barrier_revision=None,gate=None,worker=None):
+        command = (worker if worker is not None else
+                   [sys.executable, __file__, "worker", str(directory), str(preview), run, epoch])
         fds = (directory,)
         if barrier_revision is not None:
             command += ["--test-barrier",str(barrier_revision),str(gate)]

@@ -41,4 +41,6 @@ The [native finite-pipe projection](omarchy-native-pipe.md) joins the two read-o
 
 The [local latest snapshot rehearsal](local-latest-snapshot.md) publishes one independently readable historical projection without requiring a viewer or waiting on the publication subprocess. It does not establish a fresh connection or any remote access.
 
+The [persisted epoch transition](persisted-epoch-transition.md) lets a fresh offline inspector validate the exact restored anchor and accept the latest historical successor from a single coherent file, without replay or a remote connection.
+
 A [two-invocation Dot host rehearsal](dot-host-rehearsal.md) verified same-workspace file retention and exact finite restart after the first engine child exited. It did not demonstrate continuous execution, automatic recovery, or private inbound reachability.
