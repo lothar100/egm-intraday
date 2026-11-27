@@ -37,6 +37,6 @@ The standalone [headless Omarchy preview](omarchy-headless-preview.md) now consu
 
 The optional [GTK native projection](omarchy-native-projection.md) uses actual validated fixture data and provides four fresh independent view roles and local navigation. Managed plan and ABI symbol checks passed without initializing a display; local Wayland window behavior still needs its own acceptance.
 
-The [native finite-pipe projection](omarchy-native-pipe.md) joins the two read-only seams without a listener. Its managed headless models follow actual snapshots and close with an upstream writer still open; native visuals/interaction have not yet been tried on Omarchy.
+The [native finite-pipe projection](omarchy-native-pipe.md) joins the two read-only seams without a listener. Its managed headless models follow actual snapshots and close with an upstream writer still open; native visuals/interaction have not yet been tried on Omarchy. The opt-in two-pipe mode further verifies that an explicit reattachment of the same view can apply a newer snapshot for a pinned run and epoch after EOF. It does not qualify a remote transport or native window interaction.
 
 A [two-invocation Dot host rehearsal](dot-host-rehearsal.md) verified same-workspace file retention and exact finite restart after the first engine child exited. It did not demonstrate continuous execution, automatic recovery, or private inbound reachability.

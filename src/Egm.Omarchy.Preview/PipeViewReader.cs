@@ -1,3 +1,4 @@
+using Egm.Omarchy.Preview;
 using System.Text.Json;
 using Egm.Snapshot;
 
@@ -5,7 +6,8 @@ using Egm.Snapshot;
 internal sealed class PipeViewReader
 {
     private readonly Stream input;
-    internal SnapshotView View { get; } = new();
+    private readonly string? pinnedEpoch;
+    internal SnapshotView View { get; }
     internal string Run { get; }
     internal string? EndReason { get; private set; }
     internal int Frames { get; private set; }
@@ -16,10 +18,12 @@ internal sealed class PipeViewReader
     internal bool Success => Complete && EndReason == "endOfStream";
     internal DesktopProjection Projection => new(Run, Preview.Cursor(View), View.Current?.Snapshot.State);
 
-    internal PipeViewReader(string run, Stream input)
+    internal PipeViewReader(string run, Stream input, SnapshotView? view = null, string? pinnedEpoch = null)
     {
         Run = run;
         this.input = input;
+        this.pinnedEpoch = pinnedEpoch;
+        View = view ?? new();
         View.Attach(run);
     }
 
@@ -30,11 +34,28 @@ internal sealed class PipeViewReader
         {
             if (Frames == SnapshotFraming.MaximumSnapshots)
                 return End(input.ReadByte() == -1 ? "endOfStream" : "frameCountLimit");
+            var ticket = View.Request();
             var (status, payload) = SnapshotFraming.Read(input);
             if (status != FrameReadStatus.Message)
                 return End(JsonNamingPolicy.CamelCase.ConvertName(status.ToString()));
             ++Frames;
-            var result = View.Receive(View.Request(), payload!);
+            if (pinnedEpoch is not null)
+            {
+                SnapshotFrame decoded;
+                try { decoded = SnapshotCodec.Decode(payload!); }
+                catch (Exception error) when (error is JsonException or InvalidDataException or InvalidOperationException)
+                { return End("invalid"); }
+                if (decoded.Snapshot.RunId != Run || decoded.Snapshot.Epoch != pinnedEpoch)
+                    return End("resetRequired");
+                // An identical cached snapshot is not proof the replacement reader has advanced.
+                // Keep stale status until a strictly newer validated fixture frame.
+                if (View.Stale && View.Current?.SnapshotSha256 == decoded.SnapshotSha256)
+                {
+                    ++Repeats;
+                    return true;
+                }
+            }
+            var result = View.Receive(ticket, payload);
             if (result == ReadDisposition.Applied) ++Applied;
             else if (result == ReadDisposition.Repeat) ++Repeats;
             else if (result == ReadDisposition.OlderRevision) ++Older;
@@ -59,7 +80,7 @@ internal sealed record NativeFeedUpdate(long Version, int Frames, bool ReadPendi
     DesktopProjection Projection);
 
 // Keeps exactly one immutable latest update. Only the consumer thread may touch GTK.
-internal sealed class NativePipeFeed(string run, Stream input)
+internal sealed class NativePipeFeed(string run, Stream input) : INativeFeed
 {
     private readonly object gate = new();
     private readonly PipeViewReader reader = new(run, input);
@@ -67,7 +88,7 @@ internal sealed class NativePipeFeed(string run, Stream input)
         new("noSnapshot", null, null, null, null), null));
     private bool started, stopped;
 
-    internal void Start()
+    public void Start()
     {
         lock (gate)
         {
@@ -77,7 +98,7 @@ internal sealed class NativePipeFeed(string run, Stream input)
         new Thread(Pump) { IsBackground = true, Name = "EGM fixture pipe reader" }.Start();
     }
 
-    internal NativeFeedUpdate Latest
+    public NativeFeedUpdate Latest
     {
         get { lock (gate) return latest; }
     }
@@ -99,7 +120,7 @@ internal sealed class NativePipeFeed(string run, Stream input)
         }
     }
 
-    internal void Stop()
+    public void Stop()
     {
         lock (gate)
         {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
@@ -7,6 +8,13 @@ bool nativePlan = args is ["--native-plan", _];
 bool nativeRun = args is ["--gtk", _];
 bool nativeStream = args is ["--gtk-stream", _];
 bool nativeStreamPlan = args is ["--native-stream-plan", _] or ["--native-stream-plan", _, "--close-check"];
+bool gtkReattach = args is ["--gtk-local-reattach", _, _, _, _];
+bool reattachPlan = args is ["--native-reattach-plan", _, _, _, _] or
+    ["--native-reattach-plan", _, _, _, _, "--no-attach" or "--close-check" or "--release-check"];
+// Invalid shapes in the opt-in mode may have a protocol pipe wired to stdio.
+// No usage or other diagnostic is emitted before that contract is verified.
+if (args.Length > 0 && (args[0] is "--gtk-local-reattach" or "--native-reattach-plan") && !gtkReattach && !reattachPlan)
+    return 1;
 bool nativeProbe = args is ["--gtk-probe"] or ["--gtk-paper-archive-probe"];
 bool paperRecap = args is ["--paper-recap", _, "--sha256", _];
 bool wholeArchive = args is ["--paper-archive", _, "--manifest-sha256", _];
@@ -17,7 +25,7 @@ bool wholeArchivePlan = args is ["--native-paper-archive-plan", _, "--manifest-s
 bool wholeArchiveGtk = args is ["--gtk-paper-archive", _, "--manifest-sha256", _];
 bool archiveNativePlan = args is ["--native-paper-recap-plan", _, "--sha256", _];
 bool archiveGtk = args is ["--gtk-paper-recap", _, "--sha256", _];
-if (!streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
+if (!gtkReattach && !reattachPlan && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
     !archiveNativePlan && !archiveGtk && !wholeArchive && !compareArchives && !wholeArchivePlan && !wholeArchiveGtk &&
     (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
@@ -25,6 +33,7 @@ if (!streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream &&
     Console.Error.WriteLine("       Egm.Omarchy.Preview --snapshot-stream <selected-run-id>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-plan|--gtk <local-trace.json>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-stream-plan|--gtk-stream <selected-run-id>");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-local-reattach|--native-reattach-plan <selected-run-id> <pinned-epoch> <initial-read-fd> <replacement-read-fd>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-probe|--gtk-paper-archive-probe");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --paper-recap <local-recap.json> --sha256 <expected-digest>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --paper-archive <local-archive-dir> --manifest-sha256 <expected-digest>");
@@ -87,6 +96,24 @@ try
     {
         Preview.Emit(GtkDesktop.Probe(includeScrollable: args[0] == "--gtk-paper-archive-probe"), Console.OpenStandardOutput());
         return 0;
+    }
+    if (gtkReattach || reattachPlan)
+    {
+        if (!int.TryParse(args[3], NumberStyles.None, CultureInfo.InvariantCulture, out int initialFd) ||
+            !int.TryParse(args[4], NumberStyles.None, CultureInfo.InvariantCulture, out int replacementFd))
+            return 1;
+        NativeReattachFeed feed;
+        try { feed = new(args[1], args[2], initialFd, replacementFd); }
+        catch (Exception) { return 1; } // No stdio diagnostics before the input ownership contract is proven.
+        using var ownedFeed = feed;
+        if (gtkReattach && !GtkDesktop.HasDisplayEnvironment())
+        {
+            Console.Error.WriteLine("Native GTK needs a local Linux Wayland display; no GTK initialization was attempted.");
+            return 3;
+        }
+        return gtkReattach
+            ? GtkDesktop.Run(NativePresentation.Build(feed.Latest.Projection), feed)
+            : Preview.ReadReattachPlan(feed, Console.OpenStandardOutput(), args.Length == 6 ? args[5] : null);
     }
     if (nativeRun || nativePlan || nativeStream)
     {
@@ -169,6 +196,51 @@ internal static class Preview
             completeBeforeEnd = reader.Complete, updates, finalPlan = NativePresentation.Build(reader.Projection, reader.EndReason)
         }, stdout);
         return reader.Success ? 0 : 1;
+    }
+
+    // Drive the production feed and explicit reattachment action without GTK.
+    // Reports are emitted at observable phases so the harness can pace the real pipes.
+    internal static int ReadReattachPlan(NativeReattachFeed feed, Stream stdout, string? option)
+    {
+        void Report(string stage, NativeFeedUpdate value, bool? rejected = null)
+        {
+            Emit(new { stage, value, rejected, plan = NativePresentation.Build(value.Projection, value.EndReason) }, stdout);
+            stdout.Flush();
+        }
+
+        feed.Start();
+        var started = feed.WaitFor(u => u.ReadPending || u.EndReason is not null);
+        Report("initial", started, started.EndReason is null ? !feed.TryReattach(out _, started.Version) : null);
+        var ended = feed.WaitFor(u => u.EndReason is not null, idle: true);
+        Report("firstEnd", ended);
+        if (option == "--no-attach") return ended.EndReason == "endOfStream" ? 0 : 1;
+        if (!feed.TryReattach(out var armed))
+        {
+            HoldForReleaseCheck();
+            return 1;
+        }
+        Report("armed", armed!, !feed.TryReattach(out _));
+        var progress = feed.WaitFor(u => u.EndReason is not null ||
+            (u.ReadPending && u.Projection.Cursor.Status == "validatedSnapshot"));
+        Report("replacement", progress);
+        if (option == "--close-check" && progress.EndReason is null)
+        {
+            feed.Stop();
+            var closed = feed.WaitFor(u => u.EndReason == "cancelled", idle: true);
+            Report("closed", closed);
+            return 0;
+        }
+        ended = feed.WaitFor(u => u.EndReason is not null, idle: true);
+        Report("secondEnd", ended);
+        HoldForReleaseCheck();
+        return ended.EndReason == "endOfStream" &&
+            ended.Projection.Cursor.Revision > armed!.Projection.Cursor.Revision ? 0 : 1;
+        // The headless descriptor-release check observes kernel EPIPE while the
+        // consumer process is still live, rather than after exit closes its descriptors.
+        void HoldForReleaseCheck()
+        {
+            if (option == "--release-check") Thread.Sleep(TimeSpan.FromSeconds(4));
+        }
     }
 
     private sealed record NativePlanStep(int FramesRead, NativeWindowPlan Plan);

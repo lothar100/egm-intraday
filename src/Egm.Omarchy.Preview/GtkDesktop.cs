@@ -1,3 +1,4 @@
+using Egm.Omarchy.Preview;
 using System.Runtime.InteropServices;
 
 internal sealed record NativeLibraryCheck(string Library, bool Loadable, string[] MissingExports);
@@ -56,11 +57,11 @@ internal static class GtkDesktop
         finally { NativeLibrary.Free(handle); }
     }
 
-    internal static int Run(NativeWindowPlan plan, NativePipeFeed? feed = null) => Run(plan.InitialWindows, feed);
+    internal static int Run(NativeWindowPlan plan, INativeFeed? feed = null) => Run(plan.InitialWindows, feed);
 
     internal static int Run(NativeWindow[] specs) => Run(specs, null);
 
-    private static int Run(NativeWindow[] specs, NativePipeFeed? feed)
+    private static int Run(NativeWindow[] specs, INativeFeed? feed)
     {
         if (!HasDisplayEnvironment())
         {
@@ -167,6 +168,12 @@ internal static class GtkDesktop
                 nint item = gtk_menu_item_new_with_label(name);
                 gtk_menu_shell_append(menu, item);
                 Bind(slot, item, "activate", () => Open(target.Role));
+            }
+            if (feed is NativeReattachFeed reattach)
+            {
+                nint reconnect = gtk_menu_item_new_with_label("Reattach read-only input");
+                gtk_menu_shell_append(menu, reconnect);
+                Bind(slot, reconnect, "activate", () => reattach.TryReattach(out _));
             }
             gtk_box_pack_start(box, bar, 0, 1, 0);
             if (spec.Scrollable)
