@@ -1,5 +1,6 @@
 using Egm.Omarchy.Preview;
 using System.Runtime.InteropServices;
+using System.Diagnostics;
 
 internal sealed record NativeLibraryCheck(string Library, bool Loadable, string[] MissingExports);
 internal sealed record NativeAbiProbe(int SchemaVersion, string Kind, bool DisplayInitialized, bool ExportsAvailable,
@@ -29,7 +30,13 @@ internal static class GtkDesktop
         "gtk_text_view_get_buffer", "gtk_text_buffer_set_text"
     ];
 
-    internal static NativeAbiProbe Probe(bool includeScrollable = false)
+    private static readonly string[] JevExports =
+    [
+        "gtk_progress_bar_new", "gtk_progress_bar_set_fraction", "gtk_progress_bar_set_text",
+        "gtk_progress_bar_set_show_text", "gtk_widget_show", "gtk_widget_hide", "gtk_widget_set_no_show_all"
+    ];
+
+    internal static NativeAbiProbe Probe(bool includeScrollable = false, bool includeJev = false)
     {
         NativeLibraryCheck[] libs =
         [
@@ -38,12 +45,12 @@ internal static class GtkDesktop
                 "gtk_container_set_border_width", "gtk_label_new", "gtk_label_set_text", "gtk_label_set_xalign", "gtk_label_set_line_wrap",
                 "gtk_label_set_selectable", "gtk_menu_bar_new", "gtk_menu_new", "gtk_menu_item_new_with_label",
                 "gtk_menu_item_set_submenu", "gtk_menu_shell_append", "gtk_widget_show_all", "gtk_main",
-                "gtk_main_level", "gtk_main_quit", .. (includeScrollable ? ScrollableExports : []) ]),
+                "gtk_main_level", "gtk_main_quit", .. (includeScrollable ? ScrollableExports : []), .. (includeJev ? JevExports : []) ]),
             Inspect(GObject, "g_signal_connect_data"),
             Inspect(Gdk, "gdk_set_allowed_backends"),
             Inspect(GLib, "g_timeout_add", "g_source_remove")
         ];
-        return new(1, "gtk3SymbolProbe", false, libs.All(x => x.Loadable && x.MissingExports.Length == 0), libs);
+        return new(1, includeJev ? "gtk3SyntheticJevSymbolProbe" : "gtk3SymbolProbe", false, libs.All(x => x.Loadable && x.MissingExports.Length == 0), libs);
     }
 
     private static NativeLibraryCheck Inspect(string library, params string[] symbols)
@@ -61,7 +68,9 @@ internal static class GtkDesktop
 
     internal static int Run(NativeWindow[] specs) => Run(specs, null);
 
-    private static int Run(NativeWindow[] specs, INativeFeed? feed)
+    internal static int RunJev(NativeWindow[] specs) => Run(specs, null, syntheticJev: true);
+
+    private static int Run(NativeWindow[] specs, INativeFeed? feed, bool syntheticJev = false)
     {
         if (!HasDisplayEnvironment())
         {
@@ -70,7 +79,7 @@ internal static class GtkDesktop
         }
         bool scrollable = specs.Any(x => x.Scrollable);
         if (scrollable && feed is not null) throw new InvalidOperationException("Scrollable text is for static archives only.");
-        if (!Probe(scrollable).ExportsAvailable)
+        if (!Probe(scrollable, syntheticJev).ExportsAvailable)
         {
             Console.Error.WriteLine("Required GTK 3 native exports unavailable; no display initialized.");
             return 3;
@@ -84,6 +93,9 @@ internal static class GtkDesktop
         }
 
         var windows = new Dictionary<string, NativeSlot>(StringComparer.Ordinal);
+        var playback = JevPlayback.Initial;
+        var baseline = specs;
+        if (syntheticJev) specs = playback.WithWindow(baseline);
         foreach (var spec in specs) Open(spec.Role);
         uint timerId = 0;
         long renderedVersion = 0;
@@ -91,35 +103,51 @@ internal static class GtkDesktop
         Timer? timer = null;
         try
         {
-            if (feed is not null)
+            if (feed is not null || syntheticJev)
             {
+                var clock = Stopwatch.StartNew();
                 timer = _ =>
                 {
                     try
                     {
-                        var next = feed.Latest;
-                        if (next.Version != renderedVersion)
+                        if (syntheticJev)
                         {
-                            var projected = NativePresentation.Build(next.Projection, next.EndReason);
-                            foreach (var spec in projected.InitialWindows)
-                                if (windows.TryGetValue(spec.Role, out var slot))
-                                    gtk_label_set_text(slot.Label, spec.Body);
-                            specs = projected.InitialWindows;
-                            renderedVersion = next.Version;
+                            var next = playback.Step(clock.ElapsedMilliseconds);
+                            if (next != playback)
+                            {
+                                playback = next;
+                                specs = playback.WithWindow(baseline);
+                                var decision = JevPlayback.Select(specs, JevPlayback.Role);
+                                if (windows.TryGetValue(JevPlayback.Role, out var jevWindow))
+                                    RenderJev(jevWindow, decision);
+                            }
+                        }
+                        else if (feed is not null)
+                        {
+                            var next = feed.Latest;
+                            if (next.Version != renderedVersion)
+                            {
+                                var projected = NativePresentation.Build(next.Projection, next.EndReason);
+                                foreach (var spec in projected.InitialWindows)
+                                    if (windows.TryGetValue(spec.Role, out var slot))
+                                        gtk_label_set_text(slot.Label, spec.Body);
+                                specs = projected.InitialWindows;
+                                renderedVersion = next.Version;
+                            }
                         }
                     }
                     catch (Exception)
                     {
                         // A partial view could otherwise look current after a paint failure.
                         renderFailed = true;
-                        feed.Stop();
+                        feed?.Stop();
                         gtk_main_quit();
                     }
                     return 1;
                 };
                 timerId = g_timeout_add(50, timer, 0);
                 if (timerId == 0) throw new InvalidOperationException("GTK could not start its local projection timer.");
-                feed.Start();
+                feed?.Start();
             }
             gtk_main();
         }
@@ -141,7 +169,7 @@ internal static class GtkDesktop
                 gtk_window_present(existing.Handle);
                 return;
             }
-            var spec = specs.Single(x => x.Role == role);
+            var spec = JevPlayback.Select(specs, role);
             nint window = gtk_window_new(0); // GTK_WINDOW_TOPLEVEL, not transient or user-positioned.
             if (window == 0) throw new InvalidOperationException("GTK failed to create the requested top-level.");
             nint label = spec.Scrollable ? 0 : gtk_label_new(spec.Body); // Plain UTF-8 text, not markup.
@@ -194,7 +222,14 @@ internal static class GtkDesktop
                 gtk_label_set_xalign(label, 0);
                 gtk_label_set_line_wrap(label, 1);
                 gtk_label_set_selectable(label, 1);
-                gtk_box_pack_start(box, label, 1, 1, 0);
+                gtk_box_pack_start(box, label, spec.Jev is null ? 1 : 0, 1, 0);
+                if (spec.Jev is { } data)
+                {
+                    slot.Jev = new(
+                        AddJevGroup(box, data.OptionHeading, data.OptionWeights),
+                        AddJevGroup(box, data.RuleHeading, data.DemoHardRules));
+                    RenderJev(slot, spec);
+                }
             }
             Bind(slot, window, "destroy", () =>
             {
@@ -207,6 +242,53 @@ internal static class GtkDesktop
                 }
             });
             gtk_widget_show_all(window);
+            if (spec.Jev is not null) RenderJev(slot, spec);
+        }
+    }
+
+    private static JevGroup AddJevGroup(nint box, string heading, JevRow[] rows)
+    {
+        nint section = gtk_label_new(heading);
+        if (section == 0) throw new InvalidOperationException("GTK could not create a Jev section.");
+        gtk_label_set_xalign(section, 0);
+        gtk_box_pack_start(box, section, 0, 1, 0);
+        return new(section, rows.Select(row =>
+        {
+            nint text = gtk_label_new("");
+            nint bar = gtk_progress_bar_new();
+            if (text == 0 || bar == 0) throw new InvalidOperationException("GTK could not create a Jev row.");
+            gtk_label_set_xalign(text, 0);
+            gtk_label_set_line_wrap(text, 1);
+            gtk_widget_set_no_show_all(bar, 1);
+            gtk_box_pack_start(box, text, 0, 1, 0);
+            gtk_box_pack_start(box, bar, 0, 1, 0);
+            return new JevWidget(row.Id, text, bar);
+        }).ToArray());
+    }
+
+    private static void RenderJev(NativeSlot slot, NativeWindow spec)
+    {
+        if (slot.Jev is not { } widgets || spec.Jev is not { } data)
+            throw new InvalidOperationException("Missing a stable Jev widget plan.");
+        gtk_label_set_text(slot.Label, spec.Body);
+        gtk_label_set_text(widgets.Options.Heading, data.OptionHeading);
+        gtk_label_set_text(widgets.Rules.Heading, data.RuleHeading);
+        PaintRows(widgets.Options.Rows, data.OptionWeights);
+        PaintRows(widgets.Rules.Rows, data.DemoHardRules);
+    }
+
+    private static void PaintRows(JevWidget[] widgets, JevRow[] rows)
+    {
+        if (widgets.Length != rows.Length) throw new InvalidOperationException("Unexpected Jev row count.");
+        foreach (var (widget, row) in widgets.Zip(rows))
+        {
+            if (widget.Id != row.Id) throw new InvalidOperationException("Unexpected Jev row identity.");
+            gtk_label_set_text(widget.Label, row.Text);
+            gtk_progress_bar_set_fraction(widget.Bar, row.BarFraction ?? 0);
+            gtk_progress_bar_set_text(widget.Bar, row.BarText);
+            gtk_progress_bar_set_show_text(widget.Bar, row.BarVisible ? 1 : 0);
+            if (!row.BarVisible) gtk_widget_hide(widget.Bar);
+            else gtk_widget_show(widget.Bar);
         }
     }
 
@@ -227,7 +309,13 @@ internal static class GtkDesktop
             throw new InvalidOperationException($"GTK could not bind the local {signal} callback.");
     }
 
-    private sealed record NativeSlot(nint Handle, nint Label, List<Signal> Callbacks);
+    private sealed record JevWidget(string Id, nint Label, nint Bar);
+    private sealed record JevGroup(nint Heading, JevWidget[] Rows);
+    private sealed record JevWidgets(JevGroup Options, JevGroup Rules);
+    private sealed record NativeSlot(nint Handle, nint Label, List<Signal> Callbacks)
+    {
+        internal JevWidgets? Jev { get; set; }
+    }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Signal(nint widget, nint data);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Timer(nint data);
 
@@ -261,6 +349,14 @@ internal static class GtkDesktop
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_menu_item_set_submenu(nint item, nint submenu);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_menu_shell_append(nint menu, nint child);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_show_all(nint widget);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_set_no_show_all(nint widget, int value);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_show(nint widget);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_hide(nint widget);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_progress_bar_new();
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_progress_bar_set_fraction(nint bar, double value);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_progress_bar_set_text(nint bar,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string text);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_progress_bar_set_show_text(nint bar, int show);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_main();
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern uint gtk_main_level();
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_main_quit();

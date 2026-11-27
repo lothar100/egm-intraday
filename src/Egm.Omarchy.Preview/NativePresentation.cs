@@ -1,12 +1,14 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 using Egm.Snapshot;
+using Egm.Omarchy.Preview;
 
 internal sealed record PresentedCursor(string Status, string? RunId, string? Epoch, int? Revision, string? SnapshotSha256);
 internal sealed record DesktopProjection(string SelectedRunId, PresentedCursor Cursor, PaperProjection? State);
 internal sealed record NativeWindow(string Role, string Title, int Width, int Height, string Body,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Scrollable = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MenuLabel = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MenuLabel = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JevWindowData? Jev = null);
 internal sealed record NativeWindowPlan(int SchemaVersion, string Kind, string SelectedRunId, PresentedCursor Cursor,
     bool ControlsAvailable, NativeWindow[] InitialWindows);
 

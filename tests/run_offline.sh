@@ -56,6 +56,7 @@ suite=(
     verify_observer_detach
     verify_dot_restart_view
     verify_native_projection
+    verify_jev_playback
     verify_native_stream
     verify_native_reattach
     verify_native_restart
@@ -133,6 +134,7 @@ for tester in "${suite[@]}"; do
         verify_dot_restart_view) python3 "tests/$tester.py" "$dll" "$preview" "$d";;
         verify_native_projection) python3 "tests/$tester.py" "$preview" "$d/omarchy-trace.json" \
             "$d/omarchy-native-plan.json" "$dest/gtk-symbols.json";;
+        verify_jev_playback) python3 "tests/$tester.py" "$preview" "$d/omarchy-trace.json" "$d/jev-playback.json";;
         verify_native_stream) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-stream.json";;
         verify_native_reattach) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-reattach.json";;
         verify_native_restart) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-restart.json";;

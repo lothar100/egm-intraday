@@ -3,6 +3,9 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
+bool gtkJev = args is ["--gtk", _, "--synthetic-jev"];
+bool jevPlan = args is ["--native-jev-playback-plan", _];
+bool jevProbe = args is ["--gtk-jev-probe"];
 bool streamMode = args is ["--snapshot-stream", _];
 bool recordMode = args is ["--historical-snapshot-record", _, _];
 bool nativePlan = args is ["--native-plan", _];
@@ -31,7 +34,7 @@ bool wholeArchivePlan = args is ["--native-paper-archive-plan", _, "--manifest-s
 bool wholeArchiveGtk = args is ["--gtk-paper-archive", _, "--manifest-sha256", _];
 bool archiveNativePlan = args is ["--native-paper-recap-plan", _, "--sha256", _];
 bool archiveGtk = args is ["--gtk-paper-recap", _, "--sha256", _];
-if (!recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
+if (!gtkJev && !jevPlan && !jevProbe && !recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
     !archiveNativePlan && !archiveGtk && !wholeArchive && !compareArchives && !wholeArchivePlan && !wholeArchiveGtk &&
     (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
@@ -39,6 +42,8 @@ if (!recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode 
     Console.Error.WriteLine("       Egm.Omarchy.Preview --historical-snapshot-record <selected-run-id> <pinned-epoch>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --snapshot-stream <selected-run-id>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-plan|--gtk <local-trace.json>");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk <local-trace.json> --synthetic-jev");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --native-jev-playback-plan <local-trace.json> | --gtk-jev-probe");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-stream-plan|--gtk-stream <selected-run-id>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-local-reattach|--native-reattach-plan <selected-run-id> <pinned-epoch> <initial-read-fd> <replacement-read-fd>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-local-restart|--native-restart-plan <run-id> <old-epoch> <new-epoch> <old-snapshot-sha256> <initial-read-fd> <replacement-read-fd>");
@@ -95,6 +100,24 @@ try
         var plan = ArchivedPaperWindows.Build(ArchivedPaperPresentation.Read(args[1], args[3]), args[3]);
         if (archiveGtk) return GtkDesktop.Run(plan.InitialWindows);
         Preview.Emit(plan, Console.OpenStandardOutput());
+        return 0;
+    }
+    if (jevProbe)
+    {
+        Preview.Emit(GtkDesktop.Probe(includeJev: true), Console.OpenStandardOutput());
+        return 0;
+    }
+    if (gtkJev || jevPlan)
+    {
+        if (gtkJev && !GtkDesktop.HasDisplayEnvironment())
+        {
+            Console.Error.WriteLine("Native GTK needs a local Linux Wayland display; no GTK initialization was attempted.");
+            return 3;
+        }
+        _ = Preview.ParseTrace(args[1], out var fixture);
+        var plan = NativePresentation.Build(fixture);
+        if (gtkJev) return GtkDesktop.RunJev(plan.InitialWindows);
+        Preview.Emit(Preview.PlanJev(plan.InitialWindows), Console.OpenStandardOutput());
         return 0;
     }
     if (recordMode)
@@ -266,6 +289,21 @@ internal static class Preview
         {
             if (option == "--release-check") Thread.Sleep(TimeSpan.FromSeconds(4));
         }
+    }
+
+    internal static object PlanJev(NativeWindow[] baseline)
+    {
+        var state = JevPlayback.Initial;
+        return new
+        {
+            schemaVersion = 1, kind = "omarchySyntheticJevPlaybackPlan", tickMs = JevPlayback.TickMs, initialWindows = state.WithWindow(baseline),
+            updates = new long[] { 0, 799, 800, 700, 5000, 5000, 5799, 5800, 6600, 7400, 8199, 8200, 10000 }.Select(t =>
+            {
+                state = state.Step(t);
+                var windows = state.WithWindow(baseline);
+                return new { elapsedMs = t, reopenedJev = JevPlayback.Select(windows, JevPlayback.Role), windows };
+            }).ToArray()
+        };
     }
 
     internal static int ReadRestartPlan(NativeReattachFeed feed, string successorEpoch, Stream stdout, bool paced)
