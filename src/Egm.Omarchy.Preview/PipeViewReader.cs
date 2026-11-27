@@ -7,6 +7,8 @@ internal sealed class PipeViewReader
 {
     private readonly Stream input;
     private readonly string? pinnedEpoch;
+    private readonly bool strictRevisions;
+    private SnapshotFrame? requiredPredecessor;
     internal SnapshotView View { get; }
     internal string Run { get; }
     internal string? EndReason { get; private set; }
@@ -18,11 +20,14 @@ internal sealed class PipeViewReader
     internal bool Success => Complete && EndReason == "endOfStream";
     internal DesktopProjection Projection => new(Run, Preview.Cursor(View), View.Current?.Snapshot.State);
 
-    internal PipeViewReader(string run, Stream input, SnapshotView? view = null, string? pinnedEpoch = null)
+    internal PipeViewReader(string run, Stream input, SnapshotView? view = null, string? pinnedEpoch = null,
+        bool strictRevisions = false, SnapshotFrame? requiredPredecessor = null)
     {
         Run = run;
         this.input = input;
         this.pinnedEpoch = pinnedEpoch;
+        this.strictRevisions = strictRevisions;
+        this.requiredPredecessor = requiredPredecessor;
         View = view ?? new();
         View.Attach(run);
     }
@@ -47,6 +52,18 @@ internal sealed class PipeViewReader
                 { return End("invalid"); }
                 if (decoded.Snapshot.RunId != Run || decoded.Snapshot.Epoch != pinnedEpoch)
                     return End("resetRequired");
+                if (requiredPredecessor is { } prior)
+                {
+                    // The new epoch alone cannot authorize changing or rolling back the
+                    // displayed state. Compare the entire decoded value except its epoch.
+                    if ((decoded.Snapshot with { Epoch = prior.Snapshot.Epoch }) != prior.Snapshot)
+                        return End("restartContinuityMismatch");
+                    requiredPredecessor = null;
+                }
+                if (strictRevisions && View.Current is { } current &&
+                    current.Snapshot.Epoch == decoded.Snapshot.Epoch &&
+                    decoded.Snapshot.Revision < current.Snapshot.Revision)
+                    return End("olderRevision");
                 // An identical cached snapshot is not proof the replacement reader has advanced.
                 // Keep stale status until a strictly newer validated fixture frame.
                 if (View.Stale && View.Current?.SnapshotSha256 == decoded.SnapshotSha256)

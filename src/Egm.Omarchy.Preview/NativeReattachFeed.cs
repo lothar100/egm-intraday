@@ -9,26 +9,36 @@ internal interface INativeFeed
     void Stop();
 }
 
+internal sealed record RestartAttachment(string SuccessorEpoch, string PredecessorDigest);
+
 internal sealed class NativeReattachFeed : INativeFeed, IDisposable
 {
     private readonly object gate = new();
     private readonly SnapshotView cursor = new();
     private readonly CancellationTokenSource cancellation = new();
     private readonly string run, epoch;
+    private readonly RestartAttachment? restart;
     private LocalReattachPipe? initial, replacement;
     private NativeFeedUpdate latest;
     private int generation;
     private bool stopped, workerActive;
 
-    internal NativeReattachFeed(string run, string epoch, int initialFd, int replacementFd)
+    internal NativeReattachFeed(string run, string epoch, int initialFd, int replacementFd, RestartAttachment? restart = null)
     {
         if (!SnapshotCodec.IsDigest(run) || !SnapshotCodec.IsId(epoch))
             throw new InvalidDataException("Select a pinned run digest and authority epoch.");
+        if (restart is not null &&
+            (!SnapshotCodec.IsId(restart.SuccessorEpoch) || restart.SuccessorEpoch == epoch ||
+             !SnapshotCodec.IsDigest(restart.PredecessorDigest)))
+            throw new InvalidDataException("Select a distinct successor epoch and the trusted predecessor snapshot digest.");
+        this.restart = restart;
         this.run = run;
         this.epoch = epoch;
         (initial, replacement) = LocalReattachPipe.Open(initialFd, replacementFd, cancellation.Token);
         latest = new(0, 0, false, null, new(run, new("noSnapshot", null, null, null, null), null));
     }
+
+    internal string ReattachLabel => restart is null ? "Reattach read-only input" : "Attach pinned restart";
 
     public NativeFeedUpdate Latest { get { lock (gate) return latest; } }
 
@@ -54,7 +64,7 @@ internal sealed class NativeReattachFeed : INativeFeed, IDisposable
         {
             armed = null;
             if ((expectedVersion is not null && expectedVersion != latest.Version) || stopped || workerActive || generation != 1 || replacement is null ||
-                latest.EndReason != "endOfStream" || latest.Projection.State is null)
+                latest.EndReason != "endOfStream" || !UsablePredecessor(cursor.Current))
                 return false;
             stream = replacement;
             replacement = null;
@@ -67,6 +77,11 @@ internal sealed class NativeReattachFeed : INativeFeed, IDisposable
         Launch(stream, ticket);
         return true;
     }
+
+    private bool UsablePredecessor(SnapshotFrame? value) =>
+        value is not null && (restart is null ||
+            (value.Snapshot.Epoch == epoch && !value.Snapshot.State.Complete &&
+             value.SnapshotSha256 == restart.PredecessorDigest));
 
     // Gate required. Only a terminal worker allows a second generation to be created.
     private int PrepareWorker()
@@ -155,7 +170,9 @@ internal sealed class NativeReattachFeed : INativeFeed, IDisposable
             lock (gate)
             {
                 if (stopped || ticket != generation) return;
-                reader = new PipeViewReader(run, stream, cursor, epoch);
+                string selectedEpoch = ticket == 2 && restart is not null ? restart.SuccessorEpoch : epoch;
+                SnapshotFrame? predecessor = ticket == 2 && restart is not null ? cursor.Current : null;
+                reader = new PipeViewReader(run, stream, cursor, selectedEpoch, restart is not null, predecessor);
             }
             while (true)
             {
@@ -183,7 +200,7 @@ internal sealed class NativeReattachFeed : INativeFeed, IDisposable
             lock (gate)
             {
                 if (!stopped && ticket == generation && ticket == 1 &&
-                    (failure is not null || reader is null || reader.EndReason != "endOfStream" || reader.Projection.State is null))
+                    (failure is not null || reader is null || reader.EndReason != "endOfStream" || !UsablePredecessor(cursor.Current)))
                 {
                     unusable = replacement;
                     replacement = null;

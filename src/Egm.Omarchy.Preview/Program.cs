@@ -11,9 +11,14 @@ bool nativeStreamPlan = args is ["--native-stream-plan", _] or ["--native-stream
 bool gtkReattach = args is ["--gtk-local-reattach", _, _, _, _];
 bool reattachPlan = args is ["--native-reattach-plan", _, _, _, _] or
     ["--native-reattach-plan", _, _, _, _, "--no-attach" or "--close-check" or "--release-check"];
+bool gtkRestart = args is ["--gtk-local-restart", _, _, _, _, _, _];
+bool restartPlan = args is ["--native-restart-plan", _, _, _, _, _, _] or
+    ["--native-restart-plan", _, _, _, _, _, _, "--paced"];
+bool restartMode = gtkRestart || restartPlan;
 // Invalid shapes in the opt-in mode may have a protocol pipe wired to stdio.
 // No usage or other diagnostic is emitted before that contract is verified.
-if (args.Length > 0 && (args[0] is "--gtk-local-reattach" or "--native-reattach-plan") && !gtkReattach && !reattachPlan)
+if (args.Length > 0 && (args[0] is "--gtk-local-reattach" or "--native-reattach-plan" or "--gtk-local-restart" or "--native-restart-plan") &&
+    !gtkReattach && !reattachPlan && !restartMode)
     return 1;
 bool nativeProbe = args is ["--gtk-probe"] or ["--gtk-paper-archive-probe"];
 bool paperRecap = args is ["--paper-recap", _, "--sha256", _];
@@ -25,7 +30,7 @@ bool wholeArchivePlan = args is ["--native-paper-archive-plan", _, "--manifest-s
 bool wholeArchiveGtk = args is ["--gtk-paper-archive", _, "--manifest-sha256", _];
 bool archiveNativePlan = args is ["--native-paper-recap-plan", _, "--sha256", _];
 bool archiveGtk = args is ["--gtk-paper-recap", _, "--sha256", _];
-if (!gtkReattach && !reattachPlan && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
+if (!gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
     !archiveNativePlan && !archiveGtk && !wholeArchive && !compareArchives && !wholeArchivePlan && !wholeArchiveGtk &&
     (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
@@ -34,6 +39,7 @@ if (!gtkReattach && !reattachPlan && !streamMode && !nativePlan && !nativeRun &&
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-plan|--gtk <local-trace.json>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --native-stream-plan|--gtk-stream <selected-run-id>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-local-reattach|--native-reattach-plan <selected-run-id> <pinned-epoch> <initial-read-fd> <replacement-read-fd>");
+    Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-local-restart|--native-restart-plan <run-id> <old-epoch> <new-epoch> <old-snapshot-sha256> <initial-read-fd> <replacement-read-fd>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-probe|--gtk-paper-archive-probe");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --paper-recap <local-recap.json> --sha256 <expected-digest>");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --paper-archive <local-archive-dir> --manifest-sha256 <expected-digest>");
@@ -97,22 +103,24 @@ try
         Preview.Emit(GtkDesktop.Probe(includeScrollable: args[0] == "--gtk-paper-archive-probe"), Console.OpenStandardOutput());
         return 0;
     }
-    if (gtkReattach || reattachPlan)
+    if (gtkReattach || reattachPlan || restartMode)
     {
-        if (!int.TryParse(args[3], NumberStyles.None, CultureInfo.InvariantCulture, out int initialFd) ||
-            !int.TryParse(args[4], NumberStyles.None, CultureInfo.InvariantCulture, out int replacementFd))
+        int fdOffset = restartMode ? 5 : 3;
+        if (!int.TryParse(args[fdOffset], NumberStyles.None, CultureInfo.InvariantCulture, out int initialFd) ||
+            !int.TryParse(args[fdOffset + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int replacementFd))
             return 1;
         NativeReattachFeed feed;
-        try { feed = new(args[1], args[2], initialFd, replacementFd); }
+        try { feed = new(args[1], args[2], initialFd, replacementFd, restartMode ? new(args[3], args[4]) : null); }
         catch (Exception) { return 1; } // No stdio diagnostics before the input ownership contract is proven.
         using var ownedFeed = feed;
-        if (gtkReattach && !GtkDesktop.HasDisplayEnvironment())
+        if ((gtkReattach || gtkRestart) && !GtkDesktop.HasDisplayEnvironment())
         {
             Console.Error.WriteLine("Native GTK needs a local Linux Wayland display; no GTK initialization was attempted.");
             return 3;
         }
-        return gtkReattach
-            ? GtkDesktop.Run(NativePresentation.Build(feed.Latest.Projection), feed)
+        if (gtkReattach || gtkRestart) return GtkDesktop.Run(NativePresentation.Build(feed.Latest.Projection), feed);
+        return restartPlan
+            ? Preview.ReadRestartPlan(feed, args[3], Console.OpenStandardOutput(), args.Length == 8)
             : Preview.ReadReattachPlan(feed, Console.OpenStandardOutput(), args.Length == 6 ? args[5] : null);
     }
     if (nativeRun || nativePlan || nativeStream)
@@ -241,6 +249,47 @@ internal static class Preview
         {
             if (option == "--release-check") Thread.Sleep(TimeSpan.FromSeconds(4));
         }
+    }
+
+    internal static int ReadRestartPlan(NativeReattachFeed feed, string successorEpoch, Stream stdout, bool paced)
+    {
+        void Report(string stage, NativeFeedUpdate value, bool? refused = null, bool? observedComplete = null)
+        {
+            Emit(new { stage, value, refused, observedComplete, authorityOutcome = "notObserved",
+                plan = NativePresentation.Build(value.Projection, value.EndReason) }, stdout);
+            stdout.Flush();
+        }
+
+        bool Successor(NativeFeedUpdate value) => value.Projection.Cursor.Epoch == successorEpoch;
+        feed.Start();
+        var waiting = feed.WaitFor(u => u.ReadPending || u.EndReason is not null);
+        Report("initial", waiting, waiting.EndReason is null ? !feed.TryReattach(out _, waiting.Version) : null);
+        var old = feed.WaitFor(u => u.EndReason is not null, idle: true);
+        Report("predecessorEnd", old);
+        if (!feed.TryReattach(out var armed))
+        {
+            Report("notArmed", old, true, false);
+            return 1;
+        }
+        Report("armed", armed!, !feed.TryReattach(out _));
+        int oldRevision = old.Projection.Cursor.Revision!.Value;
+
+        if (paced)
+        {
+            // The harness leaves both writers idle at the frame boundaries to
+            // observe the actual immutable mailbox and the same four view models.
+            var continuity = feed.WaitFor(u => u.EndReason is not null || (Successor(u) && u.ReadPending));
+            Report("continuity", continuity);
+            var advancement = feed.WaitFor(u => u.EndReason is not null ||
+                (Successor(u) && u.ReadPending && u.Projection.Cursor.Revision > oldRevision));
+            Report("advancement", advancement);
+        }
+        var terminal = feed.WaitFor(u => u.EndReason is not null, idle: true);
+        bool complete = Successor(terminal) && terminal.EndReason == "endOfStream" &&
+                        terminal.Projection.State is { Complete: true };
+        Report("terminal", terminal, observedComplete: complete);
+        // Viewer verification cannot observe the writer's exit status or risk receipt.
+        return complete ? 0 : 1;
     }
 
     private sealed record NativePlanStep(int FramesRead, NativeWindowPlan Plan);

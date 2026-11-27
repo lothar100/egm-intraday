@@ -171,7 +171,7 @@ internal static class GtkDesktop
             }
             if (feed is NativeReattachFeed reattach)
             {
-                nint reconnect = gtk_menu_item_new_with_label("Reattach read-only input");
+                nint reconnect = gtk_menu_item_new_with_label(reattach.ReattachLabel);
                 gtk_menu_shell_append(menu, reconnect);
                 Bind(slot, reconnect, "activate", () => reattach.TryReattach(out _));
             }
