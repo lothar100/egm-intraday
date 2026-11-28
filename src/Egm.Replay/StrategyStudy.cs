@@ -6,7 +6,7 @@ namespace Egm.Replay;
 internal sealed record StudyInput(int SchemaVersion, StudySession?[] Sessions);
 internal sealed record StudySession(string Id, string Split, DateTimeOffset StartAtUtc, JsonElement[] Quotes);
 
-internal enum StrategyProjection { Study, ExitAudit, Matched }
+internal enum StrategyProjection { Study, ExitAudit, Matched, Selector }
 
 internal static partial class StrategyStudy
 {
@@ -22,7 +22,7 @@ internal static partial class StrategyStudy
 
     internal static void Write(string path, Stream output, StrategyProjection projection)
     {
-        bool explainExits = projection != StrategyProjection.Study;
+        bool explainExits = projection is StrategyProjection.ExitAudit or StrategyProjection.Matched;
         var bytes = PaperScenario.ReadBounded(path, "studyByteLimit");
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
         var input = document.RootElement.Deserialize<StudyInput>(QuoteReplayReader.Json);
@@ -31,6 +31,7 @@ internal static partial class StrategyStudy
         var sessions = new List<SessionResult>(input.Sessions.Length);
         var exitSessions = projection == StrategyProjection.ExitAudit ? new List<ExitSession>(input.Sessions.Length) : null;
         var matchedSessions = projection == StrategyProjection.Matched ? new List<MatchedSession>(input.Sessions.Length) : null;
+        var selectorSessions = projection == StrategyProjection.Selector ? new List<SelectorSession>(input.Sessions.Length) : null;
         var ids = new HashSet<string>(StringComparer.Ordinal);
         DateTimeOffset? previousEnd = null;
         bool sawDev = false, sawEval = false;
@@ -53,6 +54,7 @@ internal static partial class StrategyStudy
             var end = session.StartAtUtc.AddSeconds(15);
             previousEnd = end;
             var audits = ReadSession(session, end);
+            var decision = selectorSessions is null ? null : SelectBeforeIntent(session.StartAtUtc, audits);
             var exitArms = explainExits ? new List<ExitArm>(Arms.Length) : null;
             var arms = new ArmResult[Arms.Length];
             for (int j = 0; j < Arms.Length; ++j)
@@ -65,6 +67,7 @@ internal static partial class StrategyStudy
             var sessionResult = new SessionResult(session.Id, session.Split, session.StartAtUtc, end, audits.Length,
                 audits.Count(q => q.EntryDataReady), arms);
             sessions.Add(sessionResult);
+            if (decision is not null) selectorSessions!.Add(ScoreSession(sessionResult, decision));
             if (exitSessions is not null)
                 exitSessions.Add(new(session.Id, session.Split, session.StartAtUtc, end, exitArms!.ToArray()));
             if (matchedSessions is not null)
@@ -86,6 +89,7 @@ internal static partial class StrategyStudy
                 inputSha256, syntheticOnly = true, quoteAgeMs = QuoteAgeMs, feePerFill = Fee, slippagePerFill = Slippage,
                 sessions = exitSessions
             },
+            StrategyProjection.Selector => SelectorReport(inputSha256, selectorSessions!),
             StrategyProjection.Matched => Matched(inputSha256, matchedSessions!),
             _ => new
             {

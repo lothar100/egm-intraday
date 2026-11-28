@@ -137,6 +137,8 @@ Run `strategy-exit-audit` with the same manifest to see which observed rows allo
 
 Run `strategy-matched-report` to compare the same session across arms, see their first different recorded event, and withhold a complete comparison when any paired window remains open. The [matched evidence](egm/strategy-matched-report.md) separates booked cash, unresolved exposure and hypothetical marks. It does not rank strategies or import scripted paper archives.
 
+Run `strategy-selector-report` on either synthetic strategy manifest to see which receipts the selector used, the arm it chose, and how that outcome compares to all three constant choices. The [causal selector guide](egm/strategy-selector.md) explains the cutoff, input hashes and why an open position has no resolved net.
+
 ### Check a local quote capture for replay readiness
 
 ```sh

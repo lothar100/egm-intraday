@@ -1,0 +1,22 @@
+# Causal synthetic strategy selector
+
+`strategy-selector-report` routes **one independent paper session** to one of three existing arms. It exposes both the decision's actual inputs and the outcome, so they can be checked separately. The policy is an arbitrary frozen teaching example, not Jev, a trained selector, a strategy recommendation, or evidence of trading edge. Both fixture splits are regression data; neither is a blinded holdout.
+
+With the offline Release build:
+
+```sh
+dotnet "$dll" strategy-selector-report fixtures/synthetic-strategy-study-v1.json
+dotnet "$dll" strategy-selector-report fixtures/synthetic-strategy-exit-stress-v1.json
+```
+
+**When the decision happens.** The as-of time is the final 100 ns tick strictly **before +2 seconds**. Include only received rows with session-relative receipt offset below 20,000,000 ticks. Include all tied receipts before the cutoff in file order, and no tied receipts at the cutoff even when the source events are older. A session can start without any observations by this point. The existing [execution protocol](strategy-comparison.md) can first create an intent at +2 seconds inclusive; it still consumes the entire ordered stream from the start, so trailing history is not reset on selection. The input manifest must validate as a whole before a report is emitted. An invalid future row can reject the report; valid future prices and execution outcomes cannot change the earlier decision.
+
+**Exactly what the selector sees.** The pure policy receives only the ordered array of `receiptOffsetTicks`, `ready` (from the streaming 250 ms gate), and `bidCents` (integer, or null on every blocked row). No paths, session IDs, split labels, absolute dates, full fixture hash, marks, future quotes, or outcomes. No state crosses sessions. If the two immediately preceding rows are both ready, rising bid selects `trailingBid`, an equal bid selects `fixedEntry`; all other cases select `noTrade`. A blocked row cannot be skipped. The choice is made once, before simulations are scored, with no tuning, retries, randomness or ranking.
+
+**Reproducing the hashes.** The observation hash covers UTF-8 compact JSON of the array with the above property order, integer numbers, lowercase booleans, explicit `null`, no whitespace/BOM/newline. For an empty input, SHA-256 of `[]` is `4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945`. The report itself ends in one LF. The top-level `inputSha256` identifies raw manifest bytes; `protocolSha256` identifies the frozen execution rules; `policySha256` is SHA-256 of the literal UTF-8 `policyContract` string with no trailing newline. These hashes are provenance, not decision features.
+
+**How outcomes are scored.** Only the scorer sees outcomes. It looks up exactly one result by arm in that same session. `outcome` is the unmodified selected `strategy-study` arm record; the three `controls` are the unmodified results for always-noTrade, always-fixedEntry and always-trailingBid. They share the same receipts, gates, costs, intent/fill timing and position cap, not a second broker. Split summaries separate attempts, fills, paid costs, abstention and remaining exposure. Each comparison is selected net minus that constant control's net, and is null if either side remains open (even when both select the same arm). A resolved-only subtotal is accompanied by its denominator and omitted session IDs; the complete total is withheld if any session is unresolved. Independent sessions do not form an equity curve.
+
+**Read a concrete case.** The three stress reopenings expose identical pre-decision observations: ready bids of 10000 cents at tick 0 and 10002 at tick 10000000. All choose trailingBid. Moving the final reopening receipt from one tick before the exit deadline to exactly the deadline, then one tick after, yields resolved net +0.06, +0.06, then null. The late case retains one unit; its +0.06 hypothetical mark is not booked cash or a reward. In the original six sessions the mechanical rule happens to select trailingBid throughout. The regression suite separately changes just an early price to demonstrate the fixed-entry and abstention routes.
+
+The strict offline suite includes both fixture reports, independent recomputation of input hashes and matched denominators, full-field arm equality against the original CLI, cutoff/tie/gate mutations, and a test-only deliberately leaked receipt as a sensitivity control. No market data, external model, dependency installation, broker, training or funds are needed.

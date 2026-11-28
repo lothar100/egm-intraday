@@ -18,6 +18,7 @@ const string resumeUsage = "Usage: Egm.Replay risk-resume <quotes> --scenario <s
 const string drainUsage = "Usage: Egm.Replay drain-rehearsal <quotes> --scenario <scenario> --policy <policy> --after-actions <nonnegative integer> --max-quote-age-ms <positive integer>";
 const string studyUsage = "Usage: Egm.Replay strategy-study <synthetic-session-manifest.json>";
 const string exitAuditUsage = "Usage: Egm.Replay strategy-exit-audit <synthetic-session-manifest.json>";
+const string selectorUsage = "Usage: Egm.Replay strategy-selector-report <synthetic-session-manifest.json>";
 const string matchedUsage = "Usage: Egm.Replay strategy-matched-report <synthetic-session-manifest.json>";
 const string captureUsage = "Usage: Egm.Replay capture-readiness <local-capture.json> --max-quote-age-ms <positive integer>";
 const string reconnectUsage = "Usage: Egm.Replay reconnect-rehearsal <pre.json> <post.json> --boundary-at-utc <UTC> --max-quote-age-ms <positive integer>";
@@ -58,10 +59,11 @@ if (args is ["--help"])
     return 0;
 }
 
-if (args is ["strategy-study", _] || args.FirstOrDefault() is "strategy-exit-audit" or "strategy-matched-report")
+if (args is ["strategy-study", _] || args.FirstOrDefault() is "strategy-exit-audit" or "strategy-matched-report" or "strategy-selector-report")
 {
     var (projection, title, help) = args[0] switch
     {
+        "strategy-selector-report" => (StrategyProjection.Selector, "Strategy selector report", selectorUsage),
         "strategy-matched-report" => (StrategyProjection.Matched, "Strategy matched report", matchedUsage),
         "strategy-exit-audit" => (StrategyProjection.ExitAudit, "Strategy exit audit", exitAuditUsage),
         _ => (StrategyProjection.Study, "Strategy study", studyUsage)

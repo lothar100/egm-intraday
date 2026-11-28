@@ -39,7 +39,7 @@ exe=src/Egm.Replay/Egm.Replay.csproj
 preview_project=src/Egm.Omarchy.Preview/Egm.Omarchy.Preview.csproj
 suite=(
     verify_quotes verify_paper verify_cash_report verify_ledger verify_risk_rehearsal verify_risk_exposure_audit
-    verify_quote_tokens verify_risk_restart verify_drain verify_strategy_study verify_strategy_exit_audit verify_strategy_matched
+    verify_quote_tokens verify_risk_restart verify_drain verify_strategy_study verify_strategy_exit_audit verify_strategy_matched verify_strategy_selector
     verify_evaluation_packet
     verify_capture_readiness verify_reconnect
     verify_snapshot_bridge
@@ -125,7 +125,7 @@ for tester in "${suite[@]}"; do
     case "$tester" in
         verify_quotes) python3 "tests/$tester.py" "$dll" "$dest/quote-cases";;
         verify_paper) python3 "tests/$tester.py" "$dll" "$d/paper.jsonl";;
-        verify_risk_exposure_audit|verify_strategy_exit_audit|verify_strategy_matched|verify_evaluation_packet) python3 "tests/$tester.py" "$dll" "$d";;
+        verify_risk_exposure_audit|verify_strategy_exit_audit|verify_strategy_matched|verify_strategy_selector|verify_evaluation_packet) python3 "tests/$tester.py" "$dll" "$d";;
         verify_dot_publication_crash) python3 "tests/$tester.py" "$dll" "$d";;
         verify_omarchy_preview) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-preview.json";;
         verify_archived_paper_recap) python3 "tests/$tester.py" "$dll" "$preview" "$d";;
