@@ -98,6 +98,28 @@ if (args.FirstOrDefault() == "probability-receipt-rehearsal" && args is not [_, 
     }
 }
 
+const string barrierLabelUsage = "Usage: Egm.Replay synthetic-barrier-labels <synthetic-study.json> <barrier-plan.json>";
+
+if (args.FirstOrDefault() == "synthetic-barrier-labels" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var studyPath, var barrierPlan])
+    {
+        Console.Error.WriteLine(barrierLabelUsage);
+        return 2;
+    }
+    try
+    {
+        StrategyStudy.Write(studyPath, Console.OpenStandardOutput(), StrategyProjection.BarrierLabels, barrierPlan);
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic barrier labels failed: {error.Message}");
+        return 1;
+    }
+}
+
 if (args.Length != 3 && args.FirstOrDefault() == "recorded-quote-receipt")
 {
     if (args is not [_, var chartQuotes, "--max-quote-age-ms", var chartAge] ||

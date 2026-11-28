@@ -6,7 +6,7 @@ namespace Egm.Replay;
 internal sealed record StudyInput(int SchemaVersion, StudySession?[] Sessions);
 internal sealed record StudySession(string Id, string Split, DateTimeOffset StartAtUtc, JsonElement[] Quotes);
 
-internal enum StrategyProjection { Study, ExitAudit, Matched, Selector }
+internal enum StrategyProjection { Study, ExitAudit, Matched, Selector, BarrierLabels }
 
 internal static partial class StrategyStudy
 {
@@ -20,7 +20,7 @@ internal static partial class StrategyStudy
     private const int ExitReceiptWindowSeconds = 3;
     private static readonly string[] Arms = ["noTrade", "fixedEntry", "trailingBid"];
 
-    internal static void Write(string path, Stream output, StrategyProjection projection)
+    internal static void Write(string path, Stream output, StrategyProjection projection, string? barrierPlanPath = null)
     {
         bool explainExits = projection is StrategyProjection.ExitAudit or StrategyProjection.Matched;
         var bytes = PaperScenario.ReadBounded(path, "studyByteLimit");
@@ -28,6 +28,9 @@ internal static partial class StrategyStudy
         var input = document.RootElement.Deserialize<StudyInput>(QuoteReplayReader.Json);
         if (input is not { SchemaVersion: 1, Sessions.Length: >= 2 and <= 32 })
             throw new InvalidDataException("Expected study schemaVersion 1 and 2 to 32 sessions.");
+        var barrierPlan = projection == StrategyProjection.BarrierLabels
+            ? ReadBarrierPlan(barrierPlanPath!, bytes, input.Sessions.Length) : null;
+        var barrierSessions = barrierPlan is null ? null : new List<LabelResult>(input.Sessions.Length);
         var sessions = new List<SessionResult>(input.Sessions.Length);
         var exitSessions = projection == StrategyProjection.ExitAudit ? new List<ExitSession>(input.Sessions.Length) : null;
         var matchedSessions = projection == StrategyProjection.Matched ? new List<MatchedSession>(input.Sessions.Length) : null;
@@ -54,6 +57,13 @@ internal static partial class StrategyStudy
             var end = session.StartAtUtc.AddSeconds(15);
             previousEnd = end;
             var audits = ReadSession(session, end);
+            if (barrierPlan is not null)
+            {
+                if (!barrierPlan.Cases.TryGetValue(session.Id, out var labelingCase))
+                    throw new InvalidDataException($"Missing barrier plan case: {session.Id}.");
+                barrierSessions!.Add(LabelSession(session, labelingCase, audits));
+                continue;
+            }
             var decision = selectorSessions is null ? null : SelectBeforeIntent(session.StartAtUtc, audits);
             var exitArms = explainExits ? new List<ExitArm>(Arms.Length) : null;
             var arms = new ArmResult[Arms.Length];
@@ -83,6 +93,7 @@ internal static partial class StrategyStudy
         var inputSha256 = Convert.ToHexStringLower(SHA256.HashData(bytes));
         object report = projection switch
         {
+            StrategyProjection.BarrierLabels => Barriers(inputSha256, barrierPlan!, barrierSessions!),
             StrategyProjection.ExitAudit => new
             {
                 schemaVersion = 1, kind = "syntheticStrategyExitAudit", protocol = Protocol, protocolSha256 = ProtocolSha256,

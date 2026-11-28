@@ -147,6 +147,8 @@ The [synthetic account equity rehearsal](egm/account-equity.md) checks projected
 
 Use the [synthetic probability receipt rehearsal](egm/probability-receipt.md) to check the as-of, deadline, identity and numeric validation of captured example responses. It never calls a provider or authorizes a trade.
 
+The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md) reports target, stop or exact-horizon outcomes from clean fixture quotes without using forecasts or simulated fills.
+
 ### Check a local quote capture for replay readiness
 
 ```sh

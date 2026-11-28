@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "protocol": "synthetic-executable-barriers-v1",
+  "inputSha256": "6e789a5af1164e8ac32842225356f690099a4eccf6519e20ddba4ebceb0c33a5",
+  "cases": [
+    {
+      "id": "dev-target",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "dev-stop",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "eval-timeout",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "eval-before-e",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "eval-after-e",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "eval-opposite-tie",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "eval-touch-neutral",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "eval-ambiguous-horizon",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "eval-ambiguous-anchor",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "eval-no-anchor",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "eval-inflight",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "eval-block",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "eval-jump",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "eval-gap",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    },
+    {
+      "id": "eval-unattested",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 59999999
+    },
+    {
+      "id": "eval-post-terminal",
+      "observerResponseOffsetTicks": 20000000,
+      "captureCompleteThroughOffsetTicks": 149999999
+    }
+  ]
+}
