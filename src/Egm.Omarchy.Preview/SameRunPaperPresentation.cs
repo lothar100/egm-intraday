@@ -36,11 +36,15 @@ internal static class SameRunPaperPresentation
         return Candidate(root, matches[0], actionId).Plan;
     }
 
-    internal static SameRunPaperPlaybackPlan ReadPlayback(string path)
+    internal static SameRunPaperPlaybackPlan ReadPlayback(string path, bool quoteClockDetail)
     {
         // One bounded captured artifact for every phase; no per-phase filesystem or engine reads.
         using var doc = Capture(path);
-        var root = doc.RootElement;
+        return BuildPlayback(doc.RootElement, quoteClockDetail);
+    }
+
+    private static SameRunPaperPlaybackPlan BuildPlayback(JsonElement root, bool quoteClockDetail)
+    {
         RequireArtifact(root);
         var candidates = root.GetProperty("candidates");
         const int count = 3;
@@ -49,6 +53,7 @@ internal static class SameRunPaperPresentation
         var frames = ImmutableArray.CreateBuilder<SameRunPaperPlaybackFrame>(count);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         SnapshotFrame? previous = null;
+        QuoteClockWitness? sharedQuote = null;
         foreach (var row in candidates.EnumerateArray())
         {
             string id = Text(row.GetProperty("paperRule"), "actionId");
@@ -62,13 +67,45 @@ internal static class SameRunPaperPresentation
             var window = plan.InitialWindows[0];
             var evidence = window.RecordedForecast!;
             string title = end ? "End of recording · 3/3" : FormattableString.Invariant($"Recorded step {index + 1}/{count}");
+            string body = window.Body;
+            if (quoteClockDetail)
+            {
+                var witness = ReadQuoteClock(row.GetProperty("input").GetProperty("quote"));
+                if (sharedQuote is not null && sharedQuote != witness)
+                    throw new InvalidDataException("Same-run playback candidates do not share the same bound native quote clock.");
+                sharedQuote = witness;
+                body += "\n\n" + witness.Describe();
+            }
             frames.Add(new(index + 1, end, id, before.Snapshot.Revision, before.SnapshotSha256,
                 after.Snapshot.Revision, after.SnapshotSha256, plan.ForecastInputSha256, evidence.EvidenceStatus,
-                evidence.AbstainReason, title + "\n\n" + window.Body, [.. evidence.Rows], window.RecordedNativeRule!));
+                evidence.AbstainReason, title + "\n\n" + body, [.. evidence.Rows], window.RecordedNativeRule!));
         }
         // The report's separate terminal frame is not an extra candidate or cursor in this player.
         return new(1, "omarchySameRunSyntheticPaperPlaybackPlan", true, false, ReportSha, Text(root, "runId"),
             Text(root, "epoch"), 1500, frames.MoveToImmutable());
+    }
+
+    private sealed record QuoteClockWitness(long Line, long Sequence, string Source, string Instrument,
+        long EventTick, long ReceivedTick, string Result, string LineSha256)
+    {
+        internal string Describe()
+        {
+            var source = new DateTimeOffset(EventTick, TimeSpan.Zero);
+            var received = new DateTimeOffset(ReceivedTick, TimeSpan.Zero);
+            return FormattableString.Invariant($"Bound native quote · {Source}/{Instrument} · line {Line}, sequence {Sequence}\nSource event UTC: {source:O}\nNative quote receipt UTC: {received:O}\nSource-to-receipt age: {ReceivedTick - EventTick} ticks (100 ns); recorded quote gate: {Result}.\nThese are recorded quote clocks, not the forecast observer clock or measured provider latency.");
+        }
+    }
+
+    private static QuoteClockWitness ReadQuoteClock(JsonElement quote)
+    {
+        var witness = new QuoteClockWitness(quote.GetProperty("line").GetInt64(), quote.GetProperty("sequence").GetInt64(),
+            Text(quote, "source"), Text(quote, "instrument"), quote.GetProperty("eventTick").GetInt64(),
+            quote.GetProperty("receivedTick").GetInt64(), Text(quote, "result"), Text(quote, "lineSha256"));
+        if (witness.Line <= 0 || witness.Sequence <= 0 || witness.EventTick <= 0 ||
+            witness.ReceivedTick < witness.EventTick || witness.ReceivedTick > DateTimeOffset.MaxValue.UtcTicks ||
+            witness.Result != "ready" || !SnapshotCodec.IsDigest(witness.LineSha256))
+            throw new InvalidDataException("Invalid bound native quote clock evidence for a recorded Ready quote.");
+        return witness;
     }
 
     private static JsonDocument Capture(string path)

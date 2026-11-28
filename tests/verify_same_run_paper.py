@@ -269,7 +269,7 @@ def verifier_refusals(directory, report_file):
     return bad
 
 
-def pull_parity(directory):
+def pull_parity(directory, report):
     config = directory / "no-feed.config"
     config.write_text("<configuration><packageSources><clear /></packageSources><auditSources><clear /></auditSources></configuration>")
     project = root / "tests/hosts/SameRunPaperParity/SameRunPaperParity.csproj"
@@ -294,7 +294,29 @@ def pull_parity(directory):
     tail_policy.write_bytes(compact(dict(json.loads(policy.read_bytes()), quoteSha256=sha(bad_tail.read_bytes()),
                                          scenarioSha256=sha(tail_scenario.read_bytes()))))
     assert run(dll, replay, bad_tail, tail_scenario, tail_policy, "tail-fault").startswith(b"PASS tail-fault: 3")
+    assert run(dll, "--quote-binding", preview, report, "accept") == b"PASS quote binding: accept\n"
+    cases = (
+        ("line", 7, "same candidate and prior frame"),
+        ("receivedTick", None, "same candidate and prior frame"),
+        ("eventTick", None, "same bound native quote clock"),
+        ("eventTick", None, "Invalid bound native quote clock"),
+        ("result", "marketHalted", "Invalid bound native quote clock"),
+    )
+    for i, (field, val, message) in enumerate(cases):
+        data = json.loads(report.read_bytes())
+        candidate = data["candidates"][1]
+        quote = candidate["input"]["quote"]
+        if field == "receivedTick":
+            val = quote[field] - 1
+        if field == "eventTick":
+            val = quote[field] + 1 if i == 2 else quote["receivedTick"] + 1
+        quote[field] = val
+        candidate["inputSha256"] = sha(compact(candidate["input"]))
+        changed = directory / f"below-pin-{i}.json"
+        changed.write_bytes(compact(data))
+        assert run(dll, "--quote-binding", preview, changed, message).startswith(b"PASS quote binding:")
     print("PASS: verified Release parity host sees native published action only; rebound, stale, conflict and terminal agree.")
+    print("PASS: actual detail binding rejects recomputed contradictory candidates below the outer file pin.")
 
 
 def main():
@@ -309,7 +331,7 @@ def main():
         folder = Path(name)
         bad = verifier_refusals(folder, path)
         verify_gtk(path, bad, folder)
-        pull_parity(folder)
+        pull_parity(folder, path)
     print("PASS: same-run prior native frames, immutable context digests, strict forecast cut, rule/forecast independence.")
 
 

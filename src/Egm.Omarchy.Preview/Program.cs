@@ -3,10 +3,11 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
-bool sameRunPlayback = args is ["--native-same-run-paper-playback-plan" or "--gtk-same-run-paper-playback", _];
+bool sameRunPlayback = args is ["--native-same-run-paper-playback-plan" or "--gtk-same-run-paper-playback", _]
+    or ["--native-same-run-paper-playback-plan" or "--gtk-same-run-paper-playback", _, "--quote-clock-detail"];
 if (!sameRunPlayback && args.FirstOrDefault() is "--native-same-run-paper-playback-plan" or "--gtk-same-run-paper-playback")
 {
-    Console.Error.WriteLine("Usage: Egm.Omarchy.Preview --native-same-run-paper-playback-plan|--gtk-same-run-paper-playback <receipt-report.json>");
+    Console.Error.WriteLine("Usage: Egm.Omarchy.Preview --native-same-run-paper-playback-plan|--gtk-same-run-paper-playback <receipt-report.json> [--quote-clock-detail]");
     return 2;
 }
 bool sameRunPaper = args is ["--native-same-run-paper-plan" or "--gtk-same-run-paper", _, _];
@@ -126,7 +127,7 @@ try
 {
     if (sameRunPlayback)
     {
-        var plan = SameRunPaperPresentation.ReadPlayback(args[1]);
+        var plan = SameRunPaperPresentation.ReadPlayback(args[1], args.Length == 3);
         if (args[0] == "--gtk-same-run-paper-playback") return GtkDesktop.RunSameRunPlayback(plan);
         Preview.Emit(plan, Console.OpenStandardOutput());
         return 0;

@@ -1,4 +1,5 @@
 """Match exact headless ordered frames against actual fake-ABI GTK callbacks and lifecycle."""
+from datetime import datetime, timedelta
 from decimal import Decimal
 import hashlib
 import json
@@ -80,6 +81,35 @@ def checked_headless(preview, report):
     return raw, stages
 
 
+def checked_quote_detail(preview, report, defaults):
+    detail = json.loads(run(preview, PLAN, report, "--quote-clock-detail"), parse_float=Decimal)
+    model = json.loads(report.read_bytes())
+    tape = Path(__file__).resolve().parents[1] / "fixtures/synthetic-quotes.jsonl"
+    unique_actions, unique_inputs, unique_priors = set(), set(), set()
+    for view, old, candidate in zip(detail["frames"], defaults, model["candidates"], strict=True):
+        native = candidate["input"]
+        witness = native["quote"]
+        line = tape.read_bytes().splitlines()[witness["line"] - 1]
+        q = json.loads(line)
+        assert witness["lineSha256"] == sha(line) and witness["result"] == "ready"
+        event, received = (datetime.fromisoformat(q[k]) for k in ("eventAtUtc", "receivedAtUtc"))
+        ticks = (received - event) // timedelta(microseconds=1) * 10
+        def utc(t):
+            return t.strftime("%Y-%m-%dT%H:%M:%S.%f") + "0+00:00"
+        suffix = (f'Bound native quote · {q["source"]}/{q["instrument"]} · line {witness["line"]}, sequence {q["sequence"]}\n'
+                  f'Source event UTC: {utc(event)}\nNative quote receipt UTC: {utc(received)}\n'
+                  f'Source-to-receipt age: {ticks} ticks (100 ns); recorded quote gate: ready.\n'
+                  'These are recorded quote clocks, not the forecast observer clock or measured provider latency.')
+        assert dict(view, body=old["body"]) == old and view["body"] == old["body"] + "\n\n" + suffix
+        unique_actions.add(view["actionId"])
+        unique_inputs.add(view["forecastInputSha256"])
+        unique_priors.add(view["priorSnapshotSha256"])
+        distinct_cut = f'Authored cut {native["inputCutoffTick"]}; request {native["requestTick"]};'
+        assert distinct_cut in view["body"]
+    assert len(unique_actions) == len(unique_inputs) == len(unique_priors) == 3
+    return detail["frames"]
+
+
 def fake_environment(compiler, folder, missing_visibility=False):
     folder.mkdir()
     src = Path(__file__).resolve().with_name("fake_same_run_playback_gtk.c")
@@ -137,6 +167,7 @@ def main():
     source = evidence / "synthetic-same-run-paper.json"
     raw, stages = checked_headless(preview, source)
     (evidence / "same-run-paper-playback-plan.json").write_bytes(raw)
+    detailed = checked_quote_detail(preview, source, stages)
     with TemporaryDirectory(prefix="same-run-fake-playback-", dir=evidence.parent) as tmp:
         folder = Path(tmp)
         no_window = dict(os.environ)
@@ -165,6 +196,7 @@ def main():
             env = fake_environment(compiler, folder / "gtk")
             first = run(preview, NATIVE, source, env=env)
             compare_trace(first, stages)
+            compare_trace(run(preview, NATIVE, source, "--quote-clock-detail", env=env), detailed)
             assert run(preview, NATIVE, source, env=env) == first
             copy = folder / "remove captured test copy.json"
             copy.write_bytes(untrusted)

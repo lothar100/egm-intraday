@@ -46,3 +46,11 @@ dotnet "$preview" --gtk-same-run-paper-playback "$receipt"
 The player captures and verifies all three candidate rows from the same exact artifact before opening GTK. Each prior native frame must equal the preceding candidate's after-frame. It uses candidate revisions 0→1, 1→2 and 2→3; the separate completed native engine frame is not a fourth candidate. The authored forecast and separately recorded native rule change together with the chosen row. On the second row all three forecast bars disappear; on the final row the missing rule evaluation has no bar. An exact probability zero remains a real visible zero bar on the first row.
 
 The headless plan prints the full ordered sequence without using a display. An actual fake-GTK process test checks visibility, values, final timer stop, early close, and artifact removal after the first paint. Those checks do not constitute a real Omarchy visual trial. The standalone static previews, default demo, and any existing playback remain unchanged.
+
+Append `--quote-clock-detail` to either playback command to see the already
+bound native quote's source event time, local receipt time, signed age in
+100 ns ticks, and recorded quote-gate result on each frame. The three actions
+share one native quote, but their request identities, prior native frames
+and authored forecast cuts stay separate. This does not re-evaluate a
+freshness threshold, identify a third provider clock, measure provider
+latency, or change either bar. The default playback is unchanged.

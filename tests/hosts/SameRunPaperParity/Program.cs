@@ -1,11 +1,32 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using System.Text.Json;
 using Egm.Snapshot;
 
 static void Require(bool value, string message)
 {
     if (!value) throw new InvalidDataException(message);
+}
+
+// Test only: call the exact playback builder below its production envelope pin.
+if (args is ["--quote-binding", var previewPath, var artifact, var wanted])
+{
+    var preview = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.GetFullPath(previewPath));
+    var type = preview.GetType("Egm.Omarchy.Preview.SameRunPaperPresentation", true)!;
+    var method = type.GetMethod("BuildPlayback", BindingFlags.NonPublic | BindingFlags.Static, null,
+        [typeof(JsonElement), typeof(bool)], null)!;
+    using var doc = JsonDocument.Parse(File.ReadAllBytes(artifact));
+    try
+    {
+        Require(method.Invoke(null, [doc.RootElement, true]) is not null &&
+            wanted == "accept", "Quote binding accepted unexpected evidence.");
+    }
+    catch (TargetInvocationException e) when (wanted != "accept" &&
+        e.InnerException is InvalidDataException && e.InnerException.Message.Contains(wanted, StringComparison.Ordinal))
+    { }
+    Console.WriteLine("PASS quote binding: " + wanted);
+    return;
 }
 
 if (args is not [var dll, var quotes, var scenario, var policy, var expected])
