@@ -52,13 +52,15 @@ if (!archivedQuoteChart && args.FirstOrDefault() is "--native-archived-quote-cha
     Console.Error.WriteLine("Usage: Egm.Omarchy.Preview --native-archived-quote-chart-plan|--gtk-archived-quote-chart <archive-dir> --manifest-sha256 <pin> <quote-receipt> --receipt-sha256 <pin>");
     return 2;
 }
-bool chartGtk = args is ["--gtk-recorded-quotes", _, _, "--sha256", _];
-bool chartPlan = args is ["--native-recorded-quotes-plan", _, _, "--sha256", _];
+bool chartGtk = args is ["--gtk-recorded-quotes", _, _, "--sha256", _]
+    or ["--gtk-recorded-quotes", _, _, "--sha256", _, "--clock", _, "--clock-sha256", _];
+bool chartPlan = args is ["--native-recorded-quotes-plan", _, _, "--sha256", _]
+    or ["--native-recorded-quotes-plan", _, _, "--sha256", _, "--clock", _, "--clock-sha256", _];
 bool chartProbe = args is ["--gtk-recorded-quotes-probe"];
 if (!chartGtk && !chartPlan && !chartProbe && args.FirstOrDefault() is
     "--gtk-recorded-quotes" or "--native-recorded-quotes-plan" or "--gtk-recorded-quotes-probe")
 {
-    Console.Error.WriteLine("Usage: Egm.Omarchy.Preview --native-recorded-quotes-plan|--gtk-recorded-quotes <local-trace.json> <receipt.json> --sha256 <digest>");
+    Console.Error.WriteLine("Usage: Egm.Omarchy.Preview --native-recorded-quotes-plan|--gtk-recorded-quotes <local-trace.json> <receipt.json> --sha256 <digest> [--clock <clock.json> --clock-sha256 <digest>]");
     Console.Error.WriteLine("       Egm.Omarchy.Preview --gtk-recorded-quotes-probe");
     return 2;
 }
@@ -189,7 +191,8 @@ try
     if (chartGtk || chartPlan)
     {
         _ = Preview.ParseTrace(args[1], out var chartFixture);
-        var plan = RecordedQuotePresentation.Load(NativePresentation.Build(chartFixture), args[2], args[4]);
+        var plan = RecordedQuotePresentation.Load(NativePresentation.Build(chartFixture), args[2], args[4],
+            args.Length == 9 ? args[6] : null, args.Length == 9 ? args[8] : null);
         if (chartGtk) return GtkDesktop.Run(plan);
         Preview.Emit(plan, Console.OpenStandardOutput());
         return 0;

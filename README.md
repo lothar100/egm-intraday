@@ -289,3 +289,15 @@ For an authorized **local historical file** handoff, the [MBP-1 sample protocol]
 Robinhood is the current preferred provider for a future quote-only feasibility check. The [Robinhood Crypto API fixture contract and single-attempt rehearsal](egm/robinhood-crypto-quote-fixture.md) test both documented best-price shapes and the fake request, timeout and redirect boundaries. There is no network, signing with live credentials, credential handling, account access or order path. The narrower Crypto API quote scope is distinct from Trading MCP.
 
 The [protected quote relay fixture](egm/protected-quote-relay-fixture.md) separately tests a single-use trigger shared by competing callers and sanitized results from a fixed signed mock quote. Its local SQLite rehearsal also verifies that a committed one-use claim survives a process interruption before signing. These tests use only a public test vector and do not establish a real signer host, cloud-wide claim or provider connection.
+
+#### Optional recorded quote clock
+
+Generate `recorded-quote-clock <quotes.jsonl> --max-quote-age-ms <limit>` with
+the replay executable using the same local tape and age limit as
+`recorded-quote-receipt`. Save the outputs separately and pin the SHA-256 of
+each from the trusted run. Pass `--clock <clock.json> --clock-sha256 <digest>`
+after the existing receipt digest on either recorded-quotes preview command.
+Without this optional sidecar only the original recorded quote chart is available.
+The scrollable evidence shows the signed difference between recorded receipt
+and source event time in 100 ns ticks. It does not measure provider latency
+or supply a provider timestamp that was never recorded.

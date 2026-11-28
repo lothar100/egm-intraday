@@ -30,7 +30,7 @@ const string engineResumeUsage = "Usage: Egm.Replay engine-resume <quotes> --sce
 const string pipeUsage = "Usage: Egm.Replay snapshot-pipe <quotes> --scenario <scenario> --policy <policy> --max-quote-age-ms <positive integer>";
 const string resumePipeUsage = "Usage: Egm.Replay snapshot-resume-pipe <quotes> --scenario <scenario> --policy <policy> --checkpoint <receipt.json> --restart-epoch <id> --max-quote-age-ms <positive integer>";
 
-const string quoteChartUsage = "Usage: Egm.Replay recorded-quote-receipt <quotes.jsonl> --max-quote-age-ms <positive integer>";
+const string quoteChartUsage = "Usage: Egm.Replay recorded-quote-receipt|recorded-quote-clock <quotes.jsonl> --max-quote-age-ms <positive integer>";
 
 const string accountAllocationUsage = "Usage: Egm.Replay account-reservation-rehearsal <synthetic-account.json>";
 
@@ -538,7 +538,7 @@ if (args.FirstOrDefault() == "synthetic-barrier-labels" && args is not [_, "--ma
     }
 }
 
-if (args.Length != 3 && args.FirstOrDefault() == "recorded-quote-receipt")
+if (args.Length != 3 && (args.FirstOrDefault() is "recorded-quote-receipt" or "recorded-quote-clock"))
 {
     if (args is not [_, var chartQuotes, "--max-quote-age-ms", var chartAge] ||
         !int.TryParse(chartAge, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) || limit <= 0)
@@ -548,7 +548,7 @@ if (args.Length != 3 && args.FirstOrDefault() == "recorded-quote-receipt")
     }
     try
     {
-        RecordedQuoteEvidence.Write(chartQuotes, limit, Console.OpenStandardOutput());
+        RecordedQuoteEvidence.Write(chartQuotes, limit, Console.OpenStandardOutput(), args[0] == "recorded-quote-clock");
         return 0;
     }
     catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException or

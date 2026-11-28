@@ -10,19 +10,29 @@ internal sealed record RecordedQuotePlot(string Status, string InputQuoteSha256,
     string Source, string Instrument, int MaxQuoteAgeMs, string HorizontalAxis, string VerticalAxis,
     string BidStyle, string AskStyle, int FirstLine, int LastLine, decimal? MinPrice, decimal? MaxPrice,
     int ReadyCount, RecordedQuoteRow[] Rows, RecordedQuoteSegment[] Segments,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ArchivedQuoteMarker[]? ArchiveMarkers = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ArchivedQuoteMarker[]? ArchiveMarkers = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RecordedQuoteClock? QuoteClock = null);
 
 internal static class RecordedQuotePresentation
 {
     internal const string Role = "recordedQuotes";
 
-    internal static NativeWindowPlan Load(NativeWindowPlan baseline, string path, string expectedSha)
+    internal static NativeWindowPlan Load(NativeWindowPlan baseline, string path, string expectedSha, string? clockPath, string? clockSha)
     {
         var receipt = ReadReceipt(path, expectedSha);
+        RecordedQuoteClock? clock = null;
+        if (clockPath is not null)
+        {
+            using var file = File.OpenRead(clockPath);
+            if (!file.CanSeek) throw new InvalidDataException("Expected a seekable local recorded quote clock.");
+            var bytes = new byte[RecordedQuoteClockCodec.ByteLimit + 1];
+            int count = file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
+            clock = RecordedQuoteClockCodec.Decode(bytes[..count], clockSha!, receipt, expectedSha);
+        }
         return baseline with
         {
             Kind = "omarchyRecordedQuotesWindowPlan",
-            InitialWindows = [.. baseline.InitialWindows, Present(receipt, expectedSha)]
+            InitialWindows = [.. baseline.InitialWindows, Present(receipt, expectedSha, clock)]
         };
     }
 
@@ -37,7 +47,7 @@ internal static class RecordedQuotePresentation
         return RecordedQuoteReceiptCodec.Decode(bytes[..count], expectedSha);
     }
 
-    internal static NativeWindow Present(RecordedQuoteReceipt receipt, string expectedSha)
+    internal static NativeWindow Present(RecordedQuoteReceipt receipt, string expectedSha, RecordedQuoteClock? clock = null)
     {
         var rows = receipt.Rows;
         var ready = rows.Where(row => row.Result == "ready").ToArray();
@@ -76,7 +86,7 @@ internal static class RecordedQuotePresentation
         string status = ready.Length == 0 ? "noReadyQuotes" : "historical";
         var plot = new RecordedQuotePlot(status, receipt.QuoteSha256, expectedSha, receipt.Source,
             receipt.Instrument, receipt.MaxQuoteAgeMs, horizontalAxis, verticalAxis, bidStyle, askStyle,
-            1, rows.Length, min, max, ready.Length, rows, segments.ToArray());
+            1, rows.Length, min, max, ready.Length, rows, segments.ToArray(), QuoteClock: clock);
         string priceRange = min is null ? "No ready quotes. No prices to draw." : FormattableString.Invariant(
             $"Recorded price range: {min} to {max}.");
         string body = FormattableString.Invariant(
@@ -85,7 +95,13 @@ internal static class RecordedQuotePresentation
             $"{bidStyle}. {askStyle}. Gaps are not interpolated.\n" +
             $"Local recorded quotes only; no connection, Jev association or trade controls.\n" +
             $"Quote SHA-256: {receipt.QuoteSha256}\nReceipt SHA-256: {expectedSha}";
+        if (clock is not null)
+            body +=
+                "\nSource event UTC → recorded receipt UTC (100 ns ticks; not provider latency). " +
+                "Separate provider timestamp not recorded. Verdicts come from the replay gate.\n" +
+                string.Join("\n", clock.Rows.Select(row => FormattableString.Invariant(
+                    $"#{row.Line} seq {row.Sequence} · {row.EventAtUtc:O} → {row.ReceivedAtUtc:O} · {row.SignedAgeTicks} ticks · {rows[row.Line - 1].Result}")));
         return new(Role, "EGM | Recorded quotes | HISTORICAL", 800, 470, body,
-            MenuLabel: "Recorded quotes", RecordedQuotes: plot);
+            MenuLabel: "Recorded quotes", RecordedQuotes: plot, Scrollable: clock is not null);
     }
 }

@@ -64,6 +64,7 @@ suite=(
     verify_recorded_protection
     verify_paper_unit_cap
     verify_recorded_quote_chart
+    verify_recorded_quote_clock
     verify_archived_quote_chart
     verify_native_stream
     verify_native_reattach
@@ -163,6 +164,7 @@ for tester in "${suite[@]}"; do
         verify_omarchy_demo) python3 "tests/$tester.py" "$dest" "$d";;
         verify_paper_unit_cap) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-trace.json" "$d";;
         verify_recorded_quote_chart) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-trace.json" "$d";;
+        verify_recorded_quote_clock) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-trace.json";;
         verify_archived_quote_chart) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-trace.json" "$d/archived-quote-chart.json";;
         verify_native_stream) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-stream.json";;
         verify_native_reattach) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-reattach.json";;

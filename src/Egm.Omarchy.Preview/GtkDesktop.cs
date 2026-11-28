@@ -257,26 +257,6 @@ internal static partial class GtkDesktop
                         gtk_box_pack_start(box, caption, 0, 1, 0);
                     }
                 }
-                if (spec.RecordedQuotes is { } plot)
-                {
-                    nint area = GtkRecordedQuotes.Create();
-                    if (area == 0) throw new InvalidOperationException("GTK could not create the recorded quote chart.");
-                    GtkRecordedQuotes.Draw draw = (widget, cairo, _) =>
-                    {
-                        try { GtkRecordedQuotes.Render(widget, cairo, plot); }
-                        catch (Exception)
-                        {
-                            renderFailed = true;
-                            if (gtk_main_level() != 0) gtk_main_quit();
-                        }
-                        finally { GC.KeepAlive(slot); }
-                        return 0;
-                    };
-                    slot.Draw = draw; // Hold the exact Cdecl delegate for the life of this chart window.
-                    if (g_signal_connect_draw(area, "draw", draw, 0, 0, 0) == 0)
-                        throw new InvalidOperationException("GTK could not bind the recorded quote draw callback.");
-                    gtk_box_pack_start(box, area, 1, 1, 0);
-                }
                 if (spec.Jev is { } data)
                 {
                     slot.Jev = new(
@@ -297,6 +277,26 @@ internal static partial class GtkDesktop
                     }
                     RenderJev(slot, spec);
                 }
+            }
+            if (spec.RecordedQuotes is { } plot)
+            {
+                nint area = GtkRecordedQuotes.Create();
+                if (area == 0) throw new InvalidOperationException("GTK could not create the recorded quote chart.");
+                GtkRecordedQuotes.Draw draw = (widget, cairo, _) =>
+                {
+                    try { GtkRecordedQuotes.Render(widget, cairo, plot); }
+                    catch (Exception)
+                    {
+                        renderFailed = true;
+                        if (gtk_main_level() != 0) gtk_main_quit();
+                    }
+                    finally { GC.KeepAlive(slot); }
+                    return 0;
+                };
+                slot.Draw = draw; // Hold the exact Cdecl delegate for the life of this chart window.
+                if (g_signal_connect_draw(area, "draw", draw, 0, 0, 0) == 0)
+                    throw new InvalidOperationException("GTK could not bind the recorded quote draw callback.");
+                gtk_box_pack_start(box, area, 1, 1, 0);
             }
             Bind(slot, window, "destroy", () =>
             {
