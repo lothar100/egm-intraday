@@ -28,11 +28,14 @@ internal static partial class AccountReservationRehearsal
 
         public override DateTimeOffset Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
         {
-            if (reader.TokenType != JsonTokenType.String || reader.GetString() is not { Length: >= 20 and <= 33 } wire ||
-                !ExactTick.IsMatch(wire) || !reader.TryGetDateTimeOffset(out var timestamp))
+            if (reader.TokenType != JsonTokenType.String || !HasExactUtcSyntax(reader.GetString()) ||
+                !reader.TryGetDateTimeOffset(out var timestamp))
                 throw new JsonException("Expected explicit UTC at exact 100 ns or coarser precision.");
             return timestamp;
         }
+
+        internal static bool HasExactUtcSyntax(string? value) =>
+            value is { Length: >= 20 and <= 33 } && ExactTick.IsMatch(value);
 
         public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
             writer.WriteStringValue(value.UtcDateTime);
@@ -58,6 +61,7 @@ internal static partial class AccountReservationRehearsal
     private sealed record PortfolioNotional(BigInteger Held, BigInteger WorkingBuys, BigInteger WorkingSells)
     {
         private static string Wire(BigInteger val) => val.ToString(CultureInfo.InvariantCulture);
+        internal BigInteger Combined => Held + WorkingBuys + WorkingSells;
         internal object Amounts() => new
         {
             HeldCents = Wire(Held),
@@ -74,8 +78,14 @@ internal static partial class AccountReservationRehearsal
 
     private static readonly PortfolioNotional ZeroNotional = new(BigInteger.Zero, BigInteger.Zero, BigInteger.Zero);
 
-    internal static void WritePortfolioExposure(string rosterPath, string rosterPin, string truthPath, string truthPin,
-        string detailPath, string detailPin, string marksPath, string marksPin, Stream output)
+    private sealed record PortfolioObservation(ExpectedInstrument Member, PortfolioUnits? Units, string? UnitsProblem,
+        string? ScaleProblem, MarkEvidence Mark, PortfolioNotional? Value);
+    private sealed record PortfolioOpening(PortfolioRoster Roster, PortfolioTruth Truth, PortfolioDetail Detail,
+        string? AccountProblem, string? MarkInventoryProblem, string[] UnavailableInstruments,
+        PortfolioObservation[] Rows, PortfolioNotional? Total);
+
+    private static PortfolioOpening ReadPortfolioOpening(string rosterPath, string rosterPin, string truthPath, string truthPin,
+        string detailPath, string detailPin, string marksPath, string marksPin)
     {
         var roster = ReadPortfolio<PortfolioRoster>(rosterPath, rosterPin);
         var truth = ReadPortfolio<PortfolioTruth>(truthPath, truthPin);
@@ -128,20 +138,18 @@ internal static partial class AccountReservationRehearsal
 
             if (value is null) unavailable.Add(member.Instrument);
             else total += value;
-            return new
-            {
-                member.Instrument,
-                AccountStatus = unitsProblem ?? "reconciledSyntheticUnits",
-                Units = units,
-                ScaleStatus = scaleProblem is null ? "knownFixtureMultiplier" : "scale" + scaleProblem,
-                Multiplier = scaleProblem is null ? member.Multiplier : null,
-                member.ScaleClock,
-                Mark = mark,
-                NotionalStatus = value is null ? "unknown" : mark.CentsPerUnderlyingUnit is null ? "verifiedFlatWithoutPrice" : "knownMarkedNotional",
-                Notional = value?.Amounts()
-            };
+            return new PortfolioObservation(member, units, unitsProblem, scaleProblem, mark, value);
         }).ToArray();
 
+        return new(roster, truth, detail, accountProblem, markInventoryProblem, unavailable.ToArray(),
+            rows, unavailable.Count == 0 ? total : null);
+    }
+
+    internal static void WritePortfolioExposure(string rosterPath, string rosterPin, string truthPath, string truthPin,
+        string detailPath, string detailPin, string marksPath, string marksPin, Stream output)
+    {
+        var opening = ReadPortfolioOpening(rosterPath, rosterPin, truthPath, truthPin, detailPath, detailPin, marksPath, marksPin);
+        var roster = opening.Roster;
         var report = new
         {
             SchemaVersion = 1,
@@ -156,15 +164,27 @@ internal static partial class AccountReservationRehearsal
             roster.AccountAge,
             roster.ScaleAge,
             roster.MarkAge,
-            AccountTruthClock = truth.Clock,
-            AccountDetailClock = detail.Clock,
+            AccountTruthClock = opening.Truth.Clock,
+            AccountDetailClock = opening.Detail.Clock,
             Evidence = new { RosterSha256 = rosterPin, AccountTruthSha256 = truthPin, DetailSha256 = detailPin, MarksSha256 = marksPin },
-            Status = unavailable.Count == 0 ? "knownSyntheticOpening" : "openingExposureUnknown",
-            AccountProblem = accountProblem,
-            MarkInventoryProblem = markInventoryProblem,
-            UnavailableInstruments = unavailable,
-            Instruments = rows,
-            Portfolio = unavailable.Count == 0 ? total.Amounts() : null
+            Status = opening.Total is not null ? "knownSyntheticOpening" : "openingExposureUnknown",
+            opening.AccountProblem,
+            opening.MarkInventoryProblem,
+            opening.UnavailableInstruments,
+            Instruments = opening.Rows.Select(row => new
+            {
+                row.Member.Instrument,
+                AccountStatus = row.UnitsProblem ?? "reconciledSyntheticUnits",
+                row.Units,
+                ScaleStatus = row.ScaleProblem is null ? "knownFixtureMultiplier" : "scale" + row.ScaleProblem,
+                Multiplier = row.ScaleProblem is null ? row.Member.Multiplier : null,
+                row.Member.ScaleClock,
+                row.Mark,
+                NotionalStatus = row.Value is null ? "unknown" : row.Mark.CentsPerUnderlyingUnit is null
+                    ? "verifiedFlatWithoutPrice" : "knownMarkedNotional",
+                Notional = row.Value?.Amounts()
+            }).ToArray(),
+            Portfolio = opening.Total?.Amounts()
         };
         var data = JsonSerializer.SerializeToUtf8Bytes(report, QuoteReplayReader.Json);
         output.Write(data);

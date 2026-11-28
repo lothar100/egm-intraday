@@ -1,0 +1,1 @@
+{"schemaVersion":1,"source":"QUOTE-fixture","instrument":"DEMO_A","sequence":1,"kind":"snapshot","receivedAtUtc":"2026-02-03T12:00:00.0000050Z","eventAtUtc":"2026-02-03T12:00:00.0000000Z","bid":0.28,"ask":0.29,"marketStatus":"open"}

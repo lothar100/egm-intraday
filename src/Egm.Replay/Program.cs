@@ -55,6 +55,30 @@ if (args.FirstOrDefault() == "portfolio-exposure-preflight" && args is not [_, "
     }
 }
 
+const string portfolioScenarioUsage = "Usage: Egm.Replay portfolio-scenario-cap-review <roster.json> <roster-sha256> <truth.json> <truth-sha256> <detail.json> <detail-sha256> <marks.json> <marks-sha256> <scenario.json> <scenario-sha256> <tapes.json> <tapes-sha256>";
+
+if (args.FirstOrDefault() == "portfolio-scenario-cap-review" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var roster, var rosterPin, var truth, var truthPin, var detail, var detailPin, var marks, var marksPin,
+        var scenario, var scenarioPin, var tapes, var tapesPin])
+    {
+        Console.Error.WriteLine(portfolioScenarioUsage);
+        return 2;
+    }
+    try
+    {
+        AccountReservationRehearsal.WritePortfolioScenario(roster, rosterPin, truth, truthPin, detail, detailPin, marks, marksPin,
+            scenario, scenarioPin, tapes, tapesPin, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException or FormatException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Portfolio scenario cap review failed: {error.Message}");
+        return 1;
+    }
+}
+
 const string accountAllocationUsage = "Usage: Egm.Replay account-reservation-rehearsal <synthetic-account.json>";
 
 if (args.FirstOrDefault() == "account-reservation-rehearsal" && args is not [_, "--max-quote-age-ms", _])

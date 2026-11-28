@@ -323,6 +323,8 @@ not a Jev call, action, fill, live latency measurement, or strategy result.
 
 The [multi-instrument opening exposure preflight](egm/portfolio-exposure-preflight.md) joins independently pinned synthetic holdings, working orders, version detail and marks. It reports held plus gross working-leaves notional without offsetting opposite leaves or turning unknown inventory into zero.
 
+The [synthetic portfolio scenario cap review](egm/portfolio-scenario-cap-review.md) compares one whole hypothetical batch using separately pinned native quote tapes and one common revaluation price per proposed symbol. It grants no order permission.
+
 Run `synthetic-marked-opening fixtures/synthetic-preflight-continuity-v1.json matched fixtures/synthetic-preflight-sidecar-v1.json fixtures/synthetic-opening-mark-v1.json exact`
 with the replay executable. This prices only the verified, pre-allocation
 opening exposure of one fictitious long-only instrument using a separate

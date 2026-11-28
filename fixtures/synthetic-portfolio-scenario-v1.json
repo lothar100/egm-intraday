@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "scope": {
+    "account": "DEMO-account",
+    "epoch": "epoch-example",
+    "cursor": 12,
+    "cutAtUtc": "2026-02-03T12:00:00.0000100Z",
+    "currency": "SYN",
+    "clockDomain": "synthetic-utc-ticks-v1"
+  },
+  "priceBasis": "syn-major-units-per-underlying-v1",
+  "kind": "syntheticPortfolioCapScenario",
+  "openingPins": {
+    "rosterSha256": "4d1c32386945fe2c6f92bc7463a7ea1d9b8647e124e95862b68987eed8951019",
+    "accountTruthSha256": "2f61e12350e3117a3ec80441cfb453757ef57f30c217d755a33eb400bd094f43",
+    "detailSha256": "1a137583d07b9bdb15b988e8b33f327ed23e109e7c76d893286bd30c739def1f",
+    "marksSha256": "c01ba26fd6c3c17d70ce89cb33a689b4bc257d493719664a6d46ba9a9363417a"
+  },
+  "quoteInventorySha256": "668e205250ed3ced823578d431ede498c0165ce4c719d5181ef1872720fefc1f",
+  "accountCapCents": "2510",
+  "nativeMaxQuoteAgeMs": 1,
+  "quoteAge": {
+    "maxSourceAgeTicks": 100,
+    "maxReceiptAgeTicks": 50
+  },
+  "expectedTapes": [
+    {
+      "instrument": "DEMO_A",
+      "source": "QUOTE-fixture",
+      "tapeIdentity": "quote-demo-a",
+      "tapeSha256": "64c48f46a0b46389f880671f8e9374d7eaee11b22d76768ed09aa47e1eed88a2",
+      "physicalRows": 1,
+      "finalSequence": 1,
+      "finalReceiptAtUtc": "2026-02-03T12:00:00.0000050Z"
+    }
+  ],
+  "hypotheticalBuys": [
+    {
+      "id": "proposal-A",
+      "instrument": "DEMO_A",
+      "units": 1,
+      "limitCents": "30"
+    }
+  ]
+}
