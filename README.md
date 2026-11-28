@@ -193,6 +193,8 @@ The [recorded synthetic forecast view](egm/omarchy-recorded-forecast.md) shows t
 
 The [same-run synthetic paper evidence panel](egm/synthetic-same-run-paper.md) shows authored outcome bars beside the actual 0% / 100% / not-evaluated unit-cap result for the same fixed candidate and native snapshot. It is historical and read-only; the forecast does not influence paper execution. An opt-in three-step playback updates both sets of bars together without connecting to a model or engine.
 
+The [current-stream advisory Detail](egm/current-stream-advisory.md) shows synthetic forecast and hard-rule bars only while a matching native paper snapshot is confirmed on the local read-only stream. Unlike timer playback, it clears them on stale input, completion, or a new unbound epoch.
+
 The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md) reports target, stop or exact-horizon outcomes from clean fixture quotes without using forecasts or simulated fills.
 
 The [matched synthetic Brier assay](egm/synthetic-brier.md) checks exact forecast-score arithmetic against the fixed barrier evidence and makes all abstention and unresolved coverage explicit.

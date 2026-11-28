@@ -73,7 +73,8 @@ internal static partial class GtkDesktop
         finally { NativeLibrary.Free(handle); }
     }
 
-    internal static int Run(NativeWindowPlan plan, INativeFeed? feed = null) => Run(plan.InitialWindows, feed);
+    internal static int Run(NativeWindowPlan plan, INativeFeed? feed = null, CurrentStreamAdvisory? advisory = null) =>
+        Run(plan.InitialWindows, feed, currentAdvisory: advisory);
 
     internal static int Run(NativeWindow[] specs) => Run(specs, null);
 
@@ -81,7 +82,7 @@ internal static partial class GtkDesktop
         Run(specs, null, syntheticJev: true, recordedRule);
 
     private static int Run(NativeWindow[] specs, INativeFeed? feed, bool syntheticJev = false,
-        RecordedUnitCapSection? recordedRule = null)
+        RecordedUnitCapSection? recordedRule = null, CurrentStreamAdvisory? currentAdvisory = null)
     {
         if (!HasDisplayEnvironment())
         {
@@ -93,7 +94,10 @@ internal static partial class GtkDesktop
         bool chart = specs.Any(x => x.RecordedQuotes is not null);
         bool recordedBars = specs.Any(x => x.RecordedForecast is { Rows.Length: > 0 } ||
             x.RecordedNativeRule?.Percent is not null);
-        if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, recordedBars).ExportsAvailable)
+        if (currentAdvisory is not null && feed is null)
+            throw new InvalidOperationException("Current advisory requires one verified paper feed.");
+        if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, recordedBars || currentAdvisory is not null,
+            includePlaybackVisibility: currentAdvisory is not null).ExportsAvailable)
         {
             Console.Error.WriteLine("Required GTK 3 native exports unavailable; no display initialized.");
             return 3;
@@ -110,10 +114,10 @@ internal static partial class GtkDesktop
         var playback = JevPlayback.Initial;
         var baseline = specs;
         if (syntheticJev) specs = playback.WithWindow(baseline, recordedRule);
-        foreach (var spec in specs) Open(spec.Role);
         uint timerId = 0;
         long renderedVersion = 0;
         bool renderFailed = false;
+        foreach (var spec in specs) Open(spec.Role);
         Timer? timer = null;
         try
         {
@@ -136,26 +140,11 @@ internal static partial class GtkDesktop
                                     RenderJev(jevWindow, decision);
                             }
                         }
-                        else if (feed is not null)
-                        {
-                            var next = feed.Latest;
-                            if (next.Version != renderedVersion)
-                            {
-                                var projected = NativePresentation.Build(next.Projection, next.EndReason);
-                                foreach (var spec in projected.InitialWindows)
-                                    if (windows.TryGetValue(spec.Role, out var slot))
-                                        gtk_label_set_text(slot.Label, spec.Body);
-                                specs = projected.InitialWindows;
-                                renderedVersion = next.Version;
-                            }
-                        }
+                        else if (feed is not null) RefreshFeed(force: false);
                     }
                     catch (Exception)
                     {
-                        // A partial view could otherwise look current after a paint failure.
-                        renderFailed = true;
-                        feed?.Stop();
-                        gtk_main_quit();
+                        FailProjection();
                     }
                     return 1;
                 };
@@ -175,6 +164,62 @@ internal static partial class GtkDesktop
         if (!renderFailed) return 0;
         Console.Error.WriteLine("Native projection could not update safely; the local preview exited.");
         return 1;
+
+        void RefreshFeed(bool force)
+        {
+            var next = feed!.Latest; // Capture exactly one immutable mailbox value per paint.
+            if (!force && next.Version == renderedVersion) return;
+            var projected = currentAdvisory is null
+                ? NativePresentation.Build(next.Projection, next.EndReason)
+                : currentAdvisory.Build(next);
+            foreach (var spec in projected.InitialWindows)
+            {
+                if (!windows.TryGetValue(spec.Role, out var slot)) continue;
+                gtk_label_set_text(slot.Label, spec.Body);
+                if (slot.CurrentAdvisories is { } rows) PaintCurrentAdvisories(rows, spec);
+            }
+            specs = projected.InitialWindows;
+            renderedVersion = next.Version;
+        }
+
+        void FailProjection()
+        {
+            renderFailed = true;
+            // Immediately clear any remaining rows before closing a partially painted opt-in view.
+            foreach (var slot in windows.Values)
+                if (slot.CurrentAdvisories is { } rows)
+                {
+                    try { PaintCurrentAdvisories(rows, null); }
+                    catch (Exception) { /* The window is still closed below on any paint error. */ }
+                }
+            feed?.Stop();
+            if (gtk_main_level() != 0) gtk_main_quit();
+        }
+
+        void MenuOperation(Action action)
+        {
+            if (currentAdvisory is null)
+            {
+                action();
+                return;
+            }
+            try
+            {
+                if (!renderFailed) action();
+            }
+            catch (Exception)
+            {
+                FailProjection();
+            }
+        }
+
+        void OpenFromMenu(string role) => MenuOperation(() =>
+        {
+            // EOF or a new frame may land between GTK ticks. Repaint every window from
+            // the same current authority update synchronously before reopen or present.
+            if (currentAdvisory is not null) RefreshFeed(force: true);
+            Open(role);
+        });
 
         void Open(string role)
         {
@@ -211,13 +256,17 @@ internal static partial class GtkDesktop
                 });
                 nint item = gtk_menu_item_new_with_label(name);
                 gtk_menu_shell_append(menu, item);
-                Bind(slot, item, "activate", () => Open(target.Role));
+                Bind(slot, item, "activate", () => OpenFromMenu(target.Role));
             }
             if (feed is NativeReattachFeed reattach)
             {
                 nint reconnect = gtk_menu_item_new_with_label(reattach.ReattachLabel);
                 gtk_menu_shell_append(menu, reconnect);
-                Bind(slot, reconnect, "activate", () => reattach.TryReattach(out _));
+                Bind(slot, reconnect, "activate", () => MenuOperation(() =>
+                {
+                    reattach.TryReattach(out _);
+                    if (currentAdvisory is not null) RefreshFeed(force: true);
+                }));
             }
             gtk_box_pack_start(box, bar, 0, 1, 0);
             if (spec.Scrollable)
@@ -238,12 +287,15 @@ internal static partial class GtkDesktop
                 gtk_label_set_xalign(label, 0);
                 gtk_label_set_line_wrap(label, 1);
                 gtk_label_set_selectable(label, 1);
-                bool compact = spec.Jev is not null || spec.RecordedQuotes is not null ||
+                bool advisoryDetail = currentAdvisory is not null && spec.Role == "detail";
+                bool compact = advisoryDetail || spec.Jev is not null || spec.RecordedQuotes is not null ||
                     spec.RecordedForecast is { Rows.Length: > 0 } || spec.RecordedNativeRule is not null;
                 gtk_box_pack_start(box, label, compact ? 0 : 1, 1, 0);
-                if (spec.RecordedForecast is { } forecast)
+                if (advisoryDetail)
+                    slot.CurrentAdvisories = Enumerable.Range(0, 4).Select(_ => AddCurrentAdvisory(box)).ToArray();
+                else if (spec.RecordedForecast is { } forecast)
                     foreach (var row in forecast.Rows) AddRecordedBar(box, row.Label, row.BarText, row.BarFraction);
-                if (spec.RecordedNativeRule is { } rule)
+                if (!advisoryDetail && spec.RecordedNativeRule is { } rule)
                 {
                     string detail = rule.Heading + "\n" + rule.Disposition + ": " + rule.Explanation;
                     if (rule.Percent is int percent)
@@ -309,7 +361,58 @@ internal static partial class GtkDesktop
                 }
             });
             gtk_widget_show_all(window);
+            if (slot.CurrentAdvisories is { } currentRows) PaintCurrentAdvisories(currentRows, spec);
             if (spec.Jev is not null) RenderJev(slot, spec);
+        }
+    }
+
+    private static CurrentAdvisoryWidget AddCurrentAdvisory(nint box)
+    {
+        nint label = gtk_label_new("");
+        nint bar = gtk_progress_bar_new();
+        if (label == 0 || bar == 0) throw new InvalidOperationException("Could not create the current advisory row.");
+        gtk_label_set_xalign(label, 0);
+        gtk_label_set_line_wrap(label, 1);
+        gtk_widget_set_no_show_all(label, 1);
+        gtk_widget_set_no_show_all(bar, 1);
+        gtk_box_pack_start(box, label, 0, 1, 0);
+        gtk_box_pack_start(box, bar, 0, 1, 0);
+        return new(label, bar);
+    }
+
+    private static void PaintCurrentAdvisories(CurrentAdvisoryWidget[] rows, NativeWindow? spec)
+    {
+        var weights = spec?.RecordedForecast?.Rows;
+        if (rows.Length != 4 || weights is not (null or { Length: 0 or 3 }))
+            throw new InvalidOperationException("Invalid current advisory widget projection.");
+        for (int i = 0; i < 3; i++)
+        {
+            if (weights is { Length: 3 })
+            {
+                var weight = weights[i];
+                Paint(rows[i], weight.Label, weight.BarText, weight.BarFraction);
+            }
+            else Paint(rows[i], "", "", null);
+        }
+        if (spec?.RecordedNativeRule is { Percent: int percent } rule)
+            Paint(rows[3], rule.Heading + " · " + rule.Disposition + ": " + rule.Explanation,
+                FormattableString.Invariant($"{percent}%"), percent / 100.0);
+        else Paint(rows[3], "", "", null);
+
+        static void Paint(CurrentAdvisoryWidget row, string label, string text, double? fraction)
+        {
+            // Hide before rewrites so no hidden row can transiently retain old evidence.
+            gtk_widget_hide(row.Caption);
+            gtk_widget_hide(row.Bar);
+            gtk_label_set_text(row.Caption, label);
+            gtk_progress_bar_set_fraction(row.Bar, fraction ?? 0);
+            gtk_progress_bar_set_text(row.Bar, text);
+            gtk_progress_bar_set_show_text(row.Bar, fraction is null ? 0 : 1);
+            if (fraction is not null)
+            {
+                gtk_widget_show(row.Caption);
+                gtk_widget_show(row.Bar);
+            }
         }
     }
 
@@ -397,12 +500,14 @@ internal static partial class GtkDesktop
             throw new InvalidOperationException($"GTK could not bind the local {signal} callback.");
     }
 
+    private sealed record CurrentAdvisoryWidget(nint Caption, nint Bar);
     private sealed record JevWidget(string Id, nint Label, nint Bar);
     private sealed record JevGroup(nint Heading, JevWidget[] Rows);
     private sealed record JevWidgets(JevGroup Options, JevGroup Rules);
     private sealed record NativeSlot(nint Handle, nint Label, List<Signal> Callbacks)
     {
         internal JevWidgets? Jev { get; set; }
+        internal CurrentAdvisoryWidget[]? CurrentAdvisories { get; set; }
         internal GtkRecordedQuotes.Draw? Draw { get; set; }
     }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Signal(nint widget, nint data);

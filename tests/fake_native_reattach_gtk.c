@@ -9,6 +9,14 @@ typedef void (*callback)(void *, void *);
 typedef int (*tick_cb)(void *);
 typedef void (*closure_cb)(void *, void *);
 struct menu { char name[64]; callback activate; void *widget, *context; };
+#ifdef STREAM_ADVISORY
+struct advisory {
+    void *caption, *bar;
+    char caption_text[1024], bar_text[128];
+    double fraction;
+    int caption_visible, bar_visible, caption_no_show_all, bar_no_show_all, show_text;
+};
+#endif
 struct window {
     char title[128], body[4096];
     void *widget, *label, *context;
@@ -16,6 +24,10 @@ struct window {
     unsigned writes, presents, menus;
     int open;
     struct menu menu[8];
+#ifdef STREAM_ADVISORY
+    struct advisory advisory[4];
+    unsigned captions, bars;
+#endif
 };
 static struct window windows[16], *building;
 static unsigned window_count, level;
@@ -58,7 +70,17 @@ void gtk_container_add(void *b, void *c) { (void)b; (void)c; }
 void gtk_container_set_border_width(void *b, unsigned w) { (void)b; (void)w; }
 void *gtk_label_new(const char *s)
 {
-    if (!building || building->label) abort();
+    if (!building) abort();
+#ifdef STREAM_ADVISORY
+    if (building->label) {
+        if (building->captions >= 4) abort();
+        struct advisory *a=&building->advisory[building->captions++];
+        text(a->caption_text, sizeof a->caption_text, s);
+        return a->caption=make();
+    }
+#else
+    if (building->label) abort();
+#endif
     text(building->body, sizeof building->body, s);
     ++building->writes;
     return building->label = make();
@@ -67,6 +89,15 @@ void gtk_label_set_text(void *w, const char *s)
 {
     for (unsigned i = 0; i < window_count; i++) {
         struct window *x = &windows[i];
+#ifdef STREAM_ADVISORY
+        for (unsigned j=0; j<x->captions; ++j) {
+            struct advisory *a=&x->advisory[j];
+            if (a->caption != w) continue;
+            if (!x->open) abort();
+            text(a->caption_text, sizeof a->caption_text, s);
+            return;
+        }
+#endif
         if (x->label != w) continue;
         if (!x->open) abort();
         text(x->body, sizeof x->body, s);
@@ -89,7 +120,60 @@ void *gtk_menu_item_new_with_label(const char *name)
 }
 void gtk_menu_item_set_submenu(void *a, void *b) { (void)a; (void)b; }
 void gtk_menu_shell_append(void *a, void *b) { (void)a; (void)b; }
-void gtk_widget_show_all(void *w) { if (!lookup(w)->open) abort(); }
+void gtk_widget_show_all(void *w)
+{
+    struct window *x=lookup(w);
+    if (!x->open) abort();
+#ifdef STREAM_ADVISORY
+    for (unsigned j=0; j<x->bars; ++j) {
+        struct advisory *a=&x->advisory[j];
+        a->caption_visible=!a->caption_no_show_all;
+        a->bar_visible=!a->bar_no_show_all;
+    }
+#endif
+}
+
+#ifdef STREAM_ADVISORY
+static struct advisory *optional_row(void *w, int *caption)
+{
+    for (unsigned i=0; i<window_count; ++i) {
+        struct window *x=&windows[i];
+        for (unsigned j=0; j<x->bars; ++j) {
+            struct advisory *a=&x->advisory[j];
+            if (w != a->bar && w != a->caption) continue;
+            if (!x->open) abort();
+            *caption=(w==a->caption);
+            return a;
+        }
+    }
+    abort();
+}
+#ifndef NO_ADVISORY_PROGRESS
+void *gtk_progress_bar_new(void)
+{
+    if (!building || building->bars>=building->captions || building->bars>=4) abort();
+    return building->advisory[building->bars++].bar=make();
+}
+#endif
+void gtk_progress_bar_set_fraction(void *w, double value)
+{ int c; struct advisory *a=optional_row(w,&c); if (c) abort(); a->fraction=value; }
+void gtk_progress_bar_set_text(void *w, const char *value)
+{ int c; struct advisory *a=optional_row(w,&c); if (c) abort(); text(a->bar_text,sizeof a->bar_text,value); }
+void gtk_progress_bar_set_show_text(void *w, int value)
+{ int c; struct advisory *a=optional_row(w,&c); if (c) abort(); a->show_text=value; }
+void gtk_widget_set_no_show_all(void *w, int hide)
+{
+    int c; struct advisory *a=optional_row(w,&c);
+    if (c) a->caption_no_show_all=hide; else a->bar_no_show_all=hide;
+}
+static void show(void *w, int visible)
+{
+    int c; struct advisory *a=optional_row(w,&c);
+    if (c) a->caption_visible=visible; else a->bar_visible=visible;
+}
+void gtk_widget_hide(void *w) { show(w,0); }
+void gtk_widget_show(void *w) { show(w,1); }
+#endif
 
 unsigned long g_signal_connect_data(void *w, const char *name, callback cb, void *data, closure_cb notify, int flags)
 {
@@ -151,6 +235,18 @@ void gtk_main(void)
                 printf("view:%u:%d:%u:%u:", i, x->open, x->writes, x->presents);
                 hex(x->title); putchar(':'); hex(x->body); putchar('\n');
             }
+#ifdef STREAM_ADVISORY
+        } else if (!strcmp(command, "bars")) {
+            for (unsigned i=0; i<window_count; ++i) {
+                struct window *x=&windows[i];
+                for (unsigned j=0; j<x->bars; ++j) {
+                    struct advisory *a=&x->advisory[j];
+                    printf("row:%u:%u:%d:%d:%d:%d:%d:%.12g:", i,j,a->caption_visible,a->bar_visible,
+                        a->caption_no_show_all,a->bar_no_show_all,a->show_text,a->fraction);
+                    hex(a->caption_text); putchar(':'); hex(a->bar_text); putchar('\n');
+                }
+            }
+#endif
         } else if (sscanf(command, "activate %u %n", &id, &offset) == 1 && offset > 0 && id < window_count) {
             struct window *x = &windows[id];
             if (!x->open) abort();

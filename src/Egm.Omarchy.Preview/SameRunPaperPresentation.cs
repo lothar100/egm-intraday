@@ -43,6 +43,36 @@ internal static class SameRunPaperPresentation
         return BuildPlayback(doc.RootElement, quoteClockDetail);
     }
 
+    internal static CurrentStreamAdvisory ReadCurrentStream(string path)
+    {
+        using var stream = PinnedAdvisoryFile.Open(path, ReportBytes);
+        using var doc = Capture(stream);
+        var root = doc.RootElement;
+        RequireArtifact(root);
+        var candidates = root.GetProperty("candidates");
+        if (candidates.GetArrayLength() != 3)
+            throw new InvalidDataException("Expected the three exact synthetic stream-advisory rows.");
+        var rows = ImmutableArray.CreateBuilder<CurrentStreamAdvisoryRow>(3);
+        SnapshotFrame? previous = null;
+        foreach (var row in candidates.EnumerateArray())
+        {
+            string id = Text(row.GetProperty("paperRule"), "actionId");
+            var (plan, prior, after) = Candidate(root, row, id);
+            var input = row.GetProperty("input");
+            var quote = ReadQuoteClock(input.GetProperty("quote"));
+            string strategy = Text(input, "strategyRevision");
+            if (prior.Snapshot.Revision != rows.Count || after.Snapshot.Revision != rows.Count + 1 ||
+                (previous is not null && previous != prior) || after.Snapshot.State.LastAction is not { } action ||
+                action.Index != after.Snapshot.Revision || action.Id != id || action.Line != quote.Line ||
+                strategy != "fixed-buy-candidates-v1")
+                throw new InvalidDataException("Synthetic advisory and native post-action frame differ.");
+            previous = after;
+            var window = plan.InitialWindows[0];
+            rows.Add(new(after, strategy, quote.Describe(), window.Body, window.RecordedForecast!, window.RecordedNativeRule!));
+        }
+        return new CurrentStreamAdvisory(rows.MoveToImmutable());
+    }
+
     private static SameRunPaperPlaybackPlan BuildPlayback(JsonElement root, bool quoteClockDetail)
     {
         RequireArtifact(root);
@@ -111,6 +141,11 @@ internal static class SameRunPaperPresentation
     private static JsonDocument Capture(string path)
     {
         using var file = File.OpenRead(path);
+        return Capture(file);
+    }
+
+    private static JsonDocument Capture(Stream file)
+    {
         var bytes = new byte[ReportBytes + 1];
         int count = file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
         if (count != ReportBytes || SnapshotCodec.Hash(bytes.AsSpan(0, count)) != ReportSha)

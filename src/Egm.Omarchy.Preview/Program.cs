@@ -3,6 +3,9 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
+if (CurrentStreamAdvisoryEntry.IsMode(args.FirstOrDefault()))
+    return CurrentStreamAdvisoryEntry.Run(args);
+
 bool sameRunPlayback = args is ["--native-same-run-paper-playback-plan" or "--gtk-same-run-paper-playback", _]
     or ["--native-same-run-paper-playback-plan" or "--gtk-same-run-paper-playback", _, "--quote-clock-detail"];
 if (!sameRunPlayback && args.FirstOrDefault() is "--native-same-run-paper-playback-plan" or "--gtk-same-run-paper-playback")
