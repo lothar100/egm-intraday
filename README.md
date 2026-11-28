@@ -236,6 +236,8 @@ The [one-command offline Omarchy demo](egm/omarchy-offline-demo.md) assembles th
 
 The separate [historical synthetic account precheck](egm/omarchy-recorded-preflight.md) distinguishes known-at-cut and stale fixture exposure from independent recorded allocator outcomes. It does not enable account or trading controls.
 
+The [historical protective-exit evidence window](egm/omarchy-recorded-protection.md) shows a recorded stop-crossing summary, the independently observed exit receipts, and any remaining coverage gap or unknown. It does not verify account flatness.
+
 The native preview can also show [updates from the finite synthetic pipe](egm/omarchy-native-pipe.md). The offline suite checks its models and close behavior without opening GTK; real Wayland visuals remain a separate local test.
 
 For Dot-specific operational evidence, see the [cross-invocation finite restart runbook](egm/dot-host-rehearsal.md). This verifies a retained synthetic checkpoint and a fresh process, not an always-on service.

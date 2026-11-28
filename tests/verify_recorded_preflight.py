@@ -116,10 +116,10 @@ def verify_model(case, raw, produced):
     return body
 
 
-def one_capture(preview, folder, wire, expected):
+def one_capture(preview, folder, wire, expected, mode=PLAN, trailing=()):
     fifo = folder / "one-capture"
     os.mkfifo(fifo)
-    with subprocess.Popen(["dotnet", str(preview), PLAN, str(fifo)], stdin=subprocess.DEVNULL,
+    with subprocess.Popen(["dotnet", str(preview), mode, str(fifo), *trailing], stdin=subprocess.DEVNULL,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
         try:
             stop = time.monotonic() + 10
