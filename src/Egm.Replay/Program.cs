@@ -164,6 +164,28 @@ if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "
     }
 }
 
+const string replacementHistoryUsage = "Usage: Egm.Replay synthetic-replacement-history <replacement-fixture.json>";
+
+if (args.FirstOrDefault() == "synthetic-replacement-history" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, _])
+    {
+        Console.Error.WriteLine(replacementHistoryUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticReplacementHistory.Write(args[1], Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+        or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic replacement history failed: {ex.Message}");
+        return 1;
+    }
+}
+
 const string protectiveExitUsage = "Usage: Egm.Replay synthetic-protective-exit <protection-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-protective-exit" && args is not [_, "--max-quote-age-ms", _])

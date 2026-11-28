@@ -238,6 +238,8 @@ The separate [historical synthetic account precheck](egm/omarchy-recorded-prefli
 
 The [historical protective-exit evidence window](egm/omarchy-recorded-protection.md) shows a recorded stop-crossing summary, the independently observed exit receipts, and any remaining coverage gap or unknown. It does not verify account flatness.
 
+The [synthetic replacement history](egm/synthetic-replacement-history.md) shows why staging, potential overlapping exposure, request acknowledgments and terminal order evidence change different parts of the recorded risk picture without sending orders.
+
 The native preview can also show [updates from the finite synthetic pipe](egm/omarchy-native-pipe.md). The offline suite checks its models and close behavior without opening GTK; real Wayland visuals remain a separate local test.
 
 For Dot-specific operational evidence, see the [cross-invocation finite restart runbook](egm/dot-host-rehearsal.md). This verifies a retained synthetic checkpoint and a fresh process, not an always-on service.
