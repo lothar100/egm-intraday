@@ -32,11 +32,12 @@ void gtk_widget_set_no_show_all(void *widget, int state) { (void)widget; (void)s
 void *gtk_scrolled_window_new(void *h, void *v) { (void)h; (void)v; return (void *)(++next_widget); }
 void gtk_scrolled_window_set_policy(void *window, int h, int v) { (void)window; (void)h; (void)v; }
 void *gtk_text_view_new(void) { return (void *)(++next_widget); }
-void gtk_text_view_set_editable(void *view, int edit) { (void)view; (void)edit; }
-void gtk_text_view_set_cursor_visible(void *view, int visible) { (void)view; (void)visible; }
+void gtk_text_view_set_editable(void *view, int edit) { (void)view; printf("text-editable:%d\n", edit); }
+void gtk_text_view_set_cursor_visible(void *view, int visible) { (void)view; printf("text-cursor:%d\n", visible); }
 void gtk_text_view_set_wrap_mode(void *view, int mode) { (void)view; (void)mode; }
 void *gtk_text_view_get_buffer(void *view) { return view; }
-void gtk_text_buffer_set_text(void *buffer, const char *text, int length) { (void)buffer; (void)text; (void)length; }
+void gtk_text_buffer_set_text(void *buffer, const char *text, int length)
+{ (void)buffer; printf("text-buffer:%d<%s>\n", length, text); }
 #endif
 
 

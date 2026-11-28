@@ -234,6 +234,8 @@ The [optional read-only GTK launcher](egm/omarchy-native-projection.md) uses the
 
 The [one-command offline Omarchy demo](egm/omarchy-offline-demo.md) assembles the paper windows, illustrative Jev playback, recorded rule verdicts and an independent recorded forecast from verified synthetic artifacts. It defaults to a headless plan.
 
+The separate [historical synthetic account precheck](egm/omarchy-recorded-preflight.md) distinguishes known-at-cut and stale fixture exposure from independent recorded allocator outcomes. It does not enable account or trading controls.
+
 The native preview can also show [updates from the finite synthetic pipe](egm/omarchy-native-pipe.md). The offline suite checks its models and close behavior without opening GTK; real Wayland visuals remain a separate local test.
 
 For Dot-specific operational evidence, see the [cross-invocation finite restart runbook](egm/dot-host-rehearsal.md). This verifies a retained synthetic checkpoint and a fresh process, not an always-on service.
