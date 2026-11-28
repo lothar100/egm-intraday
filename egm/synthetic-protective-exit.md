@@ -1,0 +1,22 @@
+# Inspect synthetic protective-exit evidence
+
+```sh
+dotnet "$dll" synthetic-protective-exit fixtures/synthetic-protective-exit-v1.json
+```
+
+This bounded historical inspector separates **a quote crossing**, **independent exit receipts**, and **derived uncovered units**. It does not submit orders, read an account, verify an actual fill, choose a broker stop type, or guarantee a price or protection. The original paper engine and models do not consume this report. The fixed fictional DEMO quote and time thresholds are only fixture parameters.
+
+## Two sources of evidence
+
+- **Quote capture.** The long-exit observation compares a **ready bid** to the fixed stop of 100.00 fictional units. Equality qualifies; ask or midpoint cannot substitute. Existing QuoteGate checks status, crossed prices and source age (250 ms inclusive). A continuous price move from 101 to 97 can be observed at the stop gate; that price gap alone proves no submission or fill. A jump in physical sequence (including a Ready snapshot), nonready observation, ambiguous mixed tied receipt bucket, or receipt spacing over one second breaks first-crossing coverage. A later ready crossing can be retained as an observed candidate but cannot prove it was first; a proven earlier crossing survives a later defect. A quiet fully covered eight-second fixture has no crossing; missing coverage is separately visible. All timestamps are synthetic 100 ns ticks from the same case origin.
+- **Independent exit receipts.** One fixture exit may have an observed submit, confirmed working acknowledgment, confirmed partial/full executions, confirmed cancellation, pre-ack rejection, or sticky visibility loss. These are authored observations, not generated actions. The same-feed append sequence gives order when receipt times tie. A submit is reported as provably later than the trigger only when the crossing is proven and the submit has a **strictly later** receipt. The clocks do not impose a cross-feed order on equal timestamps. This temporal relation alone does not establish causation. Quote failures do not erase separately observed executions.
+
+The first submission cannot exceed reference held units. The working acknowledgment explicitly echoes cumulative fills and leaves; prior confirmed fills without acknowledgment still count, and any subsequent working acknowledgment must reflect them. Every new fill must belong to the submitted exit, add positive units, and agree with the cumulative quantity without exceeding the submitted size. Full fills do not invent an acknowledgment. Rejection cannot contradict prior acknowledgment or execution; terminal cancel requires explicit confirmation and reconciled cumulative quantity. A new fill or other changed lifecycle record cannot follow a terminal exit. Exact identical ID retries remain no-ops even after terminal/visibility loss, and a conflicting ID or other malformed input fails with no report.
+
+## Reading protection coverage
+
+The fixture starts with reference holdings of four in the worked cases. Only confirmed execution evidence changes derived residual. A complete receipt record with no exit has zero observed working leaves; a missing receipt feed, an unacknowledged working exit, or a visibility loss has **unknown** working leaves and uncovered units. A single quote, late acknowledgment or repeated event cannot restore visibility. Last-known leaves, when available, are historical and not a claim of current coverage. Acknowledged working leaves are not prices, position reconciliation or guaranteed protection.
+
+For the three-unit exit: submit leaves coverage unknown; ack means 3 working leaves against 4 residual, 1 uncovered; confirmed fill of 1 leaves residual 3 and working leaves 2, still 1 uncovered; confirming cancellation leaves 0 working and 3 uncovered. No step can mark an account flat or make service shutdown safe. A full synthetic confirmation can show derived residual zero even without ack, but `flatVerified` and `serviceShutdownSafe` remain false.
+
+The strict input is at most 128 KiB, 1–32 independent cases, and 128 rows for each feed per case, including retries. The report contains the exact fixture SHA-256. The offline test exercises gaps, tied receipts, age and stop equality, partial/seen replay, refusals, separate sources and malformed late records. This command does not implement protective order decisions, durable recovery, provider semantics or a native UI.

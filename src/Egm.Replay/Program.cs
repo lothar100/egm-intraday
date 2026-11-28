@@ -98,6 +98,28 @@ if (args.FirstOrDefault() == "probability-receipt-rehearsal" && args is not [_, 
     }
 }
 
+const string protectiveExitUsage = "Usage: Egm.Replay synthetic-protective-exit <protection-fixture.json>";
+
+if (args.FirstOrDefault() == "synthetic-protective-exit" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var protectionPath])
+    {
+        Console.Error.WriteLine(protectiveExitUsage);
+        return 2;
+    }
+    try
+    {
+        ProtectiveExitHistory.Write(protectionPath, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic protective exit failed: {error.Message}");
+        return 1;
+    }
+}
+
 const string executionAmendmentUsage = "Usage: Egm.Replay synthetic-execution-amendments <quotes> <scenario> <ledger> <amendments>";
 
 if (args.FirstOrDefault() == "synthetic-execution-amendments" && args is not [_, "--max-quote-age-ms", _])

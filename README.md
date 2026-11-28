@@ -149,6 +149,8 @@ The [synthetic account equity rehearsal](egm/account-equity.md) checks projected
 
 The [synthetic execution amendments rehearsal](egm/synthetic-execution-amendments.md) folds exact corrections, busts and retries over verified original fills without reopening orders or inferring account state.
 
+The [synthetic protective-exit inspector](egm/synthetic-protective-exit.md) separates an observed stop crossing from working, fill and cancellation receipts. It reports residual and uncovered units without assuming a flat account.
+
 Use the [synthetic probability receipt rehearsal](egm/probability-receipt.md) to check the as-of, deadline, identity and numeric validation of captured example responses. It never calls a provider or authorizes a trade.
 
 The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md) reports target, stop or exact-horizon outcomes from clean fixture quotes without using forecasts or simulated fills.
