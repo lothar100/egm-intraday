@@ -314,3 +314,13 @@ does not independently exercise stale-response classification. Reads before
 the fixed response validation deadline do not show
 future receipts or their validation. This is an authored timing experiment,
 not a Jev call, action, fill, live latency measurement, or strategy result.
+
+#### Inspect synthetic marked opening exposure
+
+Run `synthetic-marked-opening fixtures/synthetic-preflight-continuity-v1.json matched fixtures/synthetic-preflight-sidecar-v1.json fixtures/synthetic-opening-mark-v1.json exact`
+with the replay executable. This prices only the verified, pre-allocation
+opening exposure of one fictitious long-only instrument using a separate
+sealed same-cut mark. Filled exposure, gross working leaves and signed working
+leaves are separate; the old and replacement orders' executable leaves count.
+Unavailable, mismatched or conflicting evidence produces unknown, not zero.
+This is not account-wide valuation, a cash balance, a new risk cap or an order.

@@ -13,7 +13,10 @@ internal static partial class AccountReservationRehearsal
         long EvaluationCutTick, Caps Caps, Attribution[] Attribution, OrderVersion[] OrderVersions, Proposal[] Proposals);
     private sealed record EvaluatedCohorts(Caps Caps, string[] PreExistingBreaches, Exposure Opening, List<Cohort> Cohorts, Exposure? Terminal);
 
-    internal static void WritePreflight(string continuityPath, string exactCase, string sidecarPath, Stream output)
+    private sealed record OpeningProof(Proof Proof, AccountContinuityRehearsal.PreflightEvidence Observed,
+        Exposure? Opening, string Verdict);
+
+    private static OpeningProof ReadVerifiedOpening(string continuityPath, string exactCase, string sidecarPath)
     {
         var raw = PaperScenario.ReadBounded(continuityPath, "preflightContinuityByteLimit", 128 << 10);
         var proofBytes = PaperScenario.ReadBounded(sidecarPath, "preflightSidecarByteLimit", 128 << 10);
@@ -31,7 +34,7 @@ internal static partial class AccountReservationRehearsal
             throw new InvalidDataException("No fixed preflight proof for that case.");
 
         var observed = AccountContinuityRehearsal.TerminalForReservation(raw, exactCase);
-        EvaluatedCohorts? allocation = null;
+        Exposure? verified = null;
         string verdict = "continuityLockedAtFinalCut";
         if (!observed.RecoveryLock && observed.Current is { } terminal && terminal.Cursor == observed.StreamHighWater)
         {
@@ -55,15 +58,27 @@ internal static partial class AccountReservationRehearsal
                         var recorded = proof.OrderVersions.ToDictionary(o => o.Id,StringComparer.Ordinal);
                         if (observed.HistoricalWorking.All(h => recorded.TryGetValue(h.Id,out var known) && known.Side == h.Side))
                         {
-                            var (breaches, cohorts, end) = Allocate(opening, proof.Caps, proof.Proposals);
-                            allocation = new(proof.Caps,breaches,opening,cohorts,end);
-                            verdict = "counterfactualFixtureCohortsEvaluated";
+                            verified = opening;
+                            verdict = "verifiedOpening";
                         }
                     }
                 }
             }
         }
 
+        return new(proof, observed, verified, verdict);
+    }
+
+    internal static void WritePreflight(string continuityPath, string exactCase, string sidecarPath, Stream output)
+    {
+        var (proof, observed, verified, verdict) = ReadVerifiedOpening(continuityPath, exactCase, sidecarPath);
+        EvaluatedCohorts? allocation = null;
+        if (verified is not null)
+        {
+            var (breaches, cohorts, end) = Allocate(verified, proof.Caps, proof.Proposals);
+            allocation = new(proof.Caps, breaches, verified, cohorts, end);
+            verdict = "counterfactualFixtureCohortsEvaluated";
+        }
         var report = new
         {
             schemaVersion = 1, kind = "syntheticReservationPreflight", protocol = PreflightProtocol, syntheticOnly = true,

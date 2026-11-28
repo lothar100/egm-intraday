@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticOpeningMark",
+  "samples": {
+    "exact": [
+      {
+        "account": "PAPER-DEMO",
+        "instrument": "DEMO",
+        "epoch": "fixture-epoch-v1",
+        "cursor": 15,
+        "sourceTick": 107,
+        "receivedTick": 108,
+        "evaluationCutTick": 109,
+        "currency": "USD",
+        "markCents": 25
+      }
+    ],
+    "missing": [],
+    "stale": [
+      {
+        "account": "PAPER-DEMO",
+        "instrument": "DEMO",
+        "epoch": "fixture-epoch-v1",
+        "cursor": 15,
+        "sourceTick": 106,
+        "receivedTick": 108,
+        "evaluationCutTick": 109,
+        "currency": "USD",
+        "markCents": 25
+      }
+    ],
+    "future-source": [
+      {
+        "account": "PAPER-DEMO",
+        "instrument": "DEMO",
+        "epoch": "fixture-epoch-v1",
+        "cursor": 15,
+        "sourceTick": 110,
+        "receivedTick": 108,
+        "evaluationCutTick": 109,
+        "currency": "USD",
+        "markCents": 25
+      }
+    ],
+    "future-receipt": [
+      {
+        "account": "PAPER-DEMO",
+        "instrument": "DEMO",
+        "epoch": "fixture-epoch-v1",
+        "cursor": 15,
+        "sourceTick": 107,
+        "receivedTick": 110,
+        "evaluationCutTick": 109,
+        "currency": "USD",
+        "markCents": 25
+      }
+    ],
+    "wrong-currency": [
+      {
+        "account": "PAPER-DEMO",
+        "instrument": "DEMO",
+        "epoch": "fixture-epoch-v1",
+        "cursor": 15,
+        "sourceTick": 107,
+        "receivedTick": 108,
+        "evaluationCutTick": 109,
+        "currency": "EUR",
+        "markCents": 25
+      }
+    ],
+    "wrong-scope": [
+      {
+        "account": "OTHER",
+        "instrument": "DEMO",
+        "epoch": "fixture-epoch-v1",
+        "cursor": 15,
+        "sourceTick": 107,
+        "receivedTick": 108,
+        "evaluationCutTick": 109,
+        "currency": "USD",
+        "markCents": 25
+      }
+    ],
+    "wrong-cursor": [
+      {
+        "account": "PAPER-DEMO",
+        "instrument": "DEMO",
+        "epoch": "fixture-epoch-v1",
+        "cursor": 14,
+        "sourceTick": 107,
+        "receivedTick": 108,
+        "evaluationCutTick": 109,
+        "currency": "USD",
+        "markCents": 25
+      }
+    ],
+    "wrong-cut": [
+      {
+        "account": "PAPER-DEMO",
+        "instrument": "DEMO",
+        "epoch": "fixture-epoch-v1",
+        "cursor": 15,
+        "sourceTick": 107,
+        "receivedTick": 108,
+        "evaluationCutTick": 108,
+        "currency": "USD",
+        "markCents": 25
+      }
+    ],
+    "conflicting": [
+      {
+        "account": "PAPER-DEMO",
+        "instrument": "DEMO",
+        "epoch": "fixture-epoch-v1",
+        "cursor": 15,
+        "sourceTick": 107,
+        "receivedTick": 108,
+        "evaluationCutTick": 109,
+        "currency": "USD",
+        "markCents": 25
+      },
+      {
+        "account": "PAPER-DEMO",
+        "instrument": "DEMO",
+        "epoch": "fixture-epoch-v1",
+        "cursor": 15,
+        "sourceTick": 107,
+        "receivedTick": 108,
+        "evaluationCutTick": 109,
+        "currency": "USD",
+        "markCents": 26
+      }
+    ],
+    "late-conflict": [
+      {
+        "account": "PAPER-DEMO",
+        "instrument": "DEMO",
+        "epoch": "fixture-epoch-v1",
+        "cursor": 15,
+        "sourceTick": 107,
+        "receivedTick": 108,
+        "evaluationCutTick": 109,
+        "currency": "USD",
+        "markCents": 25
+      },
+      {
+        "account": "PAPER-DEMO",
+        "instrument": "DEMO",
+        "epoch": "fixture-epoch-v1",
+        "cursor": 15,
+        "sourceTick": 107,
+        "receivedTick": 110,
+        "evaluationCutTick": 109,
+        "currency": "USD",
+        "markCents": 26
+      }
+    ]
+  }
+}

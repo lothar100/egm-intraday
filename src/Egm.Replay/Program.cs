@@ -162,6 +162,27 @@ if (args.FirstOrDefault() == "synthetic-submission-history" && args is not [_, "
     }
 }
 
+if (args.FirstOrDefault() == "synthetic-marked-opening" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var markedContinuity, var markedCase, var markedLineage, var markedFixture, var markedSample])
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-marked-opening <continuity-fixture> <case-id> <lineage-sidecar> <sealed-mark> <sample>");
+        return 2;
+    }
+    try
+    {
+        AccountReservationRehearsal.WriteMarkedOpening(markedContinuity, markedCase, markedLineage, markedFixture,
+            markedSample, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic marked opening exposure failed: {error.Message}");
+        return 1;
+    }
+}
+
 const string reservationPreflightUsage = "Usage: Egm.Replay synthetic-reservation-preflight <continuity-fixture> <case-id> <sidecar>";
 
 if (args.FirstOrDefault() == "synthetic-reservation-preflight" && args is not [_, "--max-quote-age-ms", _])
