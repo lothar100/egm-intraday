@@ -149,6 +149,8 @@ Use the [synthetic probability receipt rehearsal](egm/probability-receipt.md) to
 
 The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md) reports target, stop or exact-horizon outcomes from clean fixture quotes without using forecasts or simulated fills.
 
+The [matched synthetic Brier assay](egm/synthetic-brier.md) checks exact forecast-score arithmetic against the fixed barrier evidence and makes all abstention and unresolved coverage explicit.
+
 ### Check a local quote capture for replay readiness
 
 ```sh

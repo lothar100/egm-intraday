@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "fixture": "synthetic-barrier-authored-forecast-v1",
+  "barrierProtocol": "synthetic-executable-barriers-v1",
+  "studySha256": "6e789a5af1164e8ac32842225356f690099a4eccf6519e20ddba4ebceb0c33a5",
+  "planSha256": "b0b29dbd8a20f37677a14677cad7436ee4800425ded9950fb028580fb21364fc",
+  "barrierReportSha256": "e48105261d292acfeb744ebb326713b185777fdc181ef910747944886b02f34c",
+  "forecastRows": [
+    {
+      "id": "dev-target",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "dev-stop",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "eval-timeout",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "eval-before-e",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "eval-after-e",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "eval-opposite-tie",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "eval-touch-neutral",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "eval-ambiguous-horizon",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "eval-ambiguous-anchor",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "eval-no-anchor",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "eval-inflight",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "eval-block",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "eval-jump",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": null
+    },
+    {
+      "id": "eval-gap",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "eval-unattested",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": {
+        "targetFirst": 500000,
+        "stopFirst": 300000,
+        "timeout": 200000
+      }
+    },
+    {
+      "id": "eval-post-terminal",
+      "observerResponseOffsetTicks": 20000000,
+      "distributionPpm": null
+    }
+  ]
+}

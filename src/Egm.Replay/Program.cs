@@ -98,6 +98,28 @@ if (args.FirstOrDefault() == "probability-receipt-rehearsal" && args is not [_, 
     }
 }
 
+const string syntheticBrierUsage = "Usage: Egm.Replay synthetic-brier-score <forecast-fixture.json> <barrier-report.json>";
+
+if (args.FirstOrDefault() == "synthetic-brier-score" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var forecastPath, var labelPath])
+    {
+        Console.Error.WriteLine(syntheticBrierUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticBrierScore.Write(forecastPath, labelPath, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic Brier score failed: {error.Message}");
+        return 1;
+    }
+}
+
 const string barrierLabelUsage = "Usage: Egm.Replay synthetic-barrier-labels <synthetic-study.json> <barrier-plan.json>";
 
 if (args.FirstOrDefault() == "synthetic-barrier-labels" && args is not [_, "--max-quote-age-ms", _])
