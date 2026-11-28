@@ -139,6 +139,8 @@ Run `strategy-exit-audit` with the same manifest to see which observed rows allo
 
 Run `strategy-matched-report` to compare the same session across arms, see their first different recorded event, and withhold a complete comparison when any paired window remains open. The [matched evidence](egm/strategy-matched-report.md) separates booked cash, unresolved exposure and hypothetical marks. It does not rank strategies or import scripted paper archives.
 
+The [synthetic whole-block omission audit](egm/synthetic-block-omission.md) reconciles declared omitted and retained groups against the native matched evidence without turning unresolved scopes or same-day fixture windows into a performance or uncertainty claim.
+
 Run `strategy-selector-report` on either synthetic strategy manifest to see which receipts the selector used, the arm it chose, and how that outcome compares to all three constant choices. The [causal selector guide](egm/strategy-selector.md) explains the cutoff, input hashes and why an open position has no resolved net.
 
 To freeze a bounded cohort of code-backed strategies before scoring and retain rejected or skipped proposals, use the [synthetic strategy batch register](egm/strategy-batch.md). It binds every evaluation to its exact version, paper costs, fixture and Release.

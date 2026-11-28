@@ -565,6 +565,26 @@ if (args is ["--help"])
     return 0;
 }
 
+if (args.FirstOrDefault() == "synthetic-paired-block-omission" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var study, var roster, var blockCase])
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-paired-block-omission <study.json> <sealed-roster.json> <case>");
+        return 2;
+    }
+    try
+    {
+        StrategyStudy.Write(study, Console.OpenStandardOutput(), StrategyProjection.BlockOmission, roster, blockCase);
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic paired block omission failed: {error.Message}");
+        return 1;
+    }
+}
+
 if (args is ["strategy-study", _] || args.FirstOrDefault() is "strategy-exit-audit" or "strategy-matched-report" or "strategy-selector-report")
 {
     var (projection, title, help) = args[0] switch

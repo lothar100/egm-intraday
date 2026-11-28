@@ -6,7 +6,7 @@ namespace Egm.Replay;
 internal sealed record StudyInput(int SchemaVersion, StudySession?[] Sessions);
 internal sealed record StudySession(string Id, string Split, DateTimeOffset StartAtUtc, JsonElement[] Quotes);
 
-internal enum StrategyProjection { Study, ExitAudit, Matched, Selector, BarrierLabels }
+internal enum StrategyProjection { Study, ExitAudit, Matched, Selector, BarrierLabels, BlockOmission }
 
 internal static partial class StrategyStudy
 {
@@ -20,25 +20,29 @@ internal static partial class StrategyStudy
     private const int ExitReceiptWindowSeconds = 3;
     private static readonly string[] Arms = ["noTrade", "fixedEntry", "trailingBid"];
 
-    internal static void Write(string path, Stream output, StrategyProjection projection, string? barrierPlanPath = null)
+    internal static void Write(string path, Stream output, StrategyProjection projection,
+        string? planPath = null, string? blockCase = null)
     {
-        bool explainExits = projection is StrategyProjection.ExitAudit or StrategyProjection.Matched;
+        bool matchPairs = projection is StrategyProjection.Matched or StrategyProjection.BlockOmission;
+        bool explainExits = projection == StrategyProjection.ExitAudit || matchPairs;
         var bytes = PaperScenario.ReadBounded(path, "studyByteLimit");
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
         var input = document.RootElement.Deserialize<StudyInput>(QuoteReplayReader.Json);
         if (input is not { SchemaVersion: 1, Sessions.Length: >= 2 and <= 32 })
             throw new InvalidDataException("Expected study schemaVersion 1 and 2 to 32 sessions.");
         var barrierPlan = projection == StrategyProjection.BarrierLabels
-            ? ReadBarrierPlan(barrierPlanPath!, bytes, input.Sessions.Length) : null;
+            ? ReadBarrierPlan(planPath!, bytes, input.Sessions.Length) : null;
         var barrierSessions = barrierPlan is null ? null : new List<LabelResult>(input.Sessions.Length);
         var sessions = new List<SessionResult>(input.Sessions.Length);
         var exitSessions = projection == StrategyProjection.ExitAudit ? new List<ExitSession>(input.Sessions.Length) : null;
-        var matchedSessions = projection == StrategyProjection.Matched ? new List<MatchedSession>(input.Sessions.Length) : null;
+        var matchedSessions = matchPairs ? new List<MatchedSession>(input.Sessions.Length) : null;
         var selectorSessions = projection == StrategyProjection.Selector ? new List<SelectorSession>(input.Sessions.Length) : null;
         var ids = new HashSet<string>(StringComparer.Ordinal);
         DateTimeOffset? previousEnd = null;
         bool sawDev = false, sawEval = false;
         var rawSessions = document.RootElement.GetProperty("sessions");
+        var blockPlan = projection == StrategyProjection.BlockOmission
+            ? ReadBlockPlan(planPath!, blockCase!, bytes, input, rawSessions) : null;
         for (int i = 0; i < input.Sessions.Length; ++i)
         {
             var session = input.Sessions[i];
@@ -102,6 +106,7 @@ internal static partial class StrategyStudy
             },
             StrategyProjection.Selector => SelectorReport(inputSha256, selectorSessions!),
             StrategyProjection.Matched => Matched(inputSha256, matchedSessions!),
+            StrategyProjection.BlockOmission => BlockOmissions(inputSha256, blockPlan!, matchedSessions!),
             _ => new
             {
                 schemaVersion = 1, kind = "syntheticStrategyStudy", protocol = Protocol, protocolSha256 = ProtocolSha256,
