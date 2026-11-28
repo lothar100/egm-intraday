@@ -143,6 +143,8 @@ To freeze a bounded cohort of code-backed strategies before scoring and retain r
 
 Use the [synthetic account reservation rehearsal](egm/account-reservation.md) to check how simultaneous strategy signals and existing pending orders affect two distinct account caps, without submitting any orders.
 
+The [synthetic account equity rehearsal](egm/account-equity.md) checks projected equity against fixture claims while keeping deposits, withdrawals, realized trading P&L and unrealized marks separate.
+
 ### Check a local quote capture for replay readiness
 
 ```sh

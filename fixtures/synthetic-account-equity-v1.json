@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "currency": "SYN",
+  "basis": "synthetic-flat-opening-cents-v1",
+  "openingEquityCents": "10000",
+  "events": [
+    {"sequence":1,"id":"mark-one","kind":"mark","amountCents":null,"unrealizedAfterCents":"150"},
+    {"sequence":2,"id":"close-one","kind":"tradePnl","amountCents":"120","unrealizedAfterCents":"0"},
+    {"sequence":3,"id":"credit-flow","kind":"deposit","amountCents":"5000","unrealizedAfterCents":null},
+    {"sequence":4,"id":"debit-flow","kind":"withdrawal","amountCents":"2000","unrealizedAfterCents":null},
+    {"sequence":5,"id":"account-income","kind":"otherIncome","amountCents":"30","unrealizedAfterCents":null},
+    {"sequence":6,"id":"account-charge","kind":"accountCharge","amountCents":"7","unrealizedAfterCents":null},
+    {"sequence":7,"id":"mark-two","kind":"mark","amountCents":null,"unrealizedAfterCents":"-50"},
+    {"sequence":8,"id":"realize-and-mark","kind":"tradePnl","amountCents":"-40","unrealizedAfterCents":"25"}
+  ],
+  "checkpoints": [
+    {"id":"opening","afterSequence":0,"basis":"synthetic-flat-opening-cents-v1","observedEquityCents":"10000"},
+    {"id":"after-mark","afterSequence":1,"basis":"synthetic-flat-opening-cents-v1","observedEquityCents":"10150"},
+    {"id":"after-close","afterSequence":2,"basis":"synthetic-flat-opening-cents-v1","observedEquityCents":"10120"},
+    {"id":"after-deposit","afterSequence":3,"basis":"synthetic-flat-opening-cents-v1","observedEquityCents":"15120"},
+    {"id":"after-withdrawal","afterSequence":4,"basis":"synthetic-flat-opening-cents-v1","observedEquityCents":"13120"},
+    {"id":"after-income","afterSequence":5,"basis":"synthetic-flat-opening-cents-v1","observedEquityCents":"13150"},
+    {"id":"after-charge","afterSequence":6,"basis":"synthetic-flat-opening-cents-v1","observedEquityCents":"13143"},
+    {"id":"after-negative-mark","afterSequence":7,"basis":"synthetic-flat-opening-cents-v1","observedEquityCents":"13093"},
+    {"id":"after-loss","afterSequence":8,"basis":"synthetic-flat-opening-cents-v1","observedEquityCents":"13128"}
+  ]
+}

@@ -54,6 +54,28 @@ if (args.FirstOrDefault() == "account-reservation-rehearsal" && args is not [_, 
     }
 }
 
+const string accountEquityUsage = "Usage: Egm.Replay account-equity-rehearsal <synthetic-equity.json>";
+
+if (args.FirstOrDefault() == "account-equity-rehearsal" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var equityPath])
+    {
+        Console.Error.WriteLine(accountEquityUsage);
+        return 2;
+    }
+    try
+    {
+        AccountEquityRehearsal.Write(equityPath, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Account equity rehearsal failed: {error.Message}");
+        return 1;
+    }
+}
+
 if (args.Length != 3 && args.FirstOrDefault() == "recorded-quote-receipt")
 {
     if (args is not [_, var chartQuotes, "--max-quote-age-ms", var chartAge] ||
