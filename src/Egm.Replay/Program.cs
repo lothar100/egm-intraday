@@ -565,6 +565,26 @@ if (args is ["--help"])
     return 0;
 }
 
+if (args.FirstOrDefault() == "synthetic-retained-handoff" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var handoffQuotes, var handoffScenario, var handoffPolicy])
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-retained-handoff <quotes> <scenario> <policy>");
+        return 2;
+    }
+    try
+    {
+        SyntheticRetainedHandoff.Write(handoffQuotes, handoffScenario, handoffPolicy, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic retained handoff failed: {error.Message}");
+        return 1;
+    }
+}
+
 if (args.FirstOrDefault() == "synthetic-paired-block-omission" && args is not [_, "--max-quote-age-ms", _])
 {
     if (args is not [_, var study, var roster, var blockCase])
