@@ -44,7 +44,7 @@ suite=(
     verify_capture_readiness verify_reconnect
     verify_snapshot_bridge
     verify_incremental_engine verify_retained_handoff verify_retained_artifact
-    verify_engine_checkpoint verify_checkpoint_timing verify_partial_fill_loss
+    verify_engine_checkpoint verify_exact_age_restart verify_checkpoint_timing verify_partial_fill_loss
     verify_dot_publication_crash
     verify_portable_checkpoint
     verify_omarchy_preview

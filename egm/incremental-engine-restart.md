@@ -22,3 +22,15 @@ Use [`snapshot-resume-pipe`](snapshot-pipe.md#feed-a-fresh-reader-from-a-saved-c
 Run `bash tests/run_offline.sh` or `python3 tests/verify_engine_checkpoint.py /absolute/path/to/Egm.Replay.dll`. In separate process invocations every cut from 0 through 11 rebuilt the exact prefix and continued to the same final risk digest. At cut 4, a partially filled buy was cancel-pending with two units held and two reserved. After restart one more unit filled before cancellation acknowledgement; reserve stayed correct. A same-quote exact duplicate remained a duplicate. A receipt made at the last valid action before a malformed trailing quote successfully verified the prefix, then resumed to a late fault rather than fake completion. Unknown fields, missing/reformatted LF, altered pins, conflicts before cut, invalid/reused verification epoch and byte ceilings are tested.
 
 The cut-4 receipt SHA-256 is `cd495254c10c6115550785c8d103e7e8137a467908680e55a2572dd161eb9c6e`. Resume with the fixture epoch label incremental-restored-epoch yields SHA-256 `af18cf39edda214fd9f4895597429fc8df53ce44980c1f2bf3b22eb846e4883c`. The final synthetic risk report remains `86a17d217579f82bc9f19022a251d1443aca6244cc310a201f797c2d2a30c025`. Fresh-context Astra review independently verified cut parity, strict byte handling and the need for distinct restore incarnations.
+
+`tests/verify_exact_age_restart.py` also reconstructs a native
+cancel-pending checkpoint on the pinned seven-row 100 ns quote tape.
+It exercises a fill rejected on a future quote and a cancel request on
+that same quote. A separate control confirms cancellation on a future
+quote, so the main replay's next Ready quote isn't credited for allowing
+the cancel. It verifies an exactly on-limit reduction, a just-stale entry
+rejection and a later duplicate of that rejected command without revival.
+Changing the configured age rejects the old checkpoint; unchanged inputs
+match the uninterrupted native snapshots except for the explicitly rebound
+epoch. This is historical prefix verification, not a persistent ledger or
+a provider-clock test.
