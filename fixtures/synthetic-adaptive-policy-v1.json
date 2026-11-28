@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "scope": "PAPER-DEMO",
+  "instrument": "DEMO",
+  "hardVersion": "immutable-paper-cap-v1",
+  "epoch": "adaptive-proof-epoch",
+  "hardCap": 4,
+  "permits": [
+    {"id": "lower-allowance", "originalCaptureId": "capture-40", "expected": {"scope": "PAPER-DEMO", "instrument": "DEMO", "hardVersion": "immutable-paper-cap-v1", "epoch": "adaptive-proof-epoch", "expectedRevision": 0, "fromBudget": 4, "toBudget": 2, "kind": "lower"}, "validFromTick": 35, "expiresBeforeTick": 100},
+    {"id": "pause-allowance", "originalCaptureId": "capture-60", "expected": {"scope": "PAPER-DEMO", "instrument": "DEMO", "hardVersion": "immutable-paper-cap-v1", "epoch": "adaptive-proof-epoch", "expectedRevision": 1, "fromBudget": 2, "toBudget": 0, "kind": "pause"}, "validFromTick": 55, "expiresBeforeTick": 210},
+    {"id": "restore-expired", "originalCaptureId": "capture-120", "expected": {"scope": "PAPER-DEMO", "instrument": "DEMO", "hardVersion": "immutable-paper-cap-v1", "epoch": "adaptive-proof-epoch", "expectedRevision": 2, "fromBudget": 0, "toBudget": 3, "kind": "restore"}, "validFromTick": 90, "expiresBeforeTick": 120},
+    {"id": "restore-current", "originalCaptureId": "capture-160", "expected": {"scope": "PAPER-DEMO", "instrument": "DEMO", "hardVersion": "immutable-paper-cap-v1", "epoch": "adaptive-proof-epoch", "expectedRevision": 2, "fromBudget": 0, "toBudget": 3, "kind": "restore"}, "validFromTick": 155, "expiresBeforeTick": 220}
+  ],
+  "captures": [
+    {"id": "capture-40", "observedTick": 40, "source": "pinnedPolicyObserver", "deliveryClass": "original", "capturedMaterialSha256": "c39517c22b1d90b9e56eafc64b65c3dfca85d58219a5b51f3ad4a1388ca412b8"},
+    {"id": "capture-60", "observedTick": 60, "source": "pinnedPolicyObserver", "deliveryClass": "original", "capturedMaterialSha256": "51575d145ac3dc4287a99160b437a32b45b4ab1a5ef150f510ee7bf30407c9fb"},
+    {"id": "capture-80", "observedTick": 80, "source": "untrustedAdvisory", "deliveryClass": "original", "capturedMaterialSha256": null},
+    {"id": "capture-100", "observedTick": 100, "source": "pinnedPolicyObserver", "deliveryClass": "transportRetry", "capturedMaterialSha256": "37f5c02268d75325449ccb2b856dcd90d69435ffe03bd4be7e8d4055e3721711"},
+    {"id": "capture-120", "observedTick": 120, "source": "pinnedPolicyObserver", "deliveryClass": "original", "capturedMaterialSha256": "a9b170d179c90ad5c87b824e2f6997367ff18777267adaf7e224ee01b29b5801"},
+    {"id": "capture-140", "observedTick": 140, "source": "pinnedPolicyObserver", "deliveryClass": "original", "capturedMaterialSha256": "b08ac10d89fa965591af3356174a51e33b1feccae9429112422d95b053d26ab1"},
+    {"id": "capture-156", "observedTick": 156, "source": "untrustedAdvisory", "deliveryClass": "original", "capturedMaterialSha256": null},
+    {"id": "capture-160", "observedTick": 160, "source": "pinnedPolicyObserver", "deliveryClass": "original", "capturedMaterialSha256": "737f575cb42362b2b299b234b812eacbbd1da9f0ae26d54bec7a1c50c422f0ef"},
+    {"id": "capture-180", "observedTick": 180, "source": "pinnedPolicyObserver", "deliveryClass": "transportRetry", "capturedMaterialSha256": "615c34b3653af220a379ffe7ff6f4c0c4367ab9b0333a5054f80ba6a57cd134b"},
+    {"id": "capture-185", "observedTick": 185, "source": "pinnedPolicyObserver", "deliveryClass": "original", "capturedMaterialSha256": "3b0753671ed718a5886fa5618188ca9a4890e23d1c3a1c298a456f09d457ae43"},
+    {"id": "capture-200", "observedTick": 200, "source": "pinnedPolicyObserver", "deliveryClass": "original", "capturedMaterialSha256": "9e827f363f3dc4925613cea2fc50a50814e1ec0c6d7625447d2e75121151d64b"},
+    {"id": "capture-205", "observedTick": 205, "source": "pinnedPolicyObserver", "deliveryClass": "original", "capturedMaterialSha256": "85640e68ce0081283842998c684bdb514675a5f56497e5b4b6c6ee70f65824ba"},
+    {"id": "capture-225", "observedTick": 225, "source": "pinnedPolicyObserver", "deliveryClass": "transportRetry", "capturedMaterialSha256": "cab6b880987a1df1e328964ff5ca4aa47cbc870a9f3f7b905ecc77e5b365431c"}
+  ]
+}

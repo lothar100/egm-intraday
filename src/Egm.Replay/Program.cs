@@ -164,6 +164,28 @@ if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "
     }
 }
 
+const string syntheticAdaptiveUsage = "Usage: Egm.Replay synthetic-adaptive-envelope <pinned-policy.json> <pinned-paper.json> <authored-requests.json>";
+
+if (args.FirstOrDefault() == "synthetic-adaptive-envelope" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var adaptivePolicy, var adaptivePaper, var adaptiveRequests])
+    {
+        Console.Error.WriteLine(syntheticAdaptiveUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticAdaptiveEnvelope.Write(adaptivePolicy, adaptivePaper, adaptiveRequests, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+        or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic adaptive envelope failed: {ex.Message}");
+        return 1;
+    }
+}
+
 const string syntheticMatchedQuantityUsage = "Usage: Egm.Replay synthetic-matched-quantity <pinned-intents-and-quotes.json> <authored-paired-receipts.json>";
 
 if (args.FirstOrDefault() == "synthetic-matched-quantity" && args is not [_, "--max-quote-age-ms", _])

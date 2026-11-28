@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "scope": "PAPER-DEMO",
+  "instrument": "DEMO",
+  "managementHistoryId": "paused-management",
+  "quotes": [
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 1, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000010Z", "receivedAtUtc": "2026-01-05T14:30:00.0000010Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 2, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000020Z", "receivedAtUtc": "2026-01-05T14:30:00.0000020Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 3, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000030Z", "receivedAtUtc": "2026-01-05T14:30:00.0000030Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 4, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000050Z", "receivedAtUtc": "2026-01-05T14:30:00.0000050Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 5, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000070Z", "receivedAtUtc": "2026-01-05T14:30:00.0000070Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 6, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000090Z", "receivedAtUtc": "2026-01-05T14:30:00.0000090Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 7, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000110Z", "receivedAtUtc": "2026-01-05T14:30:00.0000110Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 8, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000130Z", "receivedAtUtc": "2026-01-05T14:30:00.0000130Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 9, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000150Z", "receivedAtUtc": "2026-01-05T14:30:00.0000150Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 10, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000158Z", "receivedAtUtc": "2026-01-05T14:30:00.0000158Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 11, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000160Z", "receivedAtUtc": "2026-01-05T14:30:00.0000160Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 12, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000170Z", "receivedAtUtc": "2026-01-05T14:30:00.0000170Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 13, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000190Z", "receivedAtUtc": "2026-01-05T14:30:00.0000190Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 14, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000210Z", "receivedAtUtc": "2026-01-05T14:30:00.0000210Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 15, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000230Z", "receivedAtUtc": "2026-01-05T14:30:00.0000230Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+    {"schemaVersion": 1, "source": "adaptive-envelope-fixture", "instrument": "DEMO", "sequence": 16, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.0000250Z", "receivedAtUtc": "2026-01-05T14:30:00.0000250Z", "bid": 100, "ask": 101, "marketStatus": "open"}
+  ],
+  "histories": [
+    {"id": "held-two", "actions": [{"line": 1, "type": "submit", "id": "seed-buy", "orderId": "prior-B", "side": "buy", "units": 2}, {"line": 2, "type": "fill", "id": "seed-fill", "orderId": "prior-B", "units": 2}]},
+    {"id": "held-two-reserved-two", "actions": [{"line": 1, "type": "submit", "id": "seed-buy", "orderId": "prior-B", "side": "buy", "units": 4}, {"line": 2, "type": "fill", "id": "seed-fill", "orderId": "prior-B", "units": 2}]},
+    {"id": "paused-management", "actions": [{"line": 1, "type": "submit", "id": "seed-buy", "orderId": "prior-B", "side": "buy", "units": 4}, {"line": 2, "type": "fill", "id": "seed-fill", "orderId": "prior-B", "units": 2}, {"line": 5, "type": "requestCancel", "id": "manage-request", "orderId": "prior-B"}, {"line": 6, "type": "fill", "id": "manage-late-fill", "orderId": "prior-B", "units": 1}, {"line": 7, "type": "confirmCancel", "id": "manage-confirm", "orderId": "prior-B"}, {"line": 8, "type": "submit", "id": "manage-reduce", "orderId": "reduce-S", "side": "sell", "units": 1}, {"line": 9, "type": "fill", "id": "manage-exit", "orderId": "reduce-S", "units": 1}]}
+  ],
+  "proposals": [
+    {"id": "base-one", "historyId": "held-two", "quoteLine": 3, "units": 1},
+    {"id": "base-cap-boundary", "historyId": "held-two", "quoteLine": 3, "units": 2},
+    {"id": "base-hard-cap-violation", "historyId": "held-two", "quoteLine": 3, "units": 3},
+    {"id": "lowered-one", "historyId": "held-two", "quoteLine": 4, "units": 1},
+    {"id": "lowered-with-reservation", "historyId": "held-two-reserved-two", "quoteLine": 4, "units": 1},
+    {"id": "paused-one", "historyId": "held-two", "quoteLine": 5, "units": 1},
+    {"id": "paused-with-reservation", "historyId": "held-two-reserved-two", "quoteLine": 5, "units": 1},
+    {"id": "forged-restore", "historyId": "held-two", "quoteLine": 6, "units": 1},
+    {"id": "older-replay", "historyId": "held-two", "quoteLine": 7, "units": 1},
+    {"id": "expired-approval", "historyId": "held-two", "quoteLine": 8, "units": 1},
+    {"id": "wrong-policy-version", "historyId": "held-two", "quoteLine": 9, "units": 1},
+    {"id": "forged-within-approval-window", "historyId": "held-two", "quoteLine": 10, "units": 1},
+    {"id": "restore-time-tie", "historyId": "held-two", "quoteLine": 11, "units": 1},
+    {"id": "restored-exactly-one", "historyId": "held-two", "quoteLine": 12, "units": 1},
+    {"id": "restored-two-denied", "historyId": "held-two", "quoteLine": 12, "units": 2},
+    {"id": "restore-retry", "historyId": "held-two", "quoteLine": 13, "units": 1},
+    {"id": "hard-change-rejected", "historyId": "held-two", "quoteLine": 14, "units": 2},
+    {"id": "current-proof-expired", "historyId": "held-two", "quoteLine": 15, "units": 1},
+    {"id": "later-replay-still-expired", "historyId": "held-two", "quoteLine": 16, "units": 1}
+  ]
+}
