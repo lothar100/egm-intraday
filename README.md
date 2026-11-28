@@ -141,6 +141,8 @@ Run `strategy-selector-report` on either synthetic strategy manifest to see whic
 
 To freeze a bounded cohort of code-backed strategies before scoring and retain rejected or skipped proposals, use the [synthetic strategy batch register](egm/strategy-batch.md). It binds every evaluation to its exact version, paper costs, fixture and Release.
 
+Use the [synthetic account reservation rehearsal](egm/account-reservation.md) to check how simultaneous strategy signals and existing pending orders affect two distinct account caps, without submitting any orders.
+
 ### Check a local quote capture for replay readiness
 
 ```sh

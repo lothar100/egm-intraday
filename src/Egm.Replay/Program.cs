@@ -32,6 +32,28 @@ const string resumePipeUsage = "Usage: Egm.Replay snapshot-resume-pipe <quotes> 
 
 const string quoteChartUsage = "Usage: Egm.Replay recorded-quote-receipt <quotes.jsonl> --max-quote-age-ms <positive integer>";
 
+const string accountAllocationUsage = "Usage: Egm.Replay account-reservation-rehearsal <synthetic-account.json>";
+
+if (args.FirstOrDefault() == "account-reservation-rehearsal" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var allocationPath])
+    {
+        Console.Error.WriteLine(accountAllocationUsage);
+        return 2;
+    }
+    try
+    {
+        AccountReservationRehearsal.Write(allocationPath, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Account reservation rehearsal failed: {error.Message}");
+        return 1;
+    }
+}
+
 if (args.Length != 3 && args.FirstOrDefault() == "recorded-quote-receipt")
 {
     if (args is not [_, var chartQuotes, "--max-quote-age-ms", var chartAge] ||

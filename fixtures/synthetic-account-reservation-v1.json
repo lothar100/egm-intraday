@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "instrument": "DEMO",
+  "caps": {"maxProjectedLongUnits": 15, "maxGrossLeavesUnits": 12},
+  "snapshot": {
+    "reconciled": true,
+    "heldUnits": 7,
+    "attribution": [{"owner":"alpha","units":4},{"owner":"beta","units":2},{"owner":"manual","units":1}],
+    "orderVersions": [
+      {"id":"buy-v1","owner":"alpha","side":"buy","state":"cancelPending","replaces":null,"requested":5,"filled":2,"canceled":0,"leaves":3},
+      {"id":"buy-v2","owner":"alpha","side":"buy","state":"open","replaces":"buy-v1","requested":2,"filled":0,"canceled":0,"leaves":2},
+      {"id":"reduce","owner":"beta","side":"sell","state":"open","replaces":null,"requested":4,"filled":0,"canceled":0,"leaves":4}
+    ]
+  },
+  "proposals": [
+    {"id":"proposal-b","strategy":"beta","decisionTick":10,"bias":"long","units":1},
+    {"id":"proposal-a","strategy":"alpha","decisionTick":10,"bias":"short","units":1},
+    {"id":"proposal-c","strategy":"gamma","decisionTick":10,"bias":"long","units":2},
+    {"id":"first-buy","strategy":"alpha","decisionTick":20,"bias":"long","units":1},
+    {"id":"second-buy","strategy":"beta","decisionTick":30,"bias":"long","units":2},
+    {"id":"over-cap","strategy":"gamma","decisionTick":40,"bias":"long","units":1},
+    {"id":"short-only","strategy":"alpha","decisionTick":50,"bias":"short","units":1}
+  ]
+}
