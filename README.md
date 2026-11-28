@@ -236,6 +236,8 @@ The [optional read-only GTK launcher](egm/omarchy-native-projection.md) uses the
 
 The [one-command offline Omarchy demo](egm/omarchy-offline-demo.md) assembles the paper windows, illustrative Jev playback, recorded rule verdicts and an independent recorded forecast from verified synthetic artifacts. It defaults to a headless plan.
 
+The [portable synthetic paper checkpoint](egm/portable-paper-checkpoint.md) verifies a self-contained data bundle plus a separately pinned Release, then resumes the original cut without its source checkout.
+
 The separate [historical synthetic account precheck](egm/omarchy-recorded-preflight.md) distinguishes known-at-cut and stale fixture exposure from independent recorded allocator outcomes. It does not enable account or trading controls.
 
 The [historical protective-exit evidence window](egm/omarchy-recorded-protection.md) shows a recorded stop-crossing summary, the independently observed exit receipts, and any remaining coverage gap or unknown. It does not verify account flatness.

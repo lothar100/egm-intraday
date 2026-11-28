@@ -46,6 +46,7 @@ suite=(
     verify_incremental_engine
     verify_engine_checkpoint
     verify_dot_publication_crash
+    verify_portable_checkpoint
     verify_omarchy_preview
     verify_archived_paper_recap
     verify_archived_paper_windows
@@ -137,7 +138,7 @@ for tester in "${suite[@]}"; do
         verify_replay_technical) python3 "tests/$tester.py" "$dll" "$d";;
         verify_paper) python3 "tests/$tester.py" "$dll" "$d/paper.jsonl";;
         verify_execution_amendments|verify_protective_exit|verify_linked_exit_history|verify_replacement_history|verify_submission_history|verify_risk_exposure_audit|verify_account_reservation|verify_account_equity|verify_account_continuity|verify_reservation_preflight|verify_strategy_exit_audit|verify_strategy_matched|verify_strategy_selector|verify_probability_receipt|verify_barrier_labels|verify_synthetic_brier|verify_evaluation_packet|verify_strategy_batch|verify_strategy_lifecycle) python3 "tests/$tester.py" "$dll" "$d";;
-        verify_dot_publication_crash) python3 "tests/$tester.py" "$dll" "$d";;
+        verify_dot_publication_crash|verify_portable_checkpoint) python3 "tests/$tester.py" "$dll" "$d";;
         verify_omarchy_preview) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-preview.json";;
         verify_archived_paper_recap) python3 "tests/$tester.py" "$dll" "$preview" "$d";;
         verify_archived_paper_windows) python3 "tests/$tester.py" "$dll" "$preview" "$d" --keep;;
