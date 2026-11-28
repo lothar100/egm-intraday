@@ -91,8 +91,9 @@ internal static class GtkDesktop
         bool scrollable = specs.Any(x => x.Scrollable);
         if (scrollable && feed is not null) throw new InvalidOperationException("Scrollable text is for static archives only.");
         bool chart = specs.Any(x => x.RecordedQuotes is not null);
-        bool forecastBars = specs.Any(x => x.RecordedForecast is { Rows.Length: > 0 });
-        if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, forecastBars).ExportsAvailable)
+        bool recordedBars = specs.Any(x => x.RecordedForecast is { Rows.Length: > 0 } ||
+            x.RecordedNativeRule?.Percent is not null);
+        if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, recordedBars).ExportsAvailable)
         {
             Console.Error.WriteLine("Required GTK 3 native exports unavailable; no display initialized.");
             return 3;
@@ -238,10 +239,24 @@ internal static class GtkDesktop
                 gtk_label_set_line_wrap(label, 1);
                 gtk_label_set_selectable(label, 1);
                 bool compact = spec.Jev is not null || spec.RecordedQuotes is not null ||
-                    spec.RecordedForecast is { Rows.Length: > 0 };
+                    spec.RecordedForecast is { Rows.Length: > 0 } || spec.RecordedNativeRule is not null;
                 gtk_box_pack_start(box, label, compact ? 0 : 1, 1, 0);
                 if (spec.RecordedForecast is { } forecast)
-                    foreach (var row in forecast.Rows) AddRecordedForecastBar(box, row);
+                    foreach (var row in forecast.Rows) AddRecordedBar(box, row.Label, row.BarText, row.BarFraction);
+                if (spec.RecordedNativeRule is { } rule)
+                {
+                    string detail = rule.Heading + "\n" + rule.Disposition + ": " + rule.Explanation;
+                    if (rule.Percent is int percent)
+                        AddRecordedBar(box, detail, FormattableString.Invariant($"{percent}%"), percent / 100.0);
+                    else
+                    {
+                        nint caption = gtk_label_new(detail);
+                        if (caption == 0) throw new InvalidOperationException("GTK could not create the hard-rule explanation.");
+                        gtk_label_set_xalign(caption, 0);
+                        gtk_label_set_line_wrap(caption, 1);
+                        gtk_box_pack_start(box, caption, 0, 1, 0);
+                    }
+                }
                 if (spec.RecordedQuotes is { } plot)
                 {
                     nint area = GtkRecordedQuotes.Create();
@@ -298,15 +313,15 @@ internal static class GtkDesktop
         }
     }
 
-    private static void AddRecordedForecastBar(nint box, RecordedForecastRow row)
+    private static void AddRecordedBar(nint box, string label, string text, double fraction)
     {
-        nint caption = gtk_label_new(row.Label);
+        nint caption = gtk_label_new(label);
         nint bar = gtk_progress_bar_new();
-        if (caption == 0 || bar == 0) throw new InvalidOperationException("GTK could not create a recorded forecast row.");
+        if (caption == 0 || bar == 0) throw new InvalidOperationException("GTK could not create a recorded percentage row.");
         gtk_label_set_xalign(caption, 0);
         gtk_box_pack_start(box, caption, 0, 1, 0);
-        gtk_progress_bar_set_fraction(bar, row.BarFraction);
-        gtk_progress_bar_set_text(bar, row.BarText);
+        gtk_progress_bar_set_fraction(bar, fraction);
+        gtk_progress_bar_set_text(bar, text);
         gtk_progress_bar_set_show_text(bar, 1);
         gtk_box_pack_start(box, bar, 0, 1, 0);
     }

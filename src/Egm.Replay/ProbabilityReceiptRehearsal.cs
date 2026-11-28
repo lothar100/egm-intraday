@@ -95,7 +95,36 @@ internal static class ProbabilityReceiptRehearsal
             received is { } tick ? new Capture(tick, rawPayload!) : null));
     }
 
-    private static Result Check(Case c)
+    // Separate closed fixture contract: the expected digest is computed from the recorder's actual
+    // immutable prior frame + exact native quote audit + original declared paper candidate and cut.
+    // Neither the observed response nor a caller chooses any expectation or the active time band.
+    internal const string SameRunTask = "paper-candidate-competing-outcomes-fixture-v1";
+    internal const string SameRunBasis = Basis;
+    internal const string SameRunOrigin = "synthetic-observer-receipt";
+    internal const string SameRunPrompt = "paper-candidate-fixture-prompt-v1";
+    internal const string SameRunArtifact = "authored-paper-candidate-fixture-v1";
+    internal const string SameRunProfile = "same-run-synthetic-compatibility-v1";
+    internal const int SameRunHorizon = 20;
+    internal const int SameRunMaxSourceAge = 100;
+    internal const int SameRunProfileTicks = 101;
+
+    internal static Result CheckSameRun(string requestId, string inputSha, long source, long request,
+        long deadline, long cut, long? received, string? rawPayload)
+    {
+        RequireRequestClock(requestId, source, request, deadline, cut, received);
+        if (deadline > cut || received.HasValue != (rawPayload is not null))
+            throw new InvalidDataException("Contradictory same-run capture envelope.");
+        var c = new Case(requestId, source, request, deadline, cut, received is { } tick ? new(tick, rawPayload!) : null);
+        return Check(c, p => p.SchemaVersion == 1 && p.RequestId == requestId && p.InputSha256 == inputSha &&
+            p.Task == SameRunTask && p.Basis == SameRunBasis && p.Origin == SameRunOrigin &&
+            p.Instrument == "DEMO" && p.Side == "long" && p.Prompt == SameRunPrompt && p.Artifact == SameRunArtifact &&
+            p.HorizonTicks == SameRunHorizon, SameRunMaxSourceAge, SameRunProfile, source, checked(source + SameRunProfileTicks));
+    }
+
+    private static Result Check(Case c) => Check(c, p => Matches(c.RequestId, p), OldestInput, Profile, ValidFrom, ValidUntil);
+
+    private static Result Check(Case c, Func<Payload, bool> matches, int oldestInput, string profile,
+        long validFrom, long validUntil)
     {
         // Use the locally recorded clock only. At this as-of time, a future packet is indistinguishable from no capture.
         if (c.Capture is not { } packet || packet.ObserverReceivedTick > c.AsOfTick)
@@ -109,10 +138,10 @@ internal static class ProbabilityReceiptRehearsal
         var (digest, metadata, ppm) = Inspect(packet.RawPayload);
         string? reason = received < c.RequestTick ? "receiptBeforeRequest"
             : received >= c.DeadlineTick ? "lateReceipt"
-            : age > OldestInput ? "staleSource"
+            : age > oldestInput ? "staleSource"
             : metadata is null ? "invalidPayload"
-            : !Matches(c.RequestId, metadata) ? "identityMismatch"
-            : metadata.CalibrationProfile != Profile || received < ValidFrom || received >= ValidUntil ? "incompatibleCalibrationFixture"
+            : !matches(metadata) ? "identityMismatch"
+            : metadata.CalibrationProfile != profile || received < validFrom || received >= validUntil ? "incompatibleCalibrationFixture"
             : ppm is null ? "invalidDistribution" : null;
 
         return new(c.RequestId, c.SourceAvailableTick, c.RequestTick, c.DeadlineTick, c.AsOfTick,

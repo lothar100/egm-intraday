@@ -3,6 +3,12 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
+bool sameRunPaper = args is ["--native-same-run-paper-plan" or "--gtk-same-run-paper", _, _];
+if (!sameRunPaper && args.FirstOrDefault() is "--native-same-run-paper-plan" or "--gtk-same-run-paper")
+{
+    Console.Error.WriteLine("Usage: Egm.Omarchy.Preview --native-same-run-paper-plan|--gtk-same-run-paper <receipt-report.json> <action-id>");
+    return 2;
+}
 bool recordedProtection = args is ["--native-recorded-protection-plan" or "--gtk-recorded-protection", _, _];
 if (!recordedProtection && args.FirstOrDefault() is "--native-recorded-protection-plan" or "--gtk-recorded-protection")
 {
@@ -85,7 +91,7 @@ bool wholeArchivePlan = args is ["--native-paper-archive-plan", _, "--manifest-s
 bool wholeArchiveGtk = args is ["--gtk-paper-archive", _, "--manifest-sha256", _];
 bool archiveNativePlan = args is ["--native-paper-recap-plan", _, "--sha256", _];
 bool archiveGtk = args is ["--gtk-paper-recap", _, "--sha256", _];
-if (!recordedProtection && !recordedPreflight && !syntheticDemo && !recordedForecast && !savedTransition && !archivedQuoteChart && !chartGtk && !chartPlan && !chartProbe && !gtkJev && !jevPlan && !jevProbe && !recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
+if (!sameRunPaper && !recordedProtection && !recordedPreflight && !syntheticDemo && !recordedForecast && !savedTransition && !archivedQuoteChart && !chartGtk && !chartPlan && !chartProbe && !gtkJev && !jevPlan && !jevProbe && !recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
     !archiveNativePlan && !archiveGtk && !wholeArchive && !compareArchives && !wholeArchivePlan && !wholeArchiveGtk &&
     (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
@@ -110,6 +116,13 @@ if (!recordedProtection && !recordedPreflight && !syntheticDemo && !recordedFore
 
 try
 {
+    if (sameRunPaper)
+    {
+        var plan = SameRunPaperPresentation.Read(args[1], args[2]);
+        if (args[0] == "--gtk-same-run-paper") return GtkDesktop.Run(plan.InitialWindows);
+        Preview.Emit(plan, Console.OpenStandardOutput());
+        return 0;
+    }
     if (recordedProtection)
     {
         var plan = RecordedProtectionPresentation.Read(args[1], args[2]);

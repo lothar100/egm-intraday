@@ -98,6 +98,27 @@ if (args.FirstOrDefault() == "probability-receipt-rehearsal" && args is not [_, 
     }
 }
 
+if (args.FirstOrDefault() == "synthetic-same-run-paper" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var sameQuotes, var sameScenario, var samePolicy, var sameFixture, var sameSample])
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-same-run-paper <quotes> <scenario> <policy> <sealed-receipts> <sample>");
+        return 2;
+    }
+    try
+    {
+        SyntheticSameRunPaper.Write(sameQuotes, sameScenario, samePolicy, sameFixture, sameSample,
+            Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic same-run paper evidence failed: {error.Message}");
+        return 1;
+    }
+}
+
 const string submissionHistoryUsage = "Usage: Egm.Replay synthetic-submission-history <submission-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-submission-history" && args is not [_, "--max-quote-age-ms", _])

@@ -12,7 +12,7 @@ internal sealed class IncrementalRiskAuthority : IDisposable
     private readonly StringWriter riskRows = new(CultureInfo.InvariantCulture);
     private readonly QuoteReplayReader reader;
     private readonly ProjectionLedger ledger;
-    private readonly IEnumerator<bool> steps;
+    private readonly IEnumerator<EvaluatedPaperAction?> steps;
     private bool faulted;
 
     internal PaperSnapshot Current { get; private set; }
@@ -33,7 +33,7 @@ internal sealed class IncrementalRiskAuthority : IDisposable
         Current = new(1, run, "incremental-fixture-epoch", 0, new(
             scenario.QuoteSha256, scenario.ScenarioSha256!, false, 0, 0, 0, policy.MaxPotentialUnits, null, null));
         ledger = new ProjectionLedger(riskRows, policy.MaxPotentialUnits, Current);
-        steps = new PaperOrderProcessor(ledger, policy.MaxPotentialUnits).Steps(scenario, reader, age).GetEnumerator();
+        steps = new PaperOrderProcessor(ledger, policy.MaxPotentialUnits).Walk(scenario, reader, age).GetEnumerator();
     }
 
     internal byte[]? Read() => faulted ? null : SnapshotCodec.Encode(Current);
@@ -45,19 +45,27 @@ internal sealed class IncrementalRiskAuthority : IDisposable
         Current = Current with { Epoch = epoch };
     }
 
-    internal EngineStep Advance()
+    internal EngineStep Advance() => Advance(out _);
+
+    // Pull-only evidence of the actual committed action. Completion, fault and terminal have no action.
+    internal EngineStep Advance(out EvaluatedPaperAction? evaluated)
     {
+        evaluated = null;
         if (faulted || Current.State.Complete) return EngineStep.Terminal;
         try
         {
             ledger.Staged = null;
             if (!steps.MoveNext() || ledger.Staged is not { } next ||
-                next.Revision != Current.Revision + 1 || next.State.Complete != steps.Current)
+                next.Revision != Current.Revision + 1 || next.State.Complete != (steps.Current is null))
                 throw new InvalidDataException("Unexpected incremental replay boundary.");
             // Commit only after the iterator step returned successfully. A conflict may already have
             // written a diagnostic row into the private staged ledger before throwing.
             Current = next with { Epoch = Current.Epoch };
-            if (!Current.State.Complete) return EngineStep.ActionPublished;
+            if (!Current.State.Complete)
+            {
+                evaluated = steps.Current;
+                return EngineStep.ActionPublished;
+            }
             steps.Dispose();
             return EngineStep.Completed;
         }

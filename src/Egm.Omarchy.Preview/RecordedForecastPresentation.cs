@@ -41,6 +41,33 @@ internal static class RecordedForecastPresentation
             .ToArray();
         if (matches.Length != 1) throw new InvalidDataException("Select one exact forecast case ID from the report.");
         var item = matches[0];
+        var data = ReadCase(item, out string verdict);
+        var (source, request, deadline, cut, observed, latency, age) =
+            (data.SourceAvailableTick, data.RequestTick, data.DeadlineTick, data.AsOfTick, data.ObserverReceivedTick,
+                data.LatencyTicks, data.SourceAgeTicks);
+        string basis = String(root, "basis");
+        string origin = String(root, "origin");
+        int horizon = root.GetProperty("horizonTicks").GetInt32();
+        string observedText = observed is { } observedTick
+            ? FormattableString.Invariant($"Observer received tick: {observedTick}")
+            : "No receipt observed at the selected as-of tick.";
+        if (latency is { } latencyTicks)
+            observedText += FormattableString.Invariant($"; latency: {latencyTicks} ticks");
+        if (age is { } ageTicks)
+            observedText += FormattableString.Invariant($"; source age: {ageTicks} ticks");
+        string body = "HISTORICAL SYNTHETIC FORECAST EVIDENCE\n" +
+            "Authored fixture, not a model call, market odds or measured calibration. No decision or trading control.\n\n" +
+            $"Case: {caseId}\n{verdict}\n\n" +
+            FormattableString.Invariant($"Source available: {source}; request: {request}; deadline: {deadline}; as of: {cut} (fixture ticks)\n") +
+            observedText + "\n" + FormattableString.Invariant($"Horizon: {horizon} fixture ticks from observer receipt.");
+        var window = new NativeWindow("recordedForecast", "Recorded Forecast (synthetic)", 670, 470, body,
+            MenuLabel: "Recorded forecast", RecordedForecast: data);
+        return new(1, "omarchyRecordedSyntheticForecastPlan", true, false, ReportSha256,
+            String(root, "snapshotSha256"), caseId, String(root, "task"), basis, origin, horizon, [window]);
+    }
+
+    internal static RecordedForecastData ReadCase(JsonElement item, out string verdict)
+    {
         string status = String(item, "evidenceStatus");
         string distribution = String(item, "distributionState");
         string? reason = item.GetProperty("abstainReason").GetString();
@@ -58,7 +85,6 @@ internal static class RecordedForecastPresentation
 
         var ppm = item.GetProperty("evidencePpm");
         RecordedForecastRow[] rows;
-        string verdict;
         if (status == "eligibleSyntheticEvidence" && distribution == "valid" && reason is null &&
             observed is not null && observed >= request && observed < deadline &&
             latency == observed - request && age == observed - source)
@@ -82,27 +108,7 @@ internal static class RecordedForecastPresentation
         }
         else throw new InvalidDataException("Unexpected forecast eligibility state.");
 
-        string basis = String(root, "basis");
-        string origin = String(root, "origin");
-        int horizon = root.GetProperty("horizonTicks").GetInt32();
-        string observedText = observed is { } observedTick
-            ? FormattableString.Invariant($"Observer received tick: {observedTick}")
-            : "No receipt observed at the selected as-of tick.";
-        if (latency is { } latencyTicks)
-            observedText += FormattableString.Invariant($"; latency: {latencyTicks} ticks");
-        if (age is { } ageTicks)
-            observedText += FormattableString.Invariant($"; source age: {ageTicks} ticks");
-        string body = "HISTORICAL SYNTHETIC FORECAST EVIDENCE\n" +
-            "Authored fixture, not a model call, market odds or measured calibration. No decision or trading control.\n\n" +
-            $"Case: {caseId}\n{verdict}\n\n" +
-            FormattableString.Invariant($"Source available: {source}; request: {request}; deadline: {deadline}; as of: {cut} (fixture ticks)\n") +
-            observedText + "\n" + FormattableString.Invariant($"Horizon: {horizon} fixture ticks from observer receipt.");
-        var data = new RecordedForecastData(status, distribution, reason, source, request, deadline, cut, observed,
-            latency, age, rows);
-        var window = new NativeWindow("recordedForecast", "Recorded Forecast (synthetic)", 670, 470, body,
-            MenuLabel: "Recorded forecast", RecordedForecast: data);
-        return new(1, "omarchyRecordedSyntheticForecastPlan", true, false, ReportSha256,
-            String(root, "snapshotSha256"), caseId, String(root, "task"), basis, origin, horizon, [window]);
+        return new(status, distribution, reason, source, request, deadline, cut, observed, latency, age, rows);
     }
 
     private static string String(JsonElement parent, string property) => parent.GetProperty(property).GetString()

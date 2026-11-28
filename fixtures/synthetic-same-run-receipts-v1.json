@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "protocol": "same-run-paper-forecast-v1",
+  "cases": [
+    {
+      "actionId": "too-large",
+      "requestId": "candidate-1",
+      "inputCutoffOffset": 1,
+      "requestOffset": 2,
+      "deadlineOffset": 8,
+      "applicationOffset": 10,
+      "capture": {
+        "observerReceivedOffset": 7,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-1\",\"inputSha256\":\"ac9d2581f440b11eb25fdeb32d5d36c912fd7f5a5b015990bb21466126d947fd\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":500000,\"timeout\":0}}"
+      }
+    },
+    {
+      "actionId": "within-cap",
+      "requestId": "candidate-2",
+      "inputCutoffOffset": 31,
+      "requestOffset": 32,
+      "deadlineOffset": 38,
+      "applicationOffset": 40,
+      "capture": {
+        "observerReceivedOffset": 38,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-2\",\"inputSha256\":\"50025eaae459737ccaa9d947a458b79e940e5d704d430a1d630e94695c3ca196\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":200000,\"timeout\":200000}}"
+      }
+    },
+    {
+      "actionId": "working-order",
+      "requestId": "candidate-3",
+      "inputCutoffOffset": 61,
+      "requestOffset": 62,
+      "deadlineOffset": 68,
+      "applicationOffset": 70,
+      "capture": {
+        "observerReceivedOffset": 64,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-3\",\"inputSha256\":\"6d71eed16bfe62f1422ff7cd7ae0545b58b98bc30547d769887d0f397816b13c\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":333333,\"stopFirst\":333334,\"timeout\":333333}}"
+      }
+    }
+  ],
+  "samples": [
+    {
+      "name": "absent",
+      "actionId": "within-cap",
+      "capture": null
+    },
+    {
+      "name": "future",
+      "actionId": "within-cap",
+      "capture": {
+        "observerReceivedOffset": 41,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-2\",\"inputSha256\":\"50025eaae459737ccaa9d947a458b79e940e5d704d430a1d630e94695c3ca196\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":999999,\"stopFirst\":1,\"timeout\":0}}"
+      }
+    },
+    {
+      "name": "before-deadline",
+      "actionId": "within-cap",
+      "capture": {
+        "observerReceivedOffset": 37,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-2\",\"inputSha256\":\"50025eaae459737ccaa9d947a458b79e940e5d704d430a1d630e94695c3ca196\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":999999,\"stopFirst\":1,\"timeout\":0}}"
+      }
+    },
+    {
+      "name": "after-deadline",
+      "actionId": "within-cap",
+      "capture": {
+        "observerReceivedOffset": 39,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-2\",\"inputSha256\":\"50025eaae459737ccaa9d947a458b79e940e5d704d430a1d630e94695c3ca196\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":999999,\"stopFirst\":1,\"timeout\":0}}"
+      }
+    },
+    {
+      "name": "at-request",
+      "actionId": "within-cap",
+      "capture": {
+        "observerReceivedOffset": 32,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-2\",\"inputSha256\":\"50025eaae459737ccaa9d947a458b79e940e5d704d430a1d630e94695c3ca196\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":999999,\"stopFirst\":1,\"timeout\":0}}"
+      }
+    },
+    {
+      "name": "before-request",
+      "actionId": "within-cap",
+      "capture": {
+        "observerReceivedOffset": 31,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-2\",\"inputSha256\":\"50025eaae459737ccaa9d947a458b79e940e5d704d430a1d630e94695c3ca196\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":999999,\"stopFirst\":1,\"timeout\":0}}"
+      }
+    },
+    {
+      "name": "neighbor-input",
+      "actionId": "within-cap",
+      "capture": {
+        "observerReceivedOffset": 37,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-2\",\"inputSha256\":\"ac9d2581f440b11eb25fdeb32d5d36c912fd7f5a5b015990bb21466126d947fd\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":999999,\"stopFirst\":1,\"timeout\":0}}"
+      }
+    },
+    {
+      "name": "after-frame",
+      "actionId": "within-cap",
+      "capture": {
+        "observerReceivedOffset": 37,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-2\",\"inputSha256\":\"eed323e375e75a90fdfb63357b202d7c5085f692e47680fdeab19421cc35c5ee\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":999999,\"stopFirst\":1,\"timeout\":0}}"
+      }
+    },
+    {
+      "name": "same-prices-other-line",
+      "actionId": "within-cap",
+      "capture": {
+        "observerReceivedOffset": 37,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-2\",\"inputSha256\":\"81b92f7c1d99580813c2be6cd219a60525ae4f29f88f3cd8cf046751770e6489\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":999999,\"stopFirst\":1,\"timeout\":0}}"
+      }
+    },
+    {
+      "name": "other-build-contract",
+      "actionId": "within-cap",
+      "capture": {
+        "observerReceivedOffset": 37,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-2\",\"inputSha256\":\"1bb639e8357f529acf5577ba32fac506133d7727f7b10d0f4e978915f2e3db7a\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":999999,\"stopFirst\":1,\"timeout\":0}}"
+      }
+    },
+    {
+      "name": "wrong-task",
+      "actionId": "within-cap",
+      "capture": {
+        "observerReceivedOffset": 37,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-2\",\"inputSha256\":\"50025eaae459737ccaa9d947a458b79e940e5d704d430a1d630e94695c3ca196\",\"task\":\"other-task-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":999999,\"stopFirst\":1,\"timeout\":0}}"
+      }
+    },
+    {
+      "name": "bad-vector",
+      "actionId": "within-cap",
+      "capture": {
+        "observerReceivedOffset": 37,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-2\",\"inputSha256\":\"50025eaae459737ccaa9d947a458b79e940e5d704d430a1d630e94695c3ca196\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":999999,\"stopFirst\":0,\"timeout\":0}}"
+      }
+    }
+  ]
+}
