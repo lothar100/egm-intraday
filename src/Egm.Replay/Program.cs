@@ -164,6 +164,28 @@ if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "
     }
 }
 
+const string eventWindowUsage = "Usage: Egm.Replay synthetic-event-window-review <event-window-fixture.json>";
+
+if (args.FirstOrDefault() == "synthetic-event-window-review" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var eventFixture])
+    {
+        Console.Error.WriteLine(eventWindowUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticEventWindowReview.Write(eventFixture, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+        or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic event-window review failed: {ex.Message}");
+        return 1;
+    }
+}
+
 const string fixtureLookupUsage = "Usage: Egm.Replay synthetic-probability-fixture-lookup <sealed-catalog.json> <queries.json>";
 
 if (args.FirstOrDefault() == "synthetic-probability-fixture-lookup" && args is not [_, "--max-quote-age-ms", _])

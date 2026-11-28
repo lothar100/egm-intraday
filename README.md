@@ -163,6 +163,8 @@ Use the [synthetic probability receipt rehearsal](egm/probability-receipt.md) to
 
 The [frozen probability fixture lookup](egm/frozen-probability-fixture-lookup.md) tests full immutable request identity and historical visibility through the same validator, without calling an inference service.
 
+The [synthetic event-window review](egm/synthetic-event-window-review.md) distinguishes required vetoes from optional unavailable context, using only the particular calendar revisions and realized-event evidence observed by the fixture cutoff.
+
 The [recorded synthetic forecast view](egm/omarchy-recorded-forecast.md) shows the exact accepted report for one historical case as three outcome bars, or an abstention explanation with no bars. It is separate from illustrative Jev playback and trading-rule verdicts.
 
 The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md) reports target, stop or exact-horizon outcomes from clean fixture quotes without using forecasts or simulated fills.
