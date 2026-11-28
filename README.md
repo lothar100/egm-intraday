@@ -14,6 +14,8 @@ The project uses the .NET standard library. The fixture's `250` ms limit exercis
 
 The exploratory scaffold built locally on Linux x64 with .NET SDK 10.0.401 and zero warnings. The fixture matched all 23 expected results in two runs with byte-identical output. Nine invalid input cases returned a failure status. See the [baseline evidence and reproduction commands](egm/replay_evidence.md).
 
+The [synthetic replay technical report](egm/synthetic-replay-technical-evidence.md) adds exact captured ages, receipt cadence, and arrival gaps without changing the gate. Optional local decode/gate timing is measured and reported separately.
+
 ### Run the paper simulator
 
 ```sh

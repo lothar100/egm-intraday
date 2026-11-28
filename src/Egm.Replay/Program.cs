@@ -164,6 +164,28 @@ if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "
     }
 }
 
+const string technicalReplayUsage = "Usage: Egm.Replay synthetic-replay-technical-evidence <pinned-synthetic-quotes.jsonl> [--measure-local]";
+
+if (args.FirstOrDefault() == "synthetic-replay-technical-evidence" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, _] and not [_, _, "--measure-local"])
+    {
+        Console.Error.WriteLine(technicalReplayUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticReplayTechnicalEvidence.Write(args[1], args.Length == 3, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+        or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic replay technical evidence failed: {ex.Message}");
+        return 1;
+    }
+}
+
 const string linkedExitHistoryUsage = "Usage: Egm.Replay synthetic-linked-exit-history <linked-exit-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-linked-exit-history" && args is not [_, "--max-quote-age-ms", _])
