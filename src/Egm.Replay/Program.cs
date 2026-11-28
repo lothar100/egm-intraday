@@ -98,6 +98,28 @@ if (args.FirstOrDefault() == "probability-receipt-rehearsal" && args is not [_, 
     }
 }
 
+const string reservationPreflightUsage = "Usage: Egm.Replay synthetic-reservation-preflight <continuity-fixture> <case-id> <sidecar>";
+
+if (args.FirstOrDefault() == "synthetic-reservation-preflight" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var continuityPath, var exactCase, var sidecarPath])
+    {
+        Console.Error.WriteLine(reservationPreflightUsage);
+        return 2;
+    }
+    try
+    {
+        AccountReservationRehearsal.WritePreflight(continuityPath, exactCase, sidecarPath, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic reservation preflight failed: {error.Message}");
+        return 1;
+    }
+}
+
 const string accountContinuityUsage = "Usage: Egm.Replay synthetic-account-continuity <account-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "--max-quote-age-ms", _])

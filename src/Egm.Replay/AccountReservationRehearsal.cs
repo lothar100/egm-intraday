@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Egm.Replay;
 
 // Synthetic reservation authority only. No order/fill processor, prices or external account semantics.
-internal static class AccountReservationRehearsal
+internal static partial class AccountReservationRehearsal
 {
     private const string Symbol = "DEMO";
     private const int MaxRows = 128;
@@ -33,10 +33,25 @@ internal static class AccountReservationRehearsal
         ValidateShape(input);
 
         var (opening, unknownReason) = Reconcile(input.Snapshot);
+        var (preExistingBreaches, groups, state) = Allocate(opening, input.Caps, input.Proposals);
+        var report = new
+        {
+            schemaVersion = 1, kind = "syntheticAccountReservation", syntheticOnly = true, instrument = Symbol,
+            policy = "long-only-unit-reservations-v1", fixtureSha256 = Convert.ToHexStringLower(SHA256.HashData(raw)),
+            status = opening is null ? "accountStateUnknown" : preExistingBreaches.Length > 0 ? "existingCapBreach" : "reconciledFixture",
+            unknownReason, preExistingBreaches, input.Caps, opening, cohorts = groups, terminal = state
+        };
+        output.Write(JsonSerializer.SerializeToUtf8Bytes(report, QuoteReplayReader.Json));
+        output.WriteByte((byte)'\n');
+    }
+
+    private static (string[] ExistingBreaches, List<Cohort> Cohorts, Exposure? Terminal)
+        Allocate(Exposure? opening, Caps caps, Proposal[] proposals)
+    {
         Exposure? state = opening;
-        var preExistingBreaches = opening is null ? [] : Breaches(opening, input.Caps);
+        var preExistingBreaches = opening is null ? [] : Breaches(opening, caps);
         var groups = new List<Cohort>();
-        foreach (var group in input.Proposals.GroupBy(p => p.DecisionTick))
+        foreach (var group in proposals.GroupBy(p => p.DecisionTick))
         {
             var rows = group.OrderBy(p => p.Id, StringComparer.Ordinal).ToArray();
             var before = state;
@@ -55,7 +70,7 @@ internal static class AccountReservationRehearsal
             {
                 var requested = rows.Sum(p => (long)p.Units);
                 var candidate = before with { NewReservedBuyUnits = checked(before.NewReservedBuyUnits + requested) };
-                blocked = Breaches(candidate, input.Caps);
+                blocked = Breaches(candidate, caps);
                 if (blocked.Length == 0)
                 {
                     state = candidate;
@@ -67,15 +82,7 @@ internal static class AccountReservationRehearsal
             groups.Add(new(group.Key, rows, decision, blocked, reserve, before, state));
         }
 
-        var report = new
-        {
-            schemaVersion = 1, kind = "syntheticAccountReservation", syntheticOnly = true, instrument = Symbol,
-            policy = "long-only-unit-reservations-v1", fixtureSha256 = Convert.ToHexStringLower(SHA256.HashData(raw)),
-            status = opening is null ? "accountStateUnknown" : preExistingBreaches.Length > 0 ? "existingCapBreach" : "reconciledFixture",
-            unknownReason, preExistingBreaches, input.Caps, opening, cohorts = groups, terminal = state
-        };
-        output.Write(JsonSerializer.SerializeToUtf8Bytes(report, QuoteReplayReader.Json));
-        output.WriteByte((byte)'\n');
+        return (preExistingBreaches, groups, state);
     }
 
     private static void ValidateShape(Input input)

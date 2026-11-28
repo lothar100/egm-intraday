@@ -30,17 +30,7 @@ internal static class AccountContinuityRehearsal
     internal static void Write(string path, Stream output)
     {
         var raw = PaperScenario.ReadBounded(path, "accountContinuityByteLimit", 128 << 10);
-        var data = JsonSerializer.Deserialize<Input>(raw, QuoteReplayReader.Json);
-        if (data is not { SchemaVersion: 1, Cases.Length: >= 1 and <= 32 })
-            throw new InvalidDataException("Expected bounded account continuity fixture.");
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        var cases = new List<CaseResult>(data.Cases.Length);
-        foreach (var row in data.Cases)
-        {
-            if (row is null || !Tag(row.Id) || !ids.Add(row.Id) || row.Steps.Length > MaxRows)
-                throw new InvalidDataException("Invalid account continuity case.");
-            cases.Add(RunCase(row));
-        }
+        var cases = Evaluate(raw).Select(x => x.Results).ToArray();
         var result = new
         {
             schemaVersion = 1, kind = "syntheticAccountContinuity", syntheticOnly = true, fixtureAccount = Account,
@@ -50,6 +40,45 @@ internal static class AccountContinuityRehearsal
         };
         output.Write(JsonSerializer.SerializeToUtf8Bytes(result, QuoteReplayReader.Json));
         output.WriteByte((byte)'\n');
+    }
+
+    private static List<(Case Source, CaseResult Results)> Evaluate(byte[] raw)
+    {
+        var data = JsonSerializer.Deserialize<Input>(raw, QuoteReplayReader.Json);
+        if (data is not { SchemaVersion: 1, Cases.Length: >= 1 and <= 32 })
+            throw new InvalidDataException("Expected bounded account continuity fixture.");
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var cases = new List<(Case Source, CaseResult Results)>(data.Cases.Length);
+        foreach (var row in data.Cases)
+        {
+            if (row is null || !Tag(row.Id) || !ids.Add(row.Id) || row.Steps.Length > MaxRows)
+                throw new InvalidDataException("Invalid account continuity case.");
+            cases.Add((row,RunCase(row)));
+        }
+        return cases;
+    }
+
+    internal sealed record PreflightWorking(string Id, string Side, int Leaves);
+    internal sealed record PreflightView(int Cursor, long SourceTick, long OriginalReceivedTick, int HeldUnits, PreflightWorking[] WorkingOrders);
+    internal sealed record PreflightEvidence(string Account, string Instrument, string Epoch, int StreamHighWater,
+        long EvaluationCutTick, bool RecoveryLock, PreflightView? Current, PreflightView LastKnown,
+        PreflightWorking[] HistoricalWorking);
+
+    internal static PreflightEvidence TerminalForReservation(byte[] raw, string exactCase)
+    {
+        var pair = Evaluate(raw).SingleOrDefault(x => x.Source.Id == exactCase);
+        if (pair.Source is null) throw new InvalidDataException("Preflight case is not present in captured continuity evidence.");
+        var terminal = pair.Results.History[^1];
+        static PreflightWorking ConvertWorking(Working o) => new(o.Id,o.Side,o.Leaves);
+        static PreflightView ConvertView(View v) => new(v.Cursor,v.SourceTick,v.OriginalReceivedTick,v.State.HeldUnits,
+            v.State.WorkingOrders.Select(ConvertWorking).ToArray());
+        var history = pair.Source.Steps.Where(s => s.Kind == "stream" && Scope(s.Observation!))
+            .Select(s => s.Observation!).Prepend(pair.Source.Baseline)
+            .Select(Validate).Where(r => r.State is not null)
+            .SelectMany(r => r.State!.WorkingOrders).Select(ConvertWorking).Distinct()
+            .OrderBy(x => x.Id,StringComparer.Ordinal).ThenBy(x => x.Side,StringComparer.Ordinal).ThenBy(x => x.Leaves).ToArray();
+        return new(Account, Instrument, Epoch, terminal.ObservedStreamHighWater, terminal.AtTick, terminal.RecoveryLock,
+            terminal.Current is {} current ? ConvertView(current) : null, ConvertView(terminal.LastKnown), history);
     }
 
     private static CaseResult RunCase(Case input)
