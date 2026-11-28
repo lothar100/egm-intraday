@@ -8,9 +8,26 @@ internal enum EngineCheckpointOutput { Receipt, Inspection, ResumeReport, Resume
 internal static class EngineCheckpoint
 {
     internal static bool Write(string quotes, string scenarioPath, string policyPath, int age,
-        int? requestedCut, string? checkpointPath, string? restartEpoch, EngineCheckpointOutput mode, Stream output)
+        int? requestedCut, string? checkpointPath, string? restartEpoch, EngineCheckpointOutput mode, Stream output) =>
+        WriteCore(quotes, scenarioPath, policyPath, age, requestedCut, checkpointPath, restartEpoch, mode, output, null);
+
+    internal static bool WriteObserved(string quotes, string scenarioPath, string policyPath, int age,
+        int? requestedCut, string? checkpointPath, string? restartEpoch, EngineCheckpointOutput mode, Stream output,
+        EngineCheckpointTiming.Observer timing) =>
+        WriteCore(quotes, scenarioPath, policyPath, age, requestedCut, checkpointPath, restartEpoch, mode, output, timing);
+
+    private static bool WriteCore(string quotes, string scenarioPath, string policyPath, int age,
+        int? requestedCut, string? checkpointPath, string? restartEpoch, EngineCheckpointOutput mode, Stream output,
+        EngineCheckpointTiming.Observer? timing)
     {
+        long phase = timing?.Start() ?? 0;
         byte[]? saved = checkpointPath is null ? null : PaperScenario.ReadBounded(checkpointPath, "engineCheckpointByteLimit", 4096);
+        if (saved is not null)
+        {
+            timing?.Observe("boundedReceiptFileRead", phase);
+            if (timing is not null) timing.ReceiptSha256 = SnapshotCodec.Hash(saved);
+        }
+        phase = timing?.Start() ?? 0;
         int cut;
         string? savedRun = null;
         if (saved is null) cut = requestedCut!.Value;
@@ -26,6 +43,7 @@ internal static class EngineCheckpoint
             savedRun = value;
         }
         var (scenario, policy) = RiskRehearsal.LoadPinned(quotes, scenarioPath, policyPath);
+        if (timing is not null) EngineCheckpointTiming.RequireFixture(scenario, policy, age);
         if (cut < 0 || cut > scenario.Actions.Length)
             throw new InvalidDataException("engineCheckpointBoundary: cut is outside the scenario.");
         using var engine = new IncrementalRiskAuthority(scenario, policy, age);
@@ -43,15 +61,24 @@ internal static class EngineCheckpoint
             schemaVersion = 1, kind = "incrementalEngineCheckpoint", engine.Current.RunId, afterActions = cut,
             quoteLineRead = quoteLine, verificationEpoch = engine.Current.Epoch, before.SnapshotSha256
         };
+        if (saved is null) phase = timing?.Start() ?? 0;
         var canonical = JsonSerializer.SerializeToUtf8Bytes(receipt, QuoteReplayReader.Json);
         if (saved is null)
         {
             Write(output, canonical);
+            timing?.Observe("receiptJsonEncodeAndMemoryWrite", phase);
             return true;
         }
         if (saved.Length != canonical.Length + 1 || saved[^1] != (byte)'\n' ||
             !saved.AsSpan(0, canonical.Length).SequenceEqual(canonical))
             throw new InvalidDataException("engineCheckpointMismatch: receipt differs from the verified prefix.");
+
+        timing?.Observe("parseFrozenInputsRebuildPrefixAndVerifyReceipt", phase);
+        if (timing is not null)
+        {
+            timing.Cut = cut;
+            timing.Prefix = before;
+        }
 
         if (mode == EngineCheckpointOutput.Inspection)
         {
@@ -65,6 +92,7 @@ internal static class EngineCheckpoint
             return true;
         }
 
+        phase = timing?.Start() ?? 0;
         var observer = new SnapshotView();
         observer.Attach(engine.Current.RunId);
         Require(observer.Receive(observer.Request(), beforeBytes) == ReadDisposition.Applied, "prior frame");
@@ -78,15 +106,26 @@ internal static class EngineCheckpoint
         Require((restored.Snapshot with { Epoch = before.Snapshot.Epoch }) == before.Snapshot &&
             engine.LastQuoteLine == quoteLine, "restore mutated the verified prefix");
         observer.Disconnect();
+        timing?.Observe("epochRebindAndDecodedObserverFrameVerification", phase);
 
         // Publish only after verifying the receipt and proving the restored state is unchanged.
         if (mode == EngineCheckpointOutput.ResumePipe) return SnapshotPipe.Write(engine, output);
 
         var suffix = new List<SnapshotFrame>();
         EngineStep result;
-        while ((result = engine.Advance()) is EngineStep.ActionPublished or EngineStep.Completed)
+        while (true)
         {
-            suffix.Add(SnapshotCodec.Decode(engine.Read()!));
+            bool first = timing is not null && suffix.Count == 0;
+            phase = first ? timing!.Start() : 0;
+            result = engine.Advance();
+            if (result is not (EngineStep.ActionPublished or EngineStep.Completed)) break;
+            var frame = SnapshotCodec.Decode(engine.Read()!);
+            if (first && result == EngineStep.ActionPublished)
+            {
+                timing!.Observe("firstResumedActionAdvanceAndFrameDecode", phase);
+                timing.FirstAction = frame;
+            }
+            suffix.Add(frame);
             if (result == EngineStep.Completed) break;
         }
         bool completed = result == EngineStep.Completed;

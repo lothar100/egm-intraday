@@ -940,6 +940,30 @@ if (args is ["drain-rehearsal", var dq, "--scenario", var ds, "--policy", var dp
     }
 }
 
+if (args.Length != 3 && args.FirstOrDefault() == "synthetic-checkpoint-timing")
+{
+    if (args is not [_, var timingQuotes, "--scenario", var timingScenario, "--policy", var timingPolicy,
+            "--checkpoint", var timingReceipt, "--restart-epoch", var timingEpoch, "--max-quote-age-ms", var timingAge] ||
+        !int.TryParse(timingAge, NumberStyles.None, CultureInfo.InvariantCulture, out var timingLimit) ||
+        timingLimit <= 0 || !SnapshotCodec.IsId(timingEpoch))
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-checkpoint-timing <quotes> --scenario <scenario> --policy <policy> --checkpoint <receipt> --restart-epoch <id> --max-quote-age-ms <positive integer>");
+        return 2;
+    }
+    try
+    {
+        EngineCheckpointTiming.Write(timingQuotes, timingScenario, timingPolicy, timingLimit, timingReceipt,
+            timingEpoch, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic checkpoint timing failed: {error.Message}");
+        return 1;
+    }
+}
+
 string? scenarioPath = null;
 // Preserve the three-argument legacy quote filename route even for command-like names.
 if (args.Length != 3 && args.FirstOrDefault() is "engine-checkpoint" or "engine-inspect-checkpoint" or "engine-resume" or "snapshot-resume-pipe")

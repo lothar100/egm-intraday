@@ -324,3 +324,17 @@ sealed same-cut mark. Filled exposure, gross working leaves and signed working
 leaves are separate; the old and replacement orders' executable leaves count.
 Unavailable, mismatched or conflicting evidence produces unknown, not zero.
 This is not account-wide valuation, a cash balance, a new risk cap or an order.
+
+#### Measure local checkpoint verification stages
+
+With a valid receipt previously produced by `engine-checkpoint` for the
+frozen synthetic risk fixture (250 ms authored quote age), replace
+`engine-resume` with `synthetic-checkpoint-timing` and keep the same arguments.
+Three local trials separate bounded receipt file reading, native prefix
+rebuild/receipt validation, epoch rebind and frame verification, and receipt
+JSON encoding/writing to memory. When a next native action exists, its
+Advance and frame decode are measured separately for resumed and
+uninterrupted paths; the frames must match after normalizing just the epoch.
+A terminal cut has no first-action samples. A failed verification produces
+no timing report. Stopwatch ticks are not fixture event time, a forecast,
+a latency target, or evidence of filesystem durability.
