@@ -164,6 +164,28 @@ if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "
     }
 }
 
+const string syntheticSplitUsage = "Usage: Egm.Replay synthetic-split-audit <frozen-calendar.json> <calendar-id> <authored-rows.json>";
+
+if (args.FirstOrDefault() == "synthetic-split-audit" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var syntheticCalendar, var syntheticCalendarId, var syntheticRows])
+    {
+        Console.Error.WriteLine(syntheticSplitUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticSplitAudit.Write(syntheticCalendar, syntheticCalendarId, syntheticRows, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+        or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic split audit failed: {ex.Message}");
+        return 1;
+    }
+}
+
 const string syntheticCommandUsage = "Usage: Egm.Replay synthetic-command-evidence-review <frozen-trust-fixture.json> <authored-requests.json>";
 
 if (args.FirstOrDefault() == "synthetic-command-evidence-review" && args is not [_, "--max-quote-age-ms", _])

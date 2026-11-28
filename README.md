@@ -169,6 +169,8 @@ The [synthetic trading-status review](egm/synthetic-trading-status-review.md) di
 
 The [synthetic command-evidence review](egm/synthetic-command-evidence-review.md) rehearses fictional Pause/Drain request boundaries, exact receipt replay, and denial without result disclosure. It adds no operator authentication or control bridge.
 
+The [synthetic split audit](egm/synthetic-split-audit.md) checks whole-session chronological folds, purges label evidence crossing the cutoff, and separately requires the label to have been observed before it. It does not train or score strategies.
+
 The [recorded synthetic forecast view](egm/omarchy-recorded-forecast.md) shows the exact accepted report for one historical case as three outcome bars, or an abstention explanation with no bars. It is separate from illustrative Jev playback and trading-rule verdicts.
 
 The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md) reports target, stop or exact-horizon outcomes from clean fixture quotes without using forecasts or simulated fills.

@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "calendars": [
+    {
+      "id": "base",
+      "sessions": [
+        {"id": "dev-early", "fromTick": 0, "untilExclusiveTick": 10},
+        {"id": "dev-boundary", "fromTick": 10, "untilExclusiveTick": 20},
+        {"id": "dev-empty", "fromTick": 20, "untilExclusiveTick": 24},
+        {"id": "gap-a", "fromTick": 24, "untilExclusiveTick": 30},
+        {"id": "eval-a", "fromTick": 30, "untilExclusiveTick": 40},
+        {"id": "eval-empty", "fromTick": 42, "untilExclusiveTick": 44},
+        {"id": "gap-b", "fromTick": 44, "untilExclusiveTick": 50},
+        {"id": "eval-b", "fromTick": 50, "untilExclusiveTick": 65},
+        {"id": "future-a", "fromTick": 66, "untilExclusiveTick": 80}
+      ],
+      "folds": [
+        {"id": "fold-one", "trainingCutoffTick": 30, "trainingSessions": ["dev-early", "dev-boundary", "dev-empty"], "gapSessions": ["gap-a"], "evaluationSessions": ["eval-a", "eval-empty"]},
+        {"id": "fold-two", "trainingCutoffTick": 50, "trainingSessions": ["dev-early", "dev-boundary", "dev-empty", "gap-a", "eval-a", "eval-empty"], "gapSessions": ["gap-b"], "evaluationSessions": ["eval-b"]}
+      ]
+    },
+    {
+      "id": "extended",
+      "sessions": [
+        {"id": "dev-early", "fromTick": 0, "untilExclusiveTick": 10},
+        {"id": "dev-boundary", "fromTick": 10, "untilExclusiveTick": 20},
+        {"id": "dev-empty", "fromTick": 20, "untilExclusiveTick": 24},
+        {"id": "gap-a", "fromTick": 24, "untilExclusiveTick": 30},
+        {"id": "eval-a", "fromTick": 30, "untilExclusiveTick": 40},
+        {"id": "eval-empty", "fromTick": 42, "untilExclusiveTick": 44},
+        {"id": "gap-b", "fromTick": 44, "untilExclusiveTick": 50},
+        {"id": "eval-b", "fromTick": 50, "untilExclusiveTick": 65},
+        {"id": "future-a", "fromTick": 66, "untilExclusiveTick": 80},
+        {"id": "future-appended", "fromTick": 90, "untilExclusiveTick": 105}
+      ],
+      "folds": [
+        {"id": "fold-one", "trainingCutoffTick": 30, "trainingSessions": ["dev-early", "dev-boundary", "dev-empty"], "gapSessions": ["gap-a"], "evaluationSessions": ["eval-a", "eval-empty"]},
+        {"id": "fold-two", "trainingCutoffTick": 50, "trainingSessions": ["dev-early", "dev-boundary", "dev-empty", "gap-a", "eval-a", "eval-empty"], "gapSessions": ["gap-b"], "evaluationSessions": ["eval-b"]}
+      ]
+    }
+  ]
+}

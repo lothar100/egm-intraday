@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "rows": [
+    {"rowId": "early-basic", "sessionId": "dev-early", "decisionTick": 1, "labelFromTick": 1, "labelUntilExclusiveTick": 4, "labelObservedAtTick": 3, "fixtureOutcomeCode": 100},
+    {"rowId": "early-missing", "sessionId": "dev-early", "decisionTick": 2, "labelFromTick": 2, "labelUntilExclusiveTick": 8, "labelObservedAtTick": null, "fixtureOutcomeCode": null},
+    {"rowId": "ends-at-cut-observed-before", "sessionId": "dev-boundary", "decisionTick": 10, "labelFromTick": 10, "labelUntilExclusiveTick": 30, "labelObservedAtTick": 29, "fixtureOutcomeCode": 101},
+    {"rowId": "one-tick-over", "sessionId": "dev-boundary", "decisionTick": 11, "labelFromTick": 11, "labelUntilExclusiveTick": 31, "labelObservedAtTick": 30, "fixtureOutcomeCode": 102},
+    {"rowId": "known-at-cut", "sessionId": "dev-boundary", "decisionTick": 12, "labelFromTick": 12, "labelUntilExclusiveTick": 29, "labelObservedAtTick": 30, "fixtureOutcomeCode": 103},
+    {"rowId": "known-after-cut", "sessionId": "dev-boundary", "decisionTick": 13, "labelFromTick": 13, "labelUntilExclusiveTick": 29, "labelObservedAtTick": 31, "fixtureOutcomeCode": 104},
+    {"rowId": "overlap-but-unobserved", "sessionId": "dev-boundary", "decisionTick": 14, "labelFromTick": 14, "labelUntilExclusiveTick": 31, "labelObservedAtTick": null, "fixtureOutcomeCode": null},
+    {"rowId": "wholly-after-evaluation", "sessionId": "dev-boundary", "decisionTick": 15, "labelFromTick": 46, "labelUntilExclusiveTick": 48, "labelObservedAtTick": 47, "fixtureOutcomeCode": 106},
+    {"rowId": "between-evaluation-sessions", "sessionId": "dev-boundary", "decisionTick": 16, "labelFromTick": 40, "labelUntilExclusiveTick": 42, "labelObservedAtTick": 41, "fixtureOutcomeCode": 107},
+    {"rowId": "touches-second-evaluation", "sessionId": "dev-boundary", "decisionTick": 17, "labelFromTick": 41, "labelUntilExclusiveTick": 43, "labelObservedAtTick": 42, "fixtureOutcomeCode": 108},
+    {"rowId": "gap-has-perfect-label", "sessionId": "gap-a", "decisionTick": 25, "labelFromTick": 25, "labelUntilExclusiveTick": 28, "labelObservedAtTick": 27, "fixtureOutcomeCode": 109},
+    {"rowId": "prior-eval-shifts-to-train", "sessionId": "eval-a", "decisionTick": 31, "labelFromTick": 31, "labelUntilExclusiveTick": 35, "labelObservedAtTick": 34, "fixtureOutcomeCode": 110},
+    {"rowId": "new-overlap-at-fold-two", "sessionId": "eval-a", "decisionTick": 33, "labelFromTick": 33, "labelUntilExclusiveTick": 51, "labelObservedAtTick": 50, "fixtureOutcomeCode": 111},
+    {"rowId": "fold-two-known-at-cut", "sessionId": "eval-a", "decisionTick": 35, "labelFromTick": 36, "labelUntilExclusiveTick": 50, "labelObservedAtTick": 50, "fixtureOutcomeCode": 112},
+    {"rowId": "fold-two-end-at-cut", "sessionId": "eval-a", "decisionTick": 36, "labelFromTick": 36, "labelUntilExclusiveTick": 50, "labelObservedAtTick": 49, "fixtureOutcomeCode": 113},
+    {"rowId": "alphabetic-first-at-tie", "sessionId": "eval-a", "decisionTick": 36, "labelFromTick": 37, "labelUntilExclusiveTick": 40, "labelObservedAtTick": 39, "fixtureOutcomeCode": 114},
+    {"rowId": "second-gap-not-training", "sessionId": "gap-b", "decisionTick": 45, "labelFromTick": 45, "labelUntilExclusiveTick": 46, "labelObservedAtTick": 45, "fixtureOutcomeCode": 115},
+    {"rowId": "second-eval-perfect-label", "sessionId": "eval-b", "decisionTick": 51, "labelFromTick": 51, "labelUntilExclusiveTick": 55, "labelObservedAtTick": 54, "fixtureOutcomeCode": 116},
+    {"rowId": "later-future-perfect-label", "sessionId": "future-a", "decisionTick": 67, "labelFromTick": 68, "labelUntilExclusiveTick": 75, "labelObservedAtTick": 74, "fixtureOutcomeCode": 117}
+  ]
+}
