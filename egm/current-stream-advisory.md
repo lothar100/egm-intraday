@@ -2,7 +2,7 @@
 
 This is an opt-in Detail view for the same sealed teaching run as [historical same-run paper playback](synthetic-same-run-paper.md). It does not play the recording on a clock. It follows the **latest confirmed local paper frame** delivered on the existing read-only [anonymous pipe attachment](omarchy-native-pipe.md). The GTK update tick only repaints; it never advances the evidence. The other windows remain separate. The story is authored synthetic forecast evidence, not actual Jev inference, a recommendation, provider data or order permission.
 
-Use an existing local trusted build and the canonical `synthetic-same-run-paper.json` made by the offline runner. The explicit modes extend the existing two-descriptor launch shape:
+For the fixed fixture walkthrough, the [one-command paced demo](omarchy-offline-demo.md#watch-the-same-run-native-advisory-stream) supplies and owns both descriptors. To drive the native views directly, use an existing local trusted build and the canonical `synthetic-same-run-paper.json` made by the offline runner. The explicit modes extend the existing two-descriptor launch shape:
 
 ```text
 --gtk-local-advisory-reattach <run> <epoch> <initial-read-fd> <replacement-read-fd> <report>

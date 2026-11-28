@@ -270,7 +270,7 @@ The finite [snapshot pipe](egm/snapshot-pipe.md) sends actual paper snapshots fr
 
 The [optional read-only GTK launcher](egm/omarchy-native-projection.md) uses the same validated synthetic view data. The offline runner generates the native plan and checks library symbols without opening a display. Actual four-window behavior is still pending on a local Wayland session.
 
-The [one-command offline Omarchy demo](egm/omarchy-offline-demo.md) assembles the paper windows, illustrative Jev playback, recorded rule verdicts and an independent recorded forecast from verified synthetic artifacts. It defaults to a headless plan.
+The [one-command offline Omarchy demo](egm/omarchy-offline-demo.md) assembles the paper windows, illustrative Jev playback, recorded rule verdicts and an independent recorded forecast from verified synthetic artifacts. It defaults to a headless plan. Add `--paced-stream` to step through the verified same-run native paper stream with advisory percentages and binary rules in Detail, without wiring descriptors yourself.
 
 The [portable synthetic paper checkpoint](egm/portable-paper-checkpoint.md) verifies a self-contained data bundle plus a separately pinned Release, then resumes the original cut without its source checkout.
 

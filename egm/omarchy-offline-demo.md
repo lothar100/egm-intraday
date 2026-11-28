@@ -29,3 +29,20 @@ The windows keep their meanings separate:
 The launcher never builds or restores. It validates the eight build files against the identity manifest from that trusted offline runner directory, copies the same captured bytes into a private temporary directory, and runs four finite producers from frozen repo fixtures. All four exact outputs must verify before the presenter process starts. The presenter validates the captured inputs and constructs one GTK window plan before display initialization; this is not an OS-level atomic rendering guarantee. The manifest detects substitution relative to the saved evidence, not executable authenticity. Do not use evidence or a checkout from an untrusted source.
 
 The offline tests exercise both headless examples, unsuccessful preparation, and refusal to initialize GTK without an eligible Wayland environment. On Linux with a local C compiler, fake-ABI process tests verify native entry, the existing role's menu action, close/reopen and last-close behavior, exactly one local Jev timer, static receipt bars, and interruption that leaves unrelated processes untouched. The fakes do not establish real Omarchy graphics, device usage, tiling, or interaction. See the [Wayland runbook](omarchy-native-projection.md) for what to check in an actual local trial.
+
+## Watch the same-run native advisory stream
+
+Use the same trusted offline build directory. This is a separate opt-in demo, not the default mixed historical view. It needs a Linux host for its anonymous pipes.
+
+```sh
+python3 ops/omarchy_demo.py --paced-stream "$evidence"       # Headless: actual observed native updates, one JSON record per line.
+python3 ops/omarchy_demo.py --paced-stream --gtk "$evidence" # Only when you want to open local Wayland/GTK 3 windows.
+```
+
+Watch **Detail**. The fixture shows **50%, 50%, and 0%** with a **0% Block**; then a late forecast receipt with no forecast bars and **100% Pass**; then **33.3333%, 33.3334%, and 33.3333%** with the rule **Not evaluated** and no rule bar. Completion or disconnect clears the bars. Live stays unavailable. These are authored forecast examples and fixed paper outcomes, not live Jev inference or market odds. `--withheld` does not apply; this stream already includes the late-receipt example.
+
+The launcher captures and checks the four fixed local fixtures, then runs the real report and snapshot producers. It verifies both complete outputs, their framing and their shared published cursor identities **before** starting the native viewer. The captured native frames then travel through an owned anonymous pipe; you don't have to set up descriptors. In headless mode the actual native observer acknowledges each frame before the next one is sent. Output begins only after the complete observation verifies and the launcher has cleaned up its temporary files and children: the initial record, five updates, and the native end/empty-attachment records. Delivery to a stopped or interrupted reader can still leave a partial transcript and a nonzero exit; use only a complete transcript from a successful launcher exit. Headless mode does not contact a display.
+
+GTK receives frames about 1.5 seconds apart. This is pacing of presentation after verification, not measured market, engine, or model latency; a slow or suspended display can still miss an intermediate paint. The windows can stay open after the sealed input ends, showing the stale read-only view. Close all four windows to exit, or rerun to play the example again. No replacement stream is provided by this command.
+
+Use only your trusted checkout, local runtime and matching offline build directory. No build, restore, network, account, provider or real trading is needed or started. The guarded tests invoke the real launcher, managed processes and inherited pipes; their GTK ABI double exercises callbacks, not real Omarchy graphics or compositor behavior.

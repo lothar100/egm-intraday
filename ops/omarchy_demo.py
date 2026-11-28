@@ -107,16 +107,56 @@ def on_term(*_):
     raise Terminated()
 
 
+def paced(args, env):
+    # Keep the original demo path and its imports unchanged. The opt-in runs read-only
+    # from the checkout, including importing this local helper without creating a cache.
+    sys.dont_write_bytecode = True
+    from omarchy_paced_stream import Cancelled, cancellation, emit, run
+
+    try:
+        with cancellation() as check:
+            try:
+                with tempfile.TemporaryDirectory(prefix="egm-omarchy-paced-") as temp:
+                    work = Path(temp).resolve()
+                    build = stage_tested_build(args.evidence.resolve(strict=True), work)
+                    code, output, diagnostics = run(args.gtk, build, ROOT, work, env, read_file, sha, check)
+                # All owned children, pipes and temporary files have gone before public output.
+                check()
+                emit(sys.stdout.fileno(), output, check)
+                try:
+                    emit(sys.stderr.fileno(), diagnostics, check)
+                except (OSError, ValueError):
+                    if code == 0:
+                        raise
+                check()
+                return code
+            except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+                try:
+                    message = f"Offline Omarchy paced stream refused: {error}\n".encode("utf-8", errors="replace")
+                    emit(sys.stderr.fileno(), message, check)
+                except (OSError, ValueError):
+                    pass  # The failing receiver may also have closed its diagnostic stream.
+                check()
+                return 1
+    except Cancelled as error:
+        return error.args[0]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--plan", action="store_true", help="print the read-only plan (default)")
     mode.add_argument("--gtk", action="store_true", help="explicitly launch the local Wayland preview")
     parser.add_argument("--withheld", action="store_true", help="show the fixed late receipt example without forecast bars")
+    parser.add_argument("--paced-stream", action="store_true", help="show the verified same-run native advisory stream")
     parser.add_argument("evidence", type=Path, help="existing directory produced by tests/run_offline.sh")
     args = parser.parse_args()
     env = dict(os.environ, TZ="UTC", LC_ALL="C", DOTNET_EnableDiagnostics="0",
                DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE="1")
+    if args.paced_stream:
+        if args.withheld:
+            parser.error("--withheld is not available with --paced-stream")
+        return paced(args, env)
     signal.signal(signal.SIGTERM, on_term)
     try:
         # subprocess.run reaps each owned child even on exceptions; no shell or process-wide kill.

@@ -4,6 +4,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef PACED_STREAM_DEMO
+#include <time.h>
+#include <unistd.h>
+#endif
 
 typedef void (*callback)(void *, void *);
 typedef int (*tick_cb)(void *);
@@ -46,10 +50,12 @@ static struct window *lookup(void *w)
     for (unsigned i = 0; i < window_count; i++) if (windows[i].widget == w) return &windows[i];
     abort();
 }
+#ifndef PACED_STREAM_DEMO
 static void hex(const char *str)
 {
     for (; *str; str++) printf("%02x", (unsigned char)*str);
 }
+#endif
 void gdk_set_allowed_backends(const char *s) { printf("backend:%s\n", s); }
 int gtk_init_check(void *a, void *b) { (void)a; (void)b; puts("init"); return 1; }
 void *gtk_window_new(int kind)
@@ -213,11 +219,99 @@ int g_source_remove(unsigned int id)
     fflush(stdout);
     return 1;
 }
+#ifdef PACED_STREAM_DEMO
+static long long milliseconds(void)
+{
+    struct timespec tick;
+    if (clock_gettime(CLOCK_MONOTONIC, &tick) != 0) abort();
+    return (long long)tick.tv_sec * 1000 + tick.tv_nsec / 1000000;
+}
+
+static void native_destroy(unsigned id)
+{
+    struct window *x = &windows[id];
+    if (!x->open || !x->destroy) abort();
+    x->open = 0;
+    x->destroy(x->widget, x->context);
+}
+
+static void paced_loop(void)
+{
+    // No extra descriptor to the real launcher: this test-only library observes
+    // actual callback/widget state in its own local private trace.
+    const char *path = getenv("EGM_PACED_GTK_TEST_TRACE");
+    const char *mode = getenv("EGM_PACED_GTK_TEST_MODE");
+    FILE *trace = path ? fopen(path, "w") : NULL;
+    if (!trace || !mode || !timer || window_count != 4) abort();
+    int previous = -2, was_stale = -1;
+    unsigned detail = 2;
+    long long start = milliseconds();
+    fprintf(trace, "ready:%ld\n", (long)getpid());
+    for (unsigned i = 0; i < 4; ++i)
+        fprintf(trace, "view:%s:%d\n", windows[i].title, windows[i].open);
+    fflush(trace);
+    while (level && milliseconds() - start < 20000) {
+        if (timer(timer_context) != 1) abort();
+        struct window *x = &windows[detail];
+        if (!x->open || x->bars != 4) abort();
+        int rev = -1;
+        const char *revision = strstr(x->body, "Revision: ");
+        if (revision) (void)sscanf(revision, "Revision: %d", &rev);
+        int stale = strstr(x->body, "Local input ended: endOfStream") != NULL;
+        if (rev != previous || stale != was_stale) {
+            fprintf(trace, "sample:%d:%d:%lld", rev, stale, milliseconds() - start);
+            for (unsigned j = 0; j < 4; ++j) {
+                const struct advisory *a = &x->advisory[j];
+                if (!a->caption_no_show_all || !a->bar_no_show_all ||
+                    a->caption_visible != a->bar_visible || a->bar_visible != a->show_text ||
+                    (!a->bar_visible && (a->fraction || *a->caption_text || *a->bar_text))) abort();
+                fprintf(trace, ":%s", a->bar_visible ? a->bar_text : "-");
+            }
+            fprintf(trace, ":%d:%d\n", strstr(x->body, "receipt at or after the deadline") != NULL,
+                    strstr(x->body, "Not evaluated") != NULL);
+            fflush(trace);
+            previous = rev;
+            was_stale = stale;
+            if (rev == 1 && !strcmp(mode, "normal")) {
+                native_destroy(detail);
+                if (!level) abort();
+                unsigned fired = 0;
+                for (unsigned i = 0; i < windows[0].menus; ++i) {
+                    struct menu *m = &windows[0].menu[i];
+                    if (!strcmp(m->name, "Detail") && m->activate) {
+                        m->activate(m->widget, m->context);  /* Reopen. */
+                        m->activate(m->widget, m->context);  /* Now present the same window. */
+                        ++fired;
+                    }
+                }
+                if (fired != 1 || window_count != 5 || !windows[4].open || windows[4].presents != 1 ||
+                    strcmp(windows[4].title, x->title) || !strstr(windows[4].body, "Revision: 1")) abort();
+                detail = 4;
+                fputs("reopened:detail\n", trace);
+                fflush(trace);
+            }
+            if ((rev >= 0 && !strcmp(mode, "early")) || (stale && !strcmp(mode, "normal"))) {
+                for (unsigned i = 0; i < window_count; ++i)
+                    if (windows[i].open) native_destroy(i);
+            }
+        }
+        struct timespec pause = { .tv_nsec = 5000000 };
+        (void)nanosleep(&pause, NULL);
+    }
+    if (level) abort();
+    fputs("last-window-closed\n", trace);
+    fclose(trace);
+}
+#endif
+
 void gtk_main(void)
 {
     level = 1;
     puts("ready");
     fflush(stdout);
+#ifdef PACED_STREAM_DEMO
+    paced_loop();
+#else
     const char *control = getenv("EGM_GTK_ABI_CONTROL_FD");
     if (!control) abort();
     FILE *input = fdopen(atoi(control), "r");
@@ -269,4 +363,5 @@ void gtk_main(void)
     }
     fclose(input);
     if (level) abort(); /* Exit only on actual native destroy -> quit. */
+#endif
 }
