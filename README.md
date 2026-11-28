@@ -272,6 +272,8 @@ The [optional read-only GTK launcher](egm/omarchy-native-projection.md) uses the
 
 The [one-command offline Omarchy demo](egm/omarchy-offline-demo.md) assembles the paper windows, illustrative Jev playback, recorded rule verdicts and an independent recorded forecast from verified synthetic artifacts. It defaults to a headless plan. Add `--paced-stream` to step through the verified same-run native paper stream with advisory percentages and binary rules in Detail, without wiring descriptors yourself.
 
+The separate [cut-bounded Explorer demo](egm/omarchy-explorer-history.md) plots verified synthetic bid and ask through each completed native action cut. It does not alter the advisory demo or portable capsule.
+
 The [portable synthetic paper checkpoint](egm/portable-paper-checkpoint.md) verifies a self-contained data bundle plus a separately pinned Release, then resumes the original cut without its source checkout.
 
 The [fictional command receipt process-loss proof](egm/synthetic-command-loss.md) tests whether a local Pause or Drain request and its exact receipt commit together across a lost response. This is an isolated Linux test, not actual control, authentication, or a running service.

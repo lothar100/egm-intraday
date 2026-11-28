@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef PACED_STREAM_DEMO
+#if defined(PACED_STREAM_DEMO) || defined(PACED_EXPLORER)
 #include <time.h>
 #include <unistd.h>
 #endif
@@ -12,6 +12,9 @@
 typedef void (*callback)(void *, void *);
 typedef int (*tick_cb)(void *);
 typedef void (*closure_cb)(void *, void *);
+#ifdef EXPLORER_HISTORY
+typedef int (*draw_cb)(void *, void *, void *);
+#endif
 struct menu { char name[64]; callback activate; void *widget, *context; };
 #ifdef STREAM_ADVISORY
 struct packed { void *child; int expand, fill; unsigned padding; };
@@ -32,6 +35,13 @@ struct window {
     unsigned writes, presents, menus;
     int open;
     struct menu menu[8];
+#ifdef EXPLORER_HISTORY
+    void *area, *draw_context;
+    draw_cb draw;
+    unsigned area_packed, queued, dots, lines, cairo_paints;
+    double positions[64][2];
+    int depth, width, height;
+#endif
 #ifdef STREAM_ADVISORY
     struct advisory advisory[4];
     struct box layout;
@@ -59,7 +69,7 @@ static struct window *lookup(void *w)
     for (unsigned i = 0; i < window_count; i++) if (windows[i].widget == w) return &windows[i];
     abort();
 }
-#ifndef PACED_STREAM_DEMO
+#if !defined(PACED_STREAM_DEMO) && !defined(PACED_EXPLORER)
 static void hex(const char *str)
 {
     for (; *str; str++) printf("%02x", (unsigned char)*str);
@@ -97,6 +107,12 @@ void *gtk_box_new(int o, int s)
 }
 void gtk_box_pack_start(void *b, void *c, int a, int f, unsigned p)
 {
+#ifdef EXPLORER_HISTORY
+    if (building && building->area == c) {
+        if (a != 1 || f != 1 || p || building->area_packed) abort();
+        ++building->area_packed;
+    }
+#endif
 #ifdef STREAM_ADVISORY
     struct box *box = &building->layout;
     if (box->id != b) {
@@ -338,9 +354,98 @@ void gtk_widget_hide(void *w) { show(w,0); }
 void gtk_widget_show(void *w) { show(w,1); }
 #endif
 
+#ifdef EXPLORER_HISTORY
+static struct window *plot_area(void *w)
+{
+    for (unsigned i=0; i<window_count; ++i)
+        if (windows[i].area == w && windows[i].open) return &windows[i];
+    abort();
+}
+
+void *gtk_drawing_area_new(void)
+{
+    if (!building || !strstr(building->title,"Explorer") || building->area) abort();
+    if (getenv("EGM_TEST_FAIL_DRAWING_AREA")) return NULL;
+    building->width=300;
+    building->height=180;
+    return building->area = make();
+}
+int gtk_widget_get_allocated_width(void *w) { return plot_area(w)->width; }
+int gtk_widget_get_allocated_height(void *w) { return plot_area(w)->height; }
+#ifndef NO_EXPLORER_QUEUE
+void gtk_widget_queue_draw(void *w) { ++plot_area(w)->queued; }
+#endif
+static struct window *cairo(void *c)
+{
+    for (unsigned i=0; i<window_count; ++i)
+        if (c == &windows[i] && windows[i].area && windows[i].open) return &windows[i];
+    abort();
+}
+#ifndef NO_EXPLORER_STATUS
+int cairo_status(void *c)
+{
+    const char *fault=getenv("EGM_TEST_EXPLORER_CAIRO_STATUS");
+    struct window *w=cairo(c);
+    if (fault && (!strcmp(fault,"before") || (!strcmp(fault,"after") && w->cairo_paints))) return 32;
+    return 0;
+}
+#endif
+void cairo_save(void *c) { ++cairo(c)->depth; }
+void cairo_restore(void *c) { if (--cairo(c)->depth) abort(); }
+void cairo_set_source_rgb(void *c, double r, double g, double b)
+{ (void)cairo(c); (void)r; (void)g; (void)b; }
+void cairo_paint(void *c)
+{
+    // Simulate a persistent surface: the previous marks survive until a managed
+    // Cairo background paint reaches it, not merely until the next draw callback.
+    struct window *w=cairo(c);
+    ++w->cairo_paints;
+    w->dots=w->lines=0;
+}
+void cairo_set_line_width(void *c, double w) { (void)cairo(c); (void)w; }
+void cairo_set_dash(void *c, const double *d, int n, double o)
+{ (void)cairo(c); (void)d; (void)n; (void)o; }
+void cairo_move_to(void *c, double x, double y) { (void)cairo(c); (void)x; (void)y; }
+void cairo_line_to(void *c, double x, double y)
+{
+    if (x < 12 || x > 288 || y < 12 || y > 168) abort();
+    ++cairo(c)->lines;
+}
+void cairo_new_path(void *c) { (void)cairo(c); }
+#ifndef NO_EXPLORER_CAIRO
+void cairo_arc(void *c, double x, double y, double r, double first, double last)
+{
+    struct window *s=cairo(c);
+    (void)r; (void)first; (void)last;
+    if (s->dots >= 64 || x < 12 || x > 288 || y < 12 || y > 168) abort();
+    s->positions[s->dots][0]=x;
+    s->positions[s->dots++][1]=y;
+}
+#endif
+void cairo_fill(void *c) { (void)cairo(c); }
+void cairo_stroke(void *c) { (void)cairo(c); }
+
+static void draw_chart(struct window *s)
+{
+    if (!s->open || !s->area || !s->area_packed || !s->draw || s->depth) abort();
+    s->cairo_paints=0;
+    if (s->draw(s->area,s,s->draw_context) || s->depth) abort();
+}
+#endif
+
 unsigned long g_signal_connect_data(void *w, const char *name, callback cb, void *data, closure_cb notify, int flags)
 {
     (void)notify; (void)flags;
+#ifdef EXPLORER_HISTORY
+    if (!strcmp(name, "draw")) {
+        struct window *x=plot_area(w);
+        if (x->draw) abort();
+        union { callback ordinary; draw_cb drawing; } bridge = {.ordinary=cb};
+        x->draw=bridge.drawing;
+        x->draw_context=data;
+        return 1;
+    }
+#endif
     if (strcmp(name, "destroy") == 0) {
         struct window *x = lookup(w);
         if (x->destroy) abort();
@@ -464,6 +569,52 @@ static void paced_loop(void)
 }
 #endif
 
+#ifdef PACED_EXPLORER
+static void paced_explorer(void)
+{
+    if (!timer || window_count != 4 || !windows[0].area || windows[1].area ||
+        windows[2].area || windows[3].area) abort();
+    const char *trace=getenv("EGM_EXPLORER_TEST_TRACE");
+    FILE *log=trace ? fopen(trace,"w") : NULL;
+    if (!log) abort();
+    fprintf(log,"ready:%ld\n",(long)getpid());
+    for (unsigned i=0; i<window_count; ++i) fprintf(log,"view:%s\n",windows[i].title);
+    fflush(log);
+    int previous=-2, last_stale=-1;
+    struct timespec now, start;
+    if (clock_gettime(CLOCK_MONOTONIC,&start)) abort();
+    while (level) {
+        if (clock_gettime(CLOCK_MONOTONIC,&now) || now.tv_sec-start.tv_sec > 30) abort();
+        if (timer(timer_context)!=1) abort();
+        draw_chart(&windows[0]);
+        const char *status=windows[0].body;
+        const char *place=strstr(status,"Revision: ");
+        int rev=-1;
+        if (place) (void)sscanf(place,"Revision: %d",&rev);
+        int stale=strstr(status,"Local input ended: endOfStream")!=NULL;
+        if (rev!=previous || stale!=last_stale) {
+            fprintf(log,"observed:%d:%d:%u:%u\n",rev,stale,windows[0].dots,windows[0].lines);
+            fflush(log);
+            previous=rev;
+            last_stale=stale;
+        }
+        if (stale) {
+            for (unsigned i=0; i<window_count; ++i) {
+                struct window *x=&windows[i];
+                if (!x->open || !x->destroy) abort();
+                x->open=0;
+                x->destroy(x->widget,x->context);
+            }
+        } else {
+            struct timespec pause={.tv_nsec=7000000};
+            (void)nanosleep(&pause,NULL);
+        }
+    }
+    fputs("closed\n",log);
+    fclose(log);
+}
+#endif
+
 void gtk_main(void)
 {
     level = 1;
@@ -471,6 +622,8 @@ void gtk_main(void)
     fflush(stdout);
 #ifdef PACED_STREAM_DEMO
     paced_loop();
+#elif defined(PACED_EXPLORER)
+    paced_explorer();
 #else
     const char *control = getenv("EGM_GTK_ABI_CONTROL_FD");
     if (!control) abort();
@@ -483,6 +636,26 @@ void gtk_main(void)
         int offset = 0;
         if (!strcmp(command, "tick")) {
             if (!timer || timer(timer_context) != 1) abort();
+#ifdef EXPLORER_HISTORY
+        } else if (!strcmp(command,"areas")) {
+            for (unsigned i=0; i<window_count; ++i)
+                if (windows[i].open && windows[i].area)
+                    printf("area:%u:%lu:%u\n",i,(unsigned long)(uintptr_t)windows[i].area,windows[i].queued);
+        } else if (sscanf(command,"size %u",&id)==1 && id<window_count) {
+            struct window *x=&windows[id];
+            int width,height;
+            if (!x->open || !x->area || sscanf(command,"size %u %d %d",&id,&width,&height)!=3 ||
+                width<0 || height<0) abort();
+            x->width=width;
+            x->height=height;
+        } else if (sscanf(command,"draw %u",&id)==1 && id<window_count) {
+            struct window *x=&windows[id];
+            draw_chart(x);
+            printf("paint:%u:%u:%u:%u",id,x->queued,x->dots,x->lines);
+            for (unsigned j=0; j<x->dots; ++j)
+                printf(":%.8f,%.8f",x->positions[j][0],x->positions[j][1]);
+            putchar('\n');
+#endif
         } else if (!strcmp(command, "dump")) {
             for (unsigned i = 0; i < window_count; i++) {
                 struct window *x = &windows[i];

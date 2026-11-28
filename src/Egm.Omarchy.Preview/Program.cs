@@ -3,6 +3,9 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
+if (CurrentExplorerHistoryEntry.IsMode(args.FirstOrDefault()))
+    return CurrentExplorerHistoryEntry.Run(args);
+
 if (CurrentStreamAdvisoryEntry.IsMode(args.FirstOrDefault()))
     return CurrentStreamAdvisoryEntry.Run(args);
 

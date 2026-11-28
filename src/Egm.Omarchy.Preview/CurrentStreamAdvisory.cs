@@ -125,7 +125,7 @@ internal static class CurrentStreamAdvisoryEntry
             var advisory = SameRunPaperPresentation.ReadCurrentStream(args[^1]);
             return native
                 ? GtkDesktop.Run(advisory.Build(feed.Latest), feed, advisory)
-                : Observe(feed, advisory, Console.OpenStandardOutput());
+                : Observe(feed, advisory.Build, Console.OpenStandardOutput());
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
             or InvalidOperationException or ArgumentException or OverflowException or FormatException or KeyNotFoundException)
@@ -135,11 +135,11 @@ internal static class CurrentStreamAdvisoryEntry
         }
     }
 
-    private static int Observe(NativeReattachFeed feed, CurrentStreamAdvisory advisory, Stream output)
+    internal static int Observe(NativeReattachFeed feed, Func<NativeFeedUpdate, NativeWindowPlan> project, Stream output)
     {
         void Emit(string stage, NativeFeedUpdate captured)
         {
-            global::Preview.Emit(new { stage, value = captured, plan = advisory.Build(captured) }, output);
+            global::Preview.Emit(new { stage, value = captured, plan = project(captured) }, output);
             output.Flush();
         }
 

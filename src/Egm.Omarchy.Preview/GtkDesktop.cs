@@ -41,7 +41,7 @@ internal static partial class GtkDesktop
 
     internal static NativeAbiProbe Probe(bool includeScrollable = false, bool includeJev = false,
         bool includeRecordedQuotes = false, bool includeRecordedForecastBars = false, bool includePlaybackVisibility = false,
-        bool includeStreamViewport = false)
+        bool includeStreamViewport = false, bool includeExplorerHistory = false)
     {
         NativeLibraryCheck[] libs =
         [
@@ -53,11 +53,13 @@ internal static partial class GtkDesktop
                 "gtk_main_level", "gtk_main_quit", .. (includeScrollable || includeStreamViewport ? ScrollableExports : []),
                 .. (includeStreamViewport ? new[] { "gtk_scrolled_window_set_propagate_natural_height", "gtk_widget_set_can_focus" } : []),
                 .. (includeJev || includeRecordedForecastBars ? ProgressExports : []), .. (includeJev || includePlaybackVisibility ? JevExports : []),
-                .. (includeRecordedQuotes ? GtkRecordedQuotes.GtkExports : []) ]),
+                .. (includeRecordedQuotes ? GtkRecordedQuotes.GtkExports : []),
+                .. (includeExplorerHistory ? new[] { "gtk_widget_queue_draw" } : []) ]),
             Inspect(GObject, "g_signal_connect_data"),
             Inspect(Gdk, "gdk_set_allowed_backends"),
             Inspect(GLib, "g_timeout_add", "g_source_remove"),
-            .. (includeRecordedQuotes ? new[] { Inspect(GtkRecordedQuotes.Cairo, GtkRecordedQuotes.CairoExports) } : [])
+            .. (includeRecordedQuotes ? new[] { Inspect(GtkRecordedQuotes.Cairo,
+                [.. GtkRecordedQuotes.CairoExports, .. (includeExplorerHistory ? new[] { "cairo_status" } : [])]) } : [])
         ];
         string kind = includeRecordedQuotes ? "gtk3RecordedQuotesSymbolProbe" :
             includeJev ? "gtk3SyntheticJevSymbolProbe" : "gtk3SymbolProbe";
@@ -78,13 +80,17 @@ internal static partial class GtkDesktop
     internal static int Run(NativeWindowPlan plan, INativeFeed? feed = null, CurrentStreamAdvisory? advisory = null) =>
         Run(plan.InitialWindows, feed, currentAdvisory: advisory);
 
+    internal static int RunExplorerHistory(CurrentExplorerHistory history, INativeFeed feed) =>
+        Run(history.Build(feed.Latest).InitialWindows, feed, explorerHistory: history);
+
     internal static int Run(NativeWindow[] specs) => Run(specs, null);
 
     internal static int RunJev(NativeWindow[] specs, RecordedUnitCapSection? recordedRule) =>
         Run(specs, null, syntheticJev: true, recordedRule);
 
     private static int Run(NativeWindow[] specs, INativeFeed? feed, bool syntheticJev = false,
-        RecordedUnitCapSection? recordedRule = null, CurrentStreamAdvisory? currentAdvisory = null)
+        RecordedUnitCapSection? recordedRule = null, CurrentStreamAdvisory? currentAdvisory = null,
+        CurrentExplorerHistory? explorerHistory = null)
     {
         if (!HasDisplayEnvironment())
         {
@@ -93,13 +99,15 @@ internal static partial class GtkDesktop
         }
         bool scrollable = specs.Any(x => x.Scrollable);
         if (scrollable && feed is not null) throw new InvalidOperationException("Scrollable text is for static archives only.");
-        bool chart = specs.Any(x => x.RecordedQuotes is not null);
+        bool chart = explorerHistory is not null || specs.Any(x => x.RecordedQuotes is not null);
         bool recordedBars = specs.Any(x => x.RecordedForecast is { Rows.Length: > 0 } ||
             x.RecordedNativeRule?.Percent is not null);
-        if (currentAdvisory is not null && feed is null)
-            throw new InvalidOperationException("Current advisory requires one verified paper feed.");
+        bool latestOnMenu = currentAdvisory is not null || explorerHistory is not null;
+        if (latestOnMenu && feed is null || currentAdvisory is not null && explorerHistory is not null)
+            throw new InvalidOperationException("A current projection requires one verified paper feed and one mode.");
         if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, recordedBars || currentAdvisory is not null,
-            includePlaybackVisibility: currentAdvisory is not null, includeStreamViewport: currentAdvisory is not null).ExportsAvailable)
+            includePlaybackVisibility: currentAdvisory is not null, includeStreamViewport: currentAdvisory is not null,
+            includeExplorerHistory: explorerHistory is not null).ExportsAvailable)
         {
             Console.Error.WriteLine("Required GTK 3 native exports unavailable; no display initialized.");
             return 3;
@@ -171,9 +179,8 @@ internal static partial class GtkDesktop
         {
             var next = feed!.Latest; // Capture exactly one immutable mailbox value per paint.
             if (!force && next.Version == renderedVersion) return;
-            var projected = currentAdvisory is null
-                ? NativePresentation.Build(next.Projection, next.EndReason)
-                : currentAdvisory.Build(next);
+            var projected = currentAdvisory?.Build(next) ?? explorerHistory?.Build(next) ??
+                NativePresentation.Build(next.Projection, next.EndReason);
             foreach (var spec in projected.InitialWindows)
             {
                 if (!windows.TryGetValue(spec.Role, out var slot)) continue;
@@ -188,6 +195,11 @@ internal static partial class GtkDesktop
                 }
                 else gtk_label_set_text(slot.Label, spec.Body);
                 if (slot.CurrentAdvisories is { } rows) PaintCurrentAdvisories(rows, spec);
+                if (slot.StreamChart is { } chartState && !ReferenceEquals(chartState.Plot, spec.RecordedQuotes))
+                {
+                    chartState.Plot = spec.RecordedQuotes;
+                    gtk_widget_queue_draw(chartState.Area);
+                }
             }
             specs = projected.InitialWindows;
             renderedVersion = next.Version;
@@ -198,18 +210,21 @@ internal static partial class GtkDesktop
             renderFailed = true;
             // Immediately clear any remaining rows before closing a partially painted opt-in view.
             foreach (var slot in windows.Values)
+            {
+                if (slot.StreamChart is { } chartState) chartState.Plot = null;
                 if (slot.CurrentAdvisories is { } rows)
                 {
                     try { PaintCurrentAdvisories(rows, null); }
                     catch (Exception) { /* The window is still closed below on any paint error. */ }
                 }
+            }
             feed?.Stop();
             if (gtk_main_level() != 0) gtk_main_quit();
         }
 
         void MenuOperation(Action action)
         {
-            if (currentAdvisory is null)
+            if (!latestOnMenu)
             {
                 action();
                 return;
@@ -228,7 +243,7 @@ internal static partial class GtkDesktop
         {
             // EOF or a new frame may land between GTK ticks. Repaint every window from
             // the same current authority update synchronously before reopen or present.
-            if (currentAdvisory is not null) RefreshFeed(force: true);
+            if (latestOnMenu) RefreshFeed(force: true);
             Open(role);
         });
 
@@ -240,12 +255,13 @@ internal static partial class GtkDesktop
                 return;
             }
             var spec = JevPlayback.Select(specs, role);
+            bool streamChart = explorerHistory is not null && role == "explorer";
             var streamDetail = currentAdvisory is not null && role == "detail" ? spec.StreamDetail ??
                 throw new InvalidOperationException("Missing the current Detail projection.") : null;
             nint window = gtk_window_new(0); // GTK_WINDOW_TOPLEVEL, not transient or user-positioned.
             if (window == 0) throw new InvalidOperationException("GTK failed to create the requested top-level.");
             nint label = spec.Scrollable ? 0 : gtk_label_new(streamDetail?.Summary ?? spec.Body); // Plain UTF-8 text, not markup.
-            if ((spec.RecordedForecast is not null || streamDetail is not null) && label == 0)
+            if ((spec.RecordedForecast is not null || streamDetail is not null || streamChart) && label == 0)
                 throw new InvalidOperationException("GTK could not create the forecast explanation or status.");
             var slot = new NativeSlot(window, label, []);
             windows.Add(spec.Role, slot);
@@ -279,7 +295,7 @@ internal static partial class GtkDesktop
                 Bind(slot, reconnect, "activate", () => MenuOperation(() =>
                 {
                     reattach.TryReattach(out _);
-                    if (currentAdvisory is not null) RefreshFeed(force: true);
+                    if (latestOnMenu) RefreshFeed(force: true);
                 }));
             }
             gtk_box_pack_start(box, bar, 0, 1, 0);
@@ -324,7 +340,7 @@ internal static partial class GtkDesktop
                 gtk_label_set_xalign(label, 0);
                 gtk_label_set_line_wrap(label, 1);
                 gtk_label_set_selectable(label, 1);
-                bool compact = spec.Jev is not null || spec.RecordedQuotes is not null ||
+                bool compact = streamChart || spec.Jev is not null || spec.RecordedQuotes is not null ||
                     spec.RecordedForecast is { Rows.Length: > 0 } || spec.RecordedNativeRule is not null;
                 gtk_box_pack_start(box, label, compact ? 0 : 1, 1, 0);
                 if (spec.RecordedForecast is { } forecast)
@@ -364,17 +380,35 @@ internal static partial class GtkDesktop
                     RenderJev(slot, spec);
                 }
             }
-            if (spec.RecordedQuotes is { } plot)
+            if (streamChart || spec.RecordedQuotes is not null)
             {
                 nint area = GtkRecordedQuotes.Create();
                 if (area == 0) throw new InvalidOperationException("GTK could not create the recorded quote chart.");
+                if (streamChart) slot.StreamChart = new(area, spec.RecordedQuotes);
                 GtkRecordedQuotes.Draw draw = (widget, cairo, _) =>
                 {
-                    try { GtkRecordedQuotes.Render(widget, cairo, plot); }
+                    try
+                    {
+                        if (streamChart)
+                        {
+                            if (renderFailed) return 0;
+                            GtkRecordedQuotes.RequireHealthyContext(cairo);
+                            RefreshFeed(force: false); // A queued draw can run before the next periodic tick.
+                        }
+                        var plot = streamChart ? slot.StreamChart!.Plot : spec.RecordedQuotes;
+                        if (plot is not null && !renderFailed)
+                            GtkRecordedQuotes.Render(widget, cairo, plot, clearIfTooSmall: streamChart);
+                        else if (streamChart) GtkRecordedQuotes.Clear(cairo);
+                        if (streamChart) GtkRecordedQuotes.RequireHealthyContext(cairo);
+                    }
                     catch (Exception)
                     {
-                        renderFailed = true;
-                        if (gtk_main_level() != 0) gtk_main_quit();
+                        if (streamChart) FailProjection();
+                        else
+                        {
+                            renderFailed = true;
+                            if (gtk_main_level() != 0) gtk_main_quit();
+                        }
                     }
                     finally { GC.KeepAlive(slot); }
                     return 0;
@@ -549,12 +583,18 @@ internal static partial class GtkDesktop
     private sealed record JevWidget(string Id, nint Label, nint Bar);
     private sealed record JevGroup(nint Heading, JevWidget[] Rows);
     private sealed record JevWidgets(JevGroup Options, JevGroup Rules);
+    private sealed class StreamQuoteChart(nint area, RecordedQuotePlot? initial)
+    {
+        internal nint Area { get; } = area;
+        internal RecordedQuotePlot? Plot { get; set; } = initial;
+    }
     private sealed record NativeSlot(nint Handle, nint Label, List<Signal> Callbacks)
     {
         internal JevWidgets? Jev { get; set; }
         internal CurrentAdvisoryWidget[]? CurrentAdvisories { get; set; }
         internal CurrentStreamViewport? StreamViewport { get; set; }
         internal GtkRecordedQuotes.Draw? Draw { get; set; }
+        internal StreamQuoteChart? StreamChart { get; set; }
     }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Signal(nint widget, nint data);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Timer(nint data);
@@ -589,6 +629,7 @@ internal static partial class GtkDesktop
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_menu_item_new_with_label([MarshalAs(UnmanagedType.LPUTF8Str)] string label);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_menu_item_set_submenu(nint item, nint submenu);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_menu_shell_append(nint menu, nint child);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_queue_draw(nint widget);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_show_all(nint widget);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_set_can_focus(nint widget, int focus);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_set_no_show_all(nint widget, int value);

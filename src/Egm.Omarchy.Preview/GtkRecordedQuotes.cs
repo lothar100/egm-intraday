@@ -19,11 +19,36 @@ internal static class GtkRecordedQuotes
 
     internal static nint Create() => gtk_drawing_area_new();
 
-    internal static void Render(nint widget, nint cairo, RecordedQuotePlot plot)
+    // Cairo can hand back a non-null error context. Its void drawing calls don't throw.
+    internal static void RequireHealthyContext(nint cairo)
+    {
+        if (cairo == 0 || cairo_status(cairo) != 0)
+            throw new InvalidOperationException("The current Explorer Cairo context reported a drawing failure.");
+    }
+
+    internal static void Clear(nint cairo)
+    {
+        if (cairo == 0) return;
+        cairo_save(cairo);
+        try
+        {
+            cairo_set_source_rgb(cairo, 0.98, 0.98, 0.98);
+            cairo_paint(cairo);
+        }
+        finally { cairo_restore(cairo); }
+    }
+
+    internal static void Render(nint widget, nint cairo, RecordedQuotePlot plot, bool clearIfTooSmall = false)
     {
         int width = gtk_widget_get_allocated_width(widget), height = gtk_widget_get_allocated_height(widget);
         const double margin = 12;
-        if (cairo == 0 || width <= 2 * margin || height <= 2 * margin) return;
+        if (cairo == 0) return;
+        if (width <= 2 * margin || height <= 2 * margin)
+        {
+            // Do not leave marks from an earlier draw on a surface too small for this plot.
+            if (clearIfTooSmall) Clear(cairo);
+            return;
+        }
         double innerWidth = width - 2 * margin, innerHeight = height - 2 * margin;
         double X(RecordedQuotePoint point) => margin + (double)point.X * innerWidth;
         double Y(RecordedQuotePoint point, bool ask) => margin + (double)(ask ? point.AskY : point.BidY) * innerHeight;
@@ -107,6 +132,7 @@ internal static class GtkRecordedQuotes
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_drawing_area_new();
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern int gtk_widget_get_allocated_width(nint widget);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern int gtk_widget_get_allocated_height(nint widget);
+    [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern int cairo_status(nint context);
     [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_save(nint context);
     [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_restore(nint context);
     [DllImport(Cairo, CallingConvention = CallingConvention.Cdecl)] private static extern void cairo_set_source_rgb(nint context, double red, double green, double blue);
