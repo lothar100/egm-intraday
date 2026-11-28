@@ -185,7 +185,7 @@ The [synthetic adaptive-envelope rehearsal](egm/synthetic-adaptive-envelope.md) 
 
 The [recorded synthetic forecast view](egm/omarchy-recorded-forecast.md) shows the exact accepted report for one historical case as three outcome bars, or an abstention explanation with no bars. It is separate from illustrative Jev playback and trading-rule verdicts.
 
-The [same-run synthetic paper evidence panel](egm/synthetic-same-run-paper.md) shows authored outcome bars beside the actual 0% / 100% / not-evaluated unit-cap result for the same fixed candidate and native snapshot. It is historical and read-only; the forecast does not influence paper execution.
+The [same-run synthetic paper evidence panel](egm/synthetic-same-run-paper.md) shows authored outcome bars beside the actual 0% / 100% / not-evaluated unit-cap result for the same fixed candidate and native snapshot. It is historical and read-only; the forecast does not influence paper execution. An opt-in three-step playback updates both sets of bars together without connecting to a model or engine.
 
 The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md) reports target, stop or exact-horizon outcomes from clean fixture quotes without using forecasts or simulated fills.
 

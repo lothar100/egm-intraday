@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -9,6 +10,13 @@ internal sealed record SameRunPaperPlan(int SchemaVersion, string Kind, bool Syn
     string ReportSha256, string ActionId, string RunId, string Epoch, int PriorRevision, string PriorSnapshotSha256,
     string ForecastInputSha256, NativeWindow[] InitialWindows);
 
+internal sealed record SameRunPaperPlaybackFrame(int Step, bool EndOfRecording, string ActionId,
+    int PriorRevision, string PriorSnapshotSha256, int AfterRevision, string AfterSnapshotSha256,
+    string ForecastInputSha256, string ForecastEvidenceStatus, string? ForecastAbstainReason,
+    string Body, ImmutableArray<RecordedForecastRow> ForecastBars, RecordedNativeRule NativeRule);
+internal sealed record SameRunPaperPlaybackPlan(int SchemaVersion, string Kind, bool SyntheticOnly, bool ControlsAvailable,
+    string ReportSha256, string RunId, string Epoch, int DisplayIntervalMs, ImmutableArray<SameRunPaperPlaybackFrame> Frames);
+
 internal static class SameRunPaperPresentation
 {
     // Exact finite authored fixture report; there is no caller-supplied digest or default candidate.
@@ -19,23 +27,71 @@ internal static class SameRunPaperPresentation
     {
         if (!SnapshotCodec.IsId(actionId))
             throw new InvalidDataException("Select one exact same-run candidate ID.");
+        using var doc = Capture(path);
+        var root = doc.RootElement;
+        RequireArtifact(root);
+        var matches = root.GetProperty("candidates").EnumerateArray()
+            .Where(row => Text(row.GetProperty("paperRule"), "actionId") == actionId).ToArray();
+        if (matches.Length != 1) throw new InvalidDataException("Select one exact same-run candidate ID.");
+        return Candidate(root, matches[0], actionId).Plan;
+    }
+
+    internal static SameRunPaperPlaybackPlan ReadPlayback(string path)
+    {
+        // One bounded captured artifact for every phase; no per-phase filesystem or engine reads.
+        using var doc = Capture(path);
+        var root = doc.RootElement;
+        RequireArtifact(root);
+        var candidates = root.GetProperty("candidates");
+        const int count = 3;
+        if (candidates.GetArrayLength() != count)
+            throw new InvalidDataException("Expected exactly three recorded same-run candidates.");
+        var frames = ImmutableArray.CreateBuilder<SameRunPaperPlaybackFrame>(count);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        SnapshotFrame? previous = null;
+        foreach (var row in candidates.EnumerateArray())
+        {
+            string id = Text(row.GetProperty("paperRule"), "actionId");
+            var (plan, before, after) = Candidate(root, row, id);
+            int index = frames.Count;
+            if (!SnapshotCodec.IsId(id) || !ids.Add(id) || before.Snapshot.Revision != index ||
+                after.Snapshot.Revision != index + 1 || (previous is not null && previous != before))
+                throw new InvalidDataException("The recorded candidate frames are not one consecutive native chain.");
+            previous = after;
+            bool end = index == count - 1;
+            var window = plan.InitialWindows[0];
+            var evidence = window.RecordedForecast!;
+            string title = end ? "End of recording · 3/3" : FormattableString.Invariant($"Recorded step {index + 1}/{count}");
+            frames.Add(new(index + 1, end, id, before.Snapshot.Revision, before.SnapshotSha256,
+                after.Snapshot.Revision, after.SnapshotSha256, plan.ForecastInputSha256, evidence.EvidenceStatus,
+                evidence.AbstainReason, title + "\n\n" + window.Body, [.. evidence.Rows], window.RecordedNativeRule!));
+        }
+        // The report's separate terminal frame is not an extra candidate or cursor in this player.
+        return new(1, "omarchySameRunSyntheticPaperPlaybackPlan", true, false, ReportSha, Text(root, "runId"),
+            Text(root, "epoch"), 1500, frames.MoveToImmutable());
+    }
+
+    private static JsonDocument Capture(string path)
+    {
         using var file = File.OpenRead(path);
         var bytes = new byte[ReportBytes + 1];
         int count = file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
         if (count != ReportBytes || SnapshotCodec.Hash(bytes.AsSpan(0, count)) != ReportSha)
             throw new InvalidDataException("Expected the exact canonical same-run synthetic paper report.");
-        using var doc = JsonDocument.Parse(bytes.AsMemory(0, count), new JsonDocumentOptions { AllowDuplicateProperties = false });
-        var root = doc.RootElement;
+        return JsonDocument.Parse(bytes.AsMemory(0, count), new JsonDocumentOptions { AllowDuplicateProperties = false });
+    }
+
+    private static void RequireArtifact(JsonElement root)
+    {
         if (root.GetProperty("schemaVersion").GetInt32() != 1 || Text(root, "kind") != "syntheticSameRunPaperEvidence" ||
             !root.GetProperty("syntheticOnly").GetBoolean() || !root.GetProperty("paperOnly").GetBoolean() ||
             root.GetProperty("controlsAvailable").GetBoolean() || root.GetProperty("forecastInfluencedPaper").GetBoolean())
             throw new InvalidDataException("Expected historical same-run evidence without controls.");
+    }
 
-        // Parse the very same bounded capture, and verify the selected row's native cursor and candidate association.
-        var matches = root.GetProperty("candidates").EnumerateArray()
-            .Where(row => Text(row.GetProperty("paperRule"), "actionId") == actionId).ToArray();
-        if (matches.Length != 1) throw new InvalidDataException("Select one exact same-run candidate ID.");
-        var row = matches[0];
+    private static (SameRunPaperPlan Plan, SnapshotFrame Before, SnapshotFrame After) Candidate(
+        JsonElement root, JsonElement row, string actionId)
+    {
         var input = row.GetProperty("input");
         var inputSha = Text(row, "inputSha256");
         var quote = input.GetProperty("quote");
@@ -84,8 +140,8 @@ internal static class SameRunPaperPresentation
             $"Separate authored forecast: {verdict}\n{clock}\n{observed}";
         var window = new NativeWindow("sameRunPaper", "Same-Run Paper Evidence (synthetic)", 810, 600, body,
             MenuLabel: "Same-run paper evidence", RecordedForecast: view, RecordedNativeRule: gate);
-        return new(1, "omarchySameRunSyntheticPaperPlan", true, false, ReportSha, actionId, run, epoch,
-            before.Snapshot.Revision, before.SnapshotSha256, inputSha, [window]);
+        return (new(1, "omarchySameRunSyntheticPaperPlan", true, false, ReportSha, actionId, run, epoch,
+            before.Snapshot.Revision, before.SnapshotSha256, inputSha, [window]), before, after);
     }
 
     private static SnapshotFrame DecodeFrame(JsonElement value) => SnapshotCodec.Decode(

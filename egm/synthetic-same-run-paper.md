@@ -32,3 +32,17 @@ The exact tape, scenario, policy and authored receipt fixture are independently 
 The report associates a known native before/after state with authored observer cuts **retrospectively**. It makes no claim a model response was actually seen by the processor. Actual captured quote source and receipt timestamps are separate; offsets on the fixed synthetic tape receipt axis put each input cut, request, exclusive deadline and application cut in order before the next physical quote receipt. At the application cut a visible response is eligible only if received no earlier than request and strictly before the deadline, and the same fixture identity/format, age and versioned synthetic compatibility checks pass. No retry or capture rewrites original clocks. A future receipt and an absent receipt produce identical report bytes for the same cut: no hidden hash, timing or probability. These ticks, the observer receipt horizon and the label schema are frozen teaching values for this display, not a strategy timing policy, outcome labeling result, latency measurement or calibration.
 
 The offline suite verifies the two builds separately, actual frame, full risk and hard-rule parity, old/typed incremental return behavior (including rebound, stale and fault), deadline and near-miss controls, future/absent equality, no outcome mutation for any receipt, verified headless plans and optional fake GTK process rendering before publication. It does not introduce a provider, persistent service, order control, bridge, market account, or active production model.
+
+## Optional three-step playback
+
+The same accepted report also supports one finite read-only playback. It opens on the first recorded candidate, then shows the next two in order at a local display interval of 1.5 seconds. It stops on **End of recording · 3/3** and leaves that historical row visible until you close the window. The interval is only for presentation. It is not an engine, market, model or authored observer clock.
+
+```sh
+dotnet "$preview" --native-same-run-paper-playback-plan "$receipt"
+# Optional on local Linux Wayland / GTK 3, only when you choose to try it:
+dotnet "$preview" --gtk-same-run-paper-playback "$receipt"
+```
+
+The player captures and verifies all three candidate rows from the same exact artifact before opening GTK. Each prior native frame must equal the preceding candidate's after-frame. It uses candidate revisions 0→1, 1→2 and 2→3; the separate completed native engine frame is not a fourth candidate. The authored forecast and separately recorded native rule change together with the chosen row. On the second row all three forecast bars disappear; on the final row the missing rule evaluation has no bar. An exact probability zero remains a real visible zero bar on the first row.
+
+The headless plan prints the full ordered sequence without using a display. An actual fake-GTK process test checks visibility, values, final timer stop, early close, and artifact removal after the first paint. Those checks do not constitute a real Omarchy visual trial. The standalone static previews, default demo, and any existing playback remain unchanged.

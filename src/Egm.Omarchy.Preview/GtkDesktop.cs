@@ -6,7 +6,7 @@ internal sealed record NativeLibraryCheck(string Library, bool Loadable, string[
 internal sealed record NativeAbiProbe(int SchemaVersion, string Kind, bool DisplayInitialized, bool ExportsAvailable,
     NativeLibraryCheck[] Libraries);
 
-internal static class GtkDesktop
+internal static partial class GtkDesktop
 {
     private const string Gtk = "libgtk-3.so.0";
     private const string Gdk = "libgdk-3.so.0";
@@ -40,7 +40,7 @@ internal static class GtkDesktop
         ["gtk_widget_show", "gtk_widget_hide", "gtk_widget_set_no_show_all"];
 
     internal static NativeAbiProbe Probe(bool includeScrollable = false, bool includeJev = false,
-        bool includeRecordedQuotes = false, bool includeRecordedForecastBars = false)
+        bool includeRecordedQuotes = false, bool includeRecordedForecastBars = false, bool includePlaybackVisibility = false)
     {
         NativeLibraryCheck[] libs =
         [
@@ -50,7 +50,7 @@ internal static class GtkDesktop
                 "gtk_label_set_selectable", "gtk_menu_bar_new", "gtk_menu_new", "gtk_menu_item_new_with_label",
                 "gtk_menu_item_set_submenu", "gtk_menu_shell_append", "gtk_widget_show_all", "gtk_main",
                 "gtk_main_level", "gtk_main_quit", .. (includeScrollable ? ScrollableExports : []),
-                .. (includeJev || includeRecordedForecastBars ? ProgressExports : []), .. (includeJev ? JevExports : []),
+                .. (includeJev || includeRecordedForecastBars ? ProgressExports : []), .. (includeJev || includePlaybackVisibility ? JevExports : []),
                 .. (includeRecordedQuotes ? GtkRecordedQuotes.GtkExports : []) ]),
             Inspect(GObject, "g_signal_connect_data"),
             Inspect(Gdk, "gdk_set_allowed_backends"),
