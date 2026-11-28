@@ -98,6 +98,28 @@ if (args.FirstOrDefault() == "probability-receipt-rehearsal" && args is not [_, 
     }
 }
 
+const string accountContinuityUsage = "Usage: Egm.Replay synthetic-account-continuity <account-fixture.json>";
+
+if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var accountContinuityPath])
+    {
+        Console.Error.WriteLine(accountContinuityUsage);
+        return 2;
+    }
+    try
+    {
+        AccountContinuityRehearsal.Write(accountContinuityPath, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic account continuity failed: {error.Message}");
+        return 1;
+    }
+}
+
 const string protectiveExitUsage = "Usage: Egm.Replay synthetic-protective-exit <protection-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-protective-exit" && args is not [_, "--max-quote-age-ms", _])
