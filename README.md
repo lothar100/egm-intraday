@@ -147,6 +147,8 @@ Use the [synthetic account reservation rehearsal](egm/account-reservation.md) to
 
 The [synthetic account equity rehearsal](egm/account-equity.md) checks projected equity against fixture claims while keeping deposits, withdrawals, realized trading P&L and unrealized marks separate.
 
+The [synthetic execution amendments rehearsal](egm/synthetic-execution-amendments.md) folds exact corrections, busts and retries over verified original fills without reopening orders or inferring account state.
+
 Use the [synthetic probability receipt rehearsal](egm/probability-receipt.md) to check the as-of, deadline, identity and numeric validation of captured example responses. It never calls a provider or authorizes a trade.
 
 The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md) reports target, stop or exact-horizon outcomes from clean fixture quotes without using forecasts or simulated fills.

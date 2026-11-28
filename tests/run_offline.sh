@@ -38,7 +38,7 @@ d="$dest/reports"
 exe=src/Egm.Replay/Egm.Replay.csproj
 preview_project=src/Egm.Omarchy.Preview/Egm.Omarchy.Preview.csproj
 suite=(
-    verify_quotes verify_paper verify_cash_report verify_ledger verify_risk_rehearsal verify_risk_exposure_audit verify_account_reservation verify_account_equity
+    verify_quotes verify_paper verify_cash_report verify_ledger verify_execution_amendments verify_risk_rehearsal verify_risk_exposure_audit verify_account_reservation verify_account_equity
     verify_quote_tokens verify_risk_restart verify_drain verify_strategy_study verify_strategy_exit_audit verify_strategy_matched verify_strategy_selector verify_probability_receipt verify_barrier_labels verify_synthetic_brier
     verify_evaluation_packet verify_strategy_batch verify_strategy_lifecycle
     verify_capture_readiness verify_reconnect
@@ -125,7 +125,7 @@ for tester in "${suite[@]}"; do
     case "$tester" in
         verify_quotes) python3 "tests/$tester.py" "$dll" "$dest/quote-cases";;
         verify_paper) python3 "tests/$tester.py" "$dll" "$d/paper.jsonl";;
-        verify_risk_exposure_audit|verify_account_reservation|verify_account_equity|verify_strategy_exit_audit|verify_strategy_matched|verify_strategy_selector|verify_probability_receipt|verify_barrier_labels|verify_synthetic_brier|verify_evaluation_packet|verify_strategy_batch|verify_strategy_lifecycle) python3 "tests/$tester.py" "$dll" "$d";;
+        verify_execution_amendments|verify_risk_exposure_audit|verify_account_reservation|verify_account_equity|verify_strategy_exit_audit|verify_strategy_matched|verify_strategy_selector|verify_probability_receipt|verify_barrier_labels|verify_synthetic_brier|verify_evaluation_packet|verify_strategy_batch|verify_strategy_lifecycle) python3 "tests/$tester.py" "$dll" "$d";;
         verify_dot_publication_crash) python3 "tests/$tester.py" "$dll" "$d";;
         verify_omarchy_preview) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-preview.json";;
         verify_archived_paper_recap) python3 "tests/$tester.py" "$dll" "$preview" "$d";;

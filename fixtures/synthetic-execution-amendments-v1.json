@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "protocol": "synthetic-execution-amendments-v1",
+  "quoteSha256": "4de38f3d6b514920ac9db453c1fd8bad07fdeb7b717b4dd6b3d4707551187d4e",
+  "scenarioSha256": "fb7f73c99eab63d457c423608bc03e60aaf21b4d6ed102607be30f7b05cb2aa5",
+  "ledgerSha256": "6f12ebfdf172f410ed7e53ecdd3fdedd1f3922718aa311babba3bcbd9325486b",
+  "maxQuoteAgeMs": 250,
+  "receipts": [
+    {
+      "sequence": 1,
+      "id": "amend-a",
+      "operation": "correct",
+      "rootFillId": "F2",
+      "orderId": "B",
+      "side": "buy",
+      "parent": {
+        "kind": "rootFill",
+        "id": "F2"
+      },
+      "units": 2,
+      "priceCents": 10004
+    },
+    {
+      "sequence": 2,
+      "id": "amend-b",
+      "operation": "correct",
+      "rootFillId": "F2",
+      "orderId": "B",
+      "side": "buy",
+      "parent": {
+        "kind": "amendment",
+        "id": "amend-a"
+      },
+      "units": 1,
+      "priceCents": 10004
+    },
+    {
+      "sequence": 1,
+      "id": "amend-a",
+      "operation": "correct",
+      "rootFillId": "F2",
+      "orderId": "B",
+      "side": "buy",
+      "parent": {
+        "kind": "rootFill",
+        "id": "F2"
+      },
+      "units": 2,
+      "priceCents": 10004
+    },
+    {
+      "sequence": 3,
+      "id": "amend-c",
+      "operation": "bust",
+      "rootFillId": "F2",
+      "orderId": "B",
+      "side": "buy",
+      "parent": {
+        "kind": "amendment",
+        "id": "amend-b"
+      },
+      "units": null,
+      "priceCents": null
+    },
+    {
+      "sequence": 3,
+      "id": "amend-c",
+      "operation": "bust",
+      "rootFillId": "F2",
+      "orderId": "B",
+      "side": "buy",
+      "parent": {
+        "kind": "amendment",
+        "id": "amend-b"
+      },
+      "units": null,
+      "priceCents": null
+    }
+  ]
+}

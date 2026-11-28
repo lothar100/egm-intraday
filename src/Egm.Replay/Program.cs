@@ -98,6 +98,28 @@ if (args.FirstOrDefault() == "probability-receipt-rehearsal" && args is not [_, 
     }
 }
 
+const string executionAmendmentUsage = "Usage: Egm.Replay synthetic-execution-amendments <quotes> <scenario> <ledger> <amendments>";
+
+if (args.FirstOrDefault() == "synthetic-execution-amendments" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var sourceQuotes, var sourceScenario, var sourceLedger, var tapePath])
+    {
+        Console.Error.WriteLine(executionAmendmentUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticExecutionAdjustments.Write(sourceQuotes, sourceScenario, sourceLedger, tapePath, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic execution amendments failed: {error.Message}");
+        return 1;
+    }
+}
+
 const string syntheticBrierUsage = "Usage: Egm.Replay synthetic-brier-score <forecast-fixture.json> <barrier-report.json>";
 
 if (args.FirstOrDefault() == "synthetic-brier-score" && args is not [_, "--max-quote-age-ms", _])
