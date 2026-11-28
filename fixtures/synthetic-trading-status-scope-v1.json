@@ -1,0 +1,265 @@
+{
+  "schemaVersion": 1,
+  "fixturePolicy": {"maxStatusAgeTicks": 20, "maxQuoteAgeTicks": 5},
+  "cases": [
+    {
+      "id": "venue-a-only",
+      "instrument": "DEMO-A",
+      "venue": "VENUE-A",
+      "authorityScope": "venue",
+      "statusClockBasis": "observerAlignedFixtureTicks",
+      "quoteClockBasis": "observerAlignedFixtureTicks",
+      "queries": [
+        {"id": "at-0", "asOfTick": 0},
+        {"id": "at-1", "asOfTick": 1},
+        {"id": "at-2", "asOfTick": 2},
+        {"id": "at-3", "asOfTick": 3},
+        {"id": "at-5", "asOfTick": 5}
+      ],
+      "observations": [
+        {"receiptId": "row-1", "physicalOrdinal": 1, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-2", "physicalOrdinal": 2, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-B", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-3", "physicalOrdinal": 3, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": null, "scope": "security", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-4", "physicalOrdinal": 4, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-5", "physicalOrdinal": 5, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-B", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-6", "physicalOrdinal": 6, "observerReceivedTick": 2, "status": {"source": "fixture-status", "instrument": "OTHER", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 10, "sourceTick": 2, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-7", "physicalOrdinal": 7, "observerReceivedTick": 2, "status": {"source": "other-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 10, "sourceTick": 2, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-8", "physicalOrdinal": 8, "observerReceivedTick": 3, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 3, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-9", "physicalOrdinal": 9, "observerReceivedTick": 5, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": null, "scope": "security", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 5, "phase": "halted"}, "quote": null}
+      ]
+    },
+    {
+      "id": "venue-b-only",
+      "instrument": "DEMO-A",
+      "venue": "VENUE-B",
+      "authorityScope": "venue",
+      "statusClockBasis": "observerAlignedFixtureTicks",
+      "quoteClockBasis": "observerAlignedFixtureTicks",
+      "queries": [
+        {"id": "at-0", "asOfTick": 0},
+        {"id": "at-1", "asOfTick": 1},
+        {"id": "at-2", "asOfTick": 2},
+        {"id": "at-3", "asOfTick": 3},
+        {"id": "at-5", "asOfTick": 5}
+      ],
+      "observations": [
+        {"receiptId": "row-1", "physicalOrdinal": 1, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-2", "physicalOrdinal": 2, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-B", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-3", "physicalOrdinal": 3, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": null, "scope": "security", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-4", "physicalOrdinal": 4, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-5", "physicalOrdinal": 5, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-B", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-6", "physicalOrdinal": 6, "observerReceivedTick": 2, "status": {"source": "fixture-status", "instrument": "OTHER", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 10, "sourceTick": 2, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-7", "physicalOrdinal": 7, "observerReceivedTick": 2, "status": {"source": "other-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 10, "sourceTick": 2, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-8", "physicalOrdinal": 8, "observerReceivedTick": 3, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 3, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-9", "physicalOrdinal": 9, "observerReceivedTick": 5, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": null, "scope": "security", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 5, "phase": "halted"}, "quote": null}
+      ]
+    },
+    {
+      "id": "security-over-venue-a",
+      "instrument": "DEMO-A",
+      "venue": "VENUE-A",
+      "authorityScope": "security",
+      "statusClockBasis": "observerAlignedFixtureTicks",
+      "quoteClockBasis": "observerAlignedFixtureTicks",
+      "queries": [
+        {"id": "at-0", "asOfTick": 0},
+        {"id": "at-1", "asOfTick": 1},
+        {"id": "at-2", "asOfTick": 2},
+        {"id": "at-3", "asOfTick": 3},
+        {"id": "at-5", "asOfTick": 5}
+      ],
+      "observations": [
+        {"receiptId": "row-1", "physicalOrdinal": 1, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-2", "physicalOrdinal": 2, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-B", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-3", "physicalOrdinal": 3, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": null, "scope": "security", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-4", "physicalOrdinal": 4, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-5", "physicalOrdinal": 5, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-B", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-6", "physicalOrdinal": 6, "observerReceivedTick": 2, "status": {"source": "fixture-status", "instrument": "OTHER", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 10, "sourceTick": 2, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-7", "physicalOrdinal": 7, "observerReceivedTick": 2, "status": {"source": "other-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 10, "sourceTick": 2, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-8", "physicalOrdinal": 8, "observerReceivedTick": 3, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 3, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-9", "physicalOrdinal": 9, "observerReceivedTick": 5, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": null, "scope": "security", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 5, "phase": "halted"}, "quote": null}
+      ]
+    },
+    {
+      "id": "security-over-venue-b",
+      "instrument": "DEMO-A",
+      "venue": "VENUE-B",
+      "authorityScope": "security",
+      "statusClockBasis": "observerAlignedFixtureTicks",
+      "quoteClockBasis": "observerAlignedFixtureTicks",
+      "queries": [
+        {"id": "at-0", "asOfTick": 0},
+        {"id": "at-1", "asOfTick": 1},
+        {"id": "at-2", "asOfTick": 2},
+        {"id": "at-3", "asOfTick": 3},
+        {"id": "at-5", "asOfTick": 5}
+      ],
+      "observations": [
+        {"receiptId": "row-1", "physicalOrdinal": 1, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-2", "physicalOrdinal": 2, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-B", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-3", "physicalOrdinal": 3, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": null, "scope": "security", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-4", "physicalOrdinal": 4, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-5", "physicalOrdinal": 5, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-B", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-6", "physicalOrdinal": 6, "observerReceivedTick": 2, "status": {"source": "fixture-status", "instrument": "OTHER", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 10, "sourceTick": 2, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-7", "physicalOrdinal": 7, "observerReceivedTick": 2, "status": {"source": "other-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 10, "sourceTick": 2, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-8", "physicalOrdinal": 8, "observerReceivedTick": 3, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 3, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-9", "physicalOrdinal": 9, "observerReceivedTick": 5, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": null, "scope": "security", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 5, "phase": "halted"}, "quote": null}
+      ]
+    },
+    {
+      "id": "status-clock-unproven",
+      "instrument": "DEMO-A",
+      "venue": "VENUE-A",
+      "authorityScope": "venue",
+      "statusClockBasis": "comparisonUnproven",
+      "quoteClockBasis": "observerAlignedFixtureTicks",
+      "queries": [
+        {"id": "at-0", "asOfTick": 0},
+        {"id": "at-1", "asOfTick": 1},
+        {"id": "at-5", "asOfTick": 5}
+      ],
+      "observations": [
+        {"receiptId": "row-1", "physicalOrdinal": 1, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-2", "physicalOrdinal": 2, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-B", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-3", "physicalOrdinal": 3, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": null, "scope": "security", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-4", "physicalOrdinal": 4, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-5", "physicalOrdinal": 5, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-B", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-6", "physicalOrdinal": 6, "observerReceivedTick": 2, "status": {"source": "fixture-status", "instrument": "OTHER", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 10, "sourceTick": 2, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-7", "physicalOrdinal": 7, "observerReceivedTick": 2, "status": {"source": "other-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 10, "sourceTick": 2, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-8", "physicalOrdinal": 8, "observerReceivedTick": 3, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 3, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-9", "physicalOrdinal": 9, "observerReceivedTick": 5, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": null, "scope": "security", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 5, "phase": "halted"}, "quote": null}
+      ]
+    },
+    {
+      "id": "quote-clock-unproven",
+      "instrument": "DEMO-A",
+      "venue": "VENUE-A",
+      "authorityScope": "venue",
+      "statusClockBasis": "observerAlignedFixtureTicks",
+      "quoteClockBasis": "comparisonUnproven",
+      "queries": [
+        {"id": "at-0", "asOfTick": 0},
+        {"id": "at-1", "asOfTick": 1},
+        {"id": "at-3", "asOfTick": 3},
+        {"id": "at-5", "asOfTick": 5}
+      ],
+      "observations": [
+        {"receiptId": "row-1", "physicalOrdinal": 1, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-2", "physicalOrdinal": 2, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-B", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-3", "physicalOrdinal": 3, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": null, "scope": "security", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-4", "physicalOrdinal": 4, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-5", "physicalOrdinal": 5, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-B", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-6", "physicalOrdinal": 6, "observerReceivedTick": 2, "status": {"source": "fixture-status", "instrument": "OTHER", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 10, "sourceTick": 2, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-7", "physicalOrdinal": 7, "observerReceivedTick": 2, "status": {"source": "other-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 10, "sourceTick": 2, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-8", "physicalOrdinal": 8, "observerReceivedTick": 3, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 3, "phase": "halted"}, "quote": null},
+        {"receiptId": "row-9", "physicalOrdinal": 9, "observerReceivedTick": 5, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": null, "scope": "security", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 5, "phase": "halted"}, "quote": null}
+      ]
+    },
+    {
+      "id": "foreign-is-not-coverage",
+      "instrument": "DEMO-A",
+      "venue": "VENUE-A",
+      "authorityScope": "venue",
+      "statusClockBasis": "observerAlignedFixtureTicks",
+      "quoteClockBasis": "observerAlignedFixtureTicks",
+      "queries": [
+        {"id": "at-0", "asOfTick": 0},
+        {"id": "at-1", "asOfTick": 1},
+        {"id": "at-2", "asOfTick": 2},
+        {"id": "at-3", "asOfTick": 3}
+      ],
+      "observations": [
+        {"receiptId": "row-1", "physicalOrdinal": 1, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "OTHER", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-2", "physicalOrdinal": 2, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-3", "physicalOrdinal": 3, "observerReceivedTick": 2, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": null, "scope": "security", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 2, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-4", "physicalOrdinal": 4, "observerReceivedTick": 3, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 2, "sourceTick": 3, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}}
+      ]
+    },
+    {
+      "id": "idle-status-and-quote-expiry",
+      "instrument": "DEMO-A",
+      "venue": "VENUE-A",
+      "authorityScope": "venue",
+      "statusClockBasis": "observerAlignedFixtureTicks",
+      "quoteClockBasis": "observerAlignedFixtureTicks",
+      "queries": [
+        {"id": "at-0", "asOfTick": 0},
+        {"id": "at-1", "asOfTick": 1},
+        {"id": "at-6", "asOfTick": 6},
+        {"id": "at-7", "asOfTick": 7},
+        {"id": "at-8", "asOfTick": 8},
+        {"id": "at-19", "asOfTick": 19},
+        {"id": "at-20", "asOfTick": 20},
+        {"id": "at-21", "asOfTick": 21},
+        {"id": "at-25", "asOfTick": 25},
+        {"id": "at-26", "asOfTick": 26},
+        {"id": "at-27", "asOfTick": 27},
+        {"id": "at-28", "asOfTick": 28},
+        {"id": "at-33", "asOfTick": 33},
+        {"id": "at-34", "asOfTick": 34},
+        {"id": "at-40", "asOfTick": 40},
+        {"id": "at-44", "asOfTick": 44},
+        {"id": "at-49", "asOfTick": 49},
+        {"id": "at-50", "asOfTick": 50},
+        {"id": "at-60", "asOfTick": 60},
+        {"id": "at-61", "asOfTick": 61}
+      ],
+      "observations": [
+        {"receiptId": "status-first", "physicalOrdinal": 1, "observerReceivedTick": 0, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "quote-first", "physicalOrdinal": 2, "observerReceivedTick": 1, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "quote-first", "physicalOrdinal": 3, "observerReceivedTick": 7, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-4", "physicalOrdinal": 4, "observerReceivedTick": 8, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 1, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "status-first", "physicalOrdinal": 5, "observerReceivedTick": 19, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-6", "physicalOrdinal": 6, "observerReceivedTick": 21, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 21, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-7", "physicalOrdinal": 7, "observerReceivedTick": 25, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 2, "sourceSequence": 1, "sourceTick": 3, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-8", "physicalOrdinal": 8, "observerReceivedTick": 26, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 2, "sourceSequence": 2, "sourceTick": 28, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-9", "physicalOrdinal": 9, "observerReceivedTick": 27, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 2, "sourceSequence": 3, "sourceTick": 27, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-10", "physicalOrdinal": 10, "observerReceivedTick": 28, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 2, "sourceTick": 28, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-11", "physicalOrdinal": 11, "observerReceivedTick": 40, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "delta", "sourceEpoch": 2, "sourceSequence": 4, "sourceTick": 40, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-12", "physicalOrdinal": 12, "observerReceivedTick": 44, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 3, "sourceTick": 44, "kind": "update", "bid": 100, "ask": 101, "marketStatus": "open"}}
+      ]
+    },
+    {
+      "id": "bad-snapshot-starts-no-epoch",
+      "instrument": "DEMO-A",
+      "venue": "VENUE-A",
+      "authorityScope": "venue",
+      "statusClockBasis": "observerAlignedFixtureTicks",
+      "quoteClockBasis": "observerAlignedFixtureTicks",
+      "queries": [
+        {"id": "at-1", "asOfTick": 1},
+        {"id": "at-2", "asOfTick": 2},
+        {"id": "at-22", "asOfTick": 22},
+        {"id": "at-23", "asOfTick": 23},
+        {"id": "at-24", "asOfTick": 24}
+      ],
+      "observations": [
+        {"receiptId": "row-1", "physicalOrdinal": 1, "observerReceivedTick": 1, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 5, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-2", "physicalOrdinal": 2, "observerReceivedTick": 2, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 2, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-3", "physicalOrdinal": 3, "observerReceivedTick": 22, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 2, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-4", "physicalOrdinal": 4, "observerReceivedTick": 23, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 2, "sourceSequence": 2, "sourceTick": 23, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-5", "physicalOrdinal": 5, "observerReceivedTick": 24, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 2, "sourceTick": 24, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}}
+      ]
+    },
+    {
+      "id": "stale-first-snapshot",
+      "instrument": "DEMO-A",
+      "venue": "VENUE-A",
+      "authorityScope": "venue",
+      "statusClockBasis": "observerAlignedFixtureTicks",
+      "quoteClockBasis": "observerAlignedFixtureTicks",
+      "queries": [
+        {"id": "at-22", "asOfTick": 22},
+        {"id": "at-23", "asOfTick": 23},
+        {"id": "at-24", "asOfTick": 24},
+        {"id": "at-25", "asOfTick": 25}
+      ],
+      "observations": [
+        {"receiptId": "row-1", "physicalOrdinal": 1, "observerReceivedTick": 22, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 0, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-2", "physicalOrdinal": 2, "observerReceivedTick": 23, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 23, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+        {"receiptId": "row-3", "physicalOrdinal": 3, "observerReceivedTick": 24, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 24, "phase": "tradingResumed"}, "quote": null},
+        {"receiptId": "row-4", "physicalOrdinal": 4, "observerReceivedTick": 25, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 2, "sourceTick": 25, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}}
+      ]
+    }
+  ]
+}

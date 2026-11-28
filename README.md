@@ -165,6 +165,8 @@ The [frozen probability fixture lookup](egm/frozen-probability-fixture-lookup.md
 
 The [synthetic event-window review](egm/synthetic-event-window-review.md) distinguishes required vetoes from optional unavailable context, using only the particular calendar revisions and realized-event evidence observed by the fixture cutoff.
 
+The [synthetic trading-status review](egm/synthetic-trading-status-review.md) distinguishes display-only quotes from an observed trade resumption, and requires new in-scope QuoteGate evidence after the status boundary. It only reports a context veto or its absence, not permission to trade.
+
 The [recorded synthetic forecast view](egm/omarchy-recorded-forecast.md) shows the exact accepted report for one historical case as three outcome bars, or an abstention explanation with no bars. It is separate from illustrative Jev playback and trading-rule verdicts.
 
 The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md) reports target, stop or exact-horizon outcomes from clean fixture quotes without using forecasts or simulated fills.

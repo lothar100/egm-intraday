@@ -164,6 +164,28 @@ if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "
     }
 }
 
+const string tradingStatusUsage = "Usage: Egm.Replay synthetic-trading-status-review <fixture.json>";
+
+if (args.FirstOrDefault() == "synthetic-trading-status-review" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var statusFixture])
+    {
+        Console.Error.WriteLine(tradingStatusUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticTradingStatusReview.Write(statusFixture, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+        or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic trading-status review failed: {ex.Message}");
+        return 1;
+    }
+}
+
 const string eventWindowUsage = "Usage: Egm.Replay synthetic-event-window-review <event-window-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-event-window-review" && args is not [_, "--max-quote-age-ms", _])
