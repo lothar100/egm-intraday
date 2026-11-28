@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticPortfolioDetail",
+  "scope": {
+    "account": "DEMO-account",
+    "epoch": "epoch-example",
+    "cursor": 12,
+    "cutAtUtc": "2026-02-03T12:00:00.0000100Z",
+    "currency": "SYN",
+    "clockDomain": "synthetic-utc-ticks-v1"
+  },
+  "source": "DETAIL-observer",
+  "clock": {
+    "sourceAtUtc": "2026-02-03T12:00:00.0000000Z",
+    "receivedAtUtc": "2026-02-03T12:00:00.0000050Z"
+  },
+  "instruments": [
+    {
+      "instrument": "DEMO_A",
+      "attribution": [
+        {
+          "owner": "alpha",
+          "units": 5
+        },
+        {
+          "owner": "manual",
+          "units": 2
+        }
+      ],
+      "orderVersions": [
+        {
+          "id": "A-buy-old",
+          "owner": "alpha",
+          "side": "buy",
+          "state": "replacePending",
+          "replaces": null,
+          "requested": 5,
+          "filled": 2,
+          "canceled": 0,
+          "leaves": 3
+        },
+        {
+          "id": "A-buy-new",
+          "owner": "alpha",
+          "side": "buy",
+          "state": "submitUnknown",
+          "replaces": "A-buy-old",
+          "requested": 2,
+          "filled": 0,
+          "canceled": 0,
+          "leaves": 2
+        },
+        {
+          "id": "A-sell",
+          "owner": "manual",
+          "side": "sell",
+          "state": "cancelPending",
+          "replaces": null,
+          "requested": 4,
+          "filled": 0,
+          "canceled": 0,
+          "leaves": 4
+        },
+        {
+          "id": "A-terminal",
+          "owner": "alpha",
+          "side": "buy",
+          "state": "filled",
+          "replaces": null,
+          "requested": 1,
+          "filled": 1,
+          "canceled": 0,
+          "leaves": 0
+        }
+      ]
+    },
+    {
+      "instrument": "DEMO_B",
+      "attribution": [
+        {
+          "owner": "beta",
+          "units": 2
+        },
+        {
+          "owner": "manual",
+          "units": 2
+        }
+      ],
+      "orderVersions": [
+        {
+          "id": "B-buy",
+          "owner": "beta",
+          "side": "buy",
+          "state": "open",
+          "replaces": null,
+          "requested": 3,
+          "filled": 0,
+          "canceled": 0,
+          "leaves": 3
+        },
+        {
+          "id": "B-sell",
+          "owner": "manual",
+          "side": "sell",
+          "state": "partial",
+          "replaces": null,
+          "requested": 4,
+          "filled": 1,
+          "canceled": 0,
+          "leaves": 3
+        },
+        {
+          "id": "B-terminal",
+          "owner": "manual",
+          "side": "buy",
+          "state": "expired",
+          "replaces": null,
+          "requested": 1,
+          "filled": 0,
+          "canceled": 1,
+          "leaves": 0
+        }
+      ]
+    }
+  ]
+}

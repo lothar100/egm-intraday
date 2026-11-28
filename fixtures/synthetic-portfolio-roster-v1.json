@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticPortfolioRoster",
+  "scope": {
+    "account": "DEMO-account",
+    "epoch": "epoch-example",
+    "cursor": 12,
+    "cutAtUtc": "2026-02-03T12:00:00.0000100Z",
+    "currency": "SYN",
+    "clockDomain": "synthetic-utc-ticks-v1"
+  },
+  "accountSource": "ACCOUNT-observer",
+  "detailSource": "DETAIL-observer",
+  "accountAge": {
+    "maxSourceAgeTicks": 200,
+    "maxReceiptAgeTicks": 100
+  },
+  "scaleAge": {
+    "maxSourceAgeTicks": 200,
+    "maxReceiptAgeTicks": 100
+  },
+  "markAge": {
+    "maxSourceAgeTicks": 200,
+    "maxReceiptAgeTicks": 100
+  },
+  "instruments": [
+    {
+      "instrument": "DEMO_A",
+      "markSource": "MARK-fixture",
+      "markIdentity": "fixture-DEMO_A",
+      "multiplier": 1,
+      "scaleClock": {
+        "sourceAtUtc": "2026-02-03T12:00:00.0000000Z",
+        "receivedAtUtc": "2026-02-03T12:00:00.0000050Z"
+      }
+    },
+    {
+      "instrument": "DEMO_B",
+      "markSource": "MARK-fixture",
+      "markIdentity": "fixture-DEMO_B",
+      "multiplier": 2,
+      "scaleClock": {
+        "sourceAtUtc": "2026-02-03T12:00:00.0000000Z",
+        "receivedAtUtc": "2026-02-03T12:00:00.0000050Z"
+      }
+    }
+  ]
+}

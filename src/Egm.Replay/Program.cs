@@ -32,6 +32,29 @@ const string resumePipeUsage = "Usage: Egm.Replay snapshot-resume-pipe <quotes> 
 
 const string quoteChartUsage = "Usage: Egm.Replay recorded-quote-receipt|recorded-quote-clock <quotes.jsonl> --max-quote-age-ms <positive integer>";
 
+const string portfolioUsage = "Usage: Egm.Replay portfolio-exposure-preflight <roster.json> <roster-sha256> <account-truth.json> <truth-sha256> <detail.json> <detail-sha256> <marks.json> <marks-sha256>";
+
+if (args.FirstOrDefault() == "portfolio-exposure-preflight" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var roster, var rosterPin, var truth, var truthPin, var detail, var detailPin, var marks, var marksPin])
+    {
+        Console.Error.WriteLine(portfolioUsage);
+        return 2;
+    }
+    try
+    {
+        AccountReservationRehearsal.WritePortfolioExposure(roster, rosterPin, truth, truthPin, detail, detailPin, marks, marksPin,
+            Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Portfolio exposure preflight failed: {error.Message}");
+        return 1;
+    }
+}
+
 const string accountAllocationUsage = "Usage: Egm.Replay account-reservation-rehearsal <synthetic-account.json>";
 
 if (args.FirstOrDefault() == "account-reservation-rehearsal" && args is not [_, "--max-quote-age-ms", _])

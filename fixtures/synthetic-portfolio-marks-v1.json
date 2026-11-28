@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticPortfolioMarks",
+  "scope": {
+    "account": "DEMO-account",
+    "epoch": "epoch-example",
+    "cursor": 12,
+    "cutAtUtc": "2026-02-03T12:00:00.0000100Z",
+    "currency": "SYN",
+    "clockDomain": "synthetic-utc-ticks-v1"
+  },
+  "marks": [
+    {
+      "scope": {
+        "account": "DEMO-account",
+        "epoch": "epoch-example",
+        "cursor": 12,
+        "cutAtUtc": "2026-02-03T12:00:00.0000100Z",
+        "currency": "SYN",
+        "clockDomain": "synthetic-utc-ticks-v1"
+      },
+      "instrument": "DEMO_A",
+      "source": "MARK-fixture",
+      "markIdentity": "fixture-DEMO_A",
+      "clock": {
+        "sourceAtUtc": "2026-02-03T12:00:00.0000000Z",
+        "receivedAtUtc": "2026-02-03T12:00:00.0000050Z"
+      },
+      "centsPerUnderlyingUnit": 25
+    },
+    {
+      "scope": {
+        "account": "DEMO-account",
+        "epoch": "epoch-example",
+        "cursor": 12,
+        "cutAtUtc": "2026-02-03T12:00:00.0000100Z",
+        "currency": "SYN",
+        "clockDomain": "synthetic-utc-ticks-v1"
+      },
+      "instrument": "DEMO_B",
+      "source": "MARK-fixture",
+      "markIdentity": "fixture-DEMO_B",
+      "clock": {
+        "sourceAtUtc": "2026-02-03T12:00:00.0000000Z",
+        "receivedAtUtc": "2026-02-03T12:00:00.0000050Z"
+      },
+      "centsPerUnderlyingUnit": 100
+    }
+  ]
+}

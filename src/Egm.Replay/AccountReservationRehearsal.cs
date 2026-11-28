@@ -101,7 +101,11 @@ internal static partial class AccountReservationRehearsal
             previousTick = p.DecisionTick;
         }
 
-        if (input.Snapshot is not { } account) return;
+        if (input.Snapshot is { } account) ValidateAccountShape(account);
+    }
+
+    private static void ValidateAccountShape(Account account)
+    {
         if (account.HeldUnits < 0 || account.Attribution is { Length: > MaxRows } || account.OrderVersions is { Length: > MaxRows })
             throw new InvalidDataException("Invalid account evidence bounds.");
         if (account.Attribution?.Any(a => a is null || !Identifier(a.Owner) || a.Units < 0) == true ||

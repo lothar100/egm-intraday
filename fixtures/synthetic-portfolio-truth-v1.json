@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticPortfolioTruth",
+  "scope": {
+    "account": "DEMO-account",
+    "epoch": "epoch-example",
+    "cursor": 12,
+    "cutAtUtc": "2026-02-03T12:00:00.0000100Z",
+    "currency": "SYN",
+    "clockDomain": "synthetic-utc-ticks-v1"
+  },
+  "source": "ACCOUNT-observer",
+  "clock": {
+    "sourceAtUtc": "2026-02-03T12:00:00.0000000Z",
+    "receivedAtUtc": "2026-02-03T12:00:00.0000050Z"
+  },
+  "reconciled": true,
+  "instruments": [
+    {
+      "instrument": "DEMO_A",
+      "heldUnits": 7,
+      "working": [
+        {
+          "id": "A-buy-old",
+          "side": "buy",
+          "leaves": 3
+        },
+        {
+          "id": "A-buy-new",
+          "side": "buy",
+          "leaves": 2
+        },
+        {
+          "id": "A-sell",
+          "side": "sell",
+          "leaves": 4
+        }
+      ]
+    },
+    {
+      "instrument": "DEMO_B",
+      "heldUnits": 4,
+      "working": [
+        {
+          "id": "B-buy",
+          "side": "buy",
+          "leaves": 3
+        },
+        {
+          "id": "B-sell",
+          "side": "sell",
+          "leaves": 3
+        }
+      ]
+    }
+  ]
+}
