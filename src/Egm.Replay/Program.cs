@@ -164,6 +164,29 @@ if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "
     }
 }
 
+const string syntheticCommandUsage = "Usage: Egm.Replay synthetic-command-evidence-review <frozen-trust-fixture.json> <authored-requests.json>";
+
+if (args.FirstOrDefault() == "synthetic-command-evidence-review" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var syntheticTrust, var syntheticRequests])
+    {
+        Console.Error.WriteLine(syntheticCommandUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticCommandEvidenceReview.Write(syntheticTrust, syntheticRequests, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+        or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        // Even a malformed object may contain caller-chosen field names. Keep diagnostics local and generic.
+        Console.Error.WriteLine("Synthetic command evidence review failed: invalid fixture or unavailable output.");
+        return 1;
+    }
+}
+
 const string tradingStatusUsage = "Usage: Egm.Replay synthetic-trading-status-review <fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-trading-status-review" && args is not [_, "--max-quote-age-ms", _])

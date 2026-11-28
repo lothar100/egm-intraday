@@ -167,6 +167,8 @@ The [synthetic event-window review](egm/synthetic-event-window-review.md) distin
 
 The [synthetic trading-status review](egm/synthetic-trading-status-review.md) distinguishes display-only quotes from an observed trade resumption, and requires new in-scope QuoteGate evidence after the status boundary. It only reports a context veto or its absence, not permission to trade.
 
+The [synthetic command-evidence review](egm/synthetic-command-evidence-review.md) rehearses fictional Pause/Drain request boundaries, exact receipt replay, and denial without result disclosure. It adds no operator authentication or control bridge.
+
 The [recorded synthetic forecast view](egm/omarchy-recorded-forecast.md) shows the exact accepted report for one historical case as three outcome bars, or an abstention explanation with no bars. It is separate from illustrative Jev playback and trading-rule verdicts.
 
 The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md) reports target, stop or exact-horizon outcomes from clean fixture quotes without using forecasts or simulated fills.

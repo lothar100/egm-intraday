@@ -1,0 +1,218 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "lost-ack-and-immutable-identity",
+      "target": "paper-lab-a",
+      "openingEpoch": 4,
+      "openingRevision": 7,
+      "captures": [
+        {"captureId": "capture-01", "observerTick": 1, "currentEpoch": 4, "provenance": "authorizationUnavailable", "boundActor": null, "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-02", "observerTick": 2, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "reader", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-03", "observerTick": 3, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": true},
+        {"captureId": "capture-04", "observerTick": 3, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-05", "observerTick": 4, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": false, "loseAcknowledgment": false},
+        {"captureId": "capture-06", "observerTick": 5, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "bob", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-07", "observerTick": 6, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-08", "observerTick": 7, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-09", "observerTick": 8, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-10", "observerTick": 9, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": false, "loseAcknowledgment": false},
+        {"captureId": "capture-11", "observerTick": 10, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-12", "observerTick": 11, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-13", "observerTick": 12, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-14", "observerTick": 13, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-15", "observerTick": 14, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-16", "observerTick": 15, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-17", "observerTick": 16, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-18", "observerTick": 17, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-19", "observerTick": 18, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false}
+      ],
+      "grants": [
+        {"actor": "alice", "capability": "pauseRequest", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"actor": "alice", "capability": "drainRequest", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"actor": "bob", "capability": "pauseRequest", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"actor": "alice", "capability": "stateRead", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ],
+      "confirmations": [
+        {"id": "approval-pause", "intent": {"commandId": "pause-original", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "approval-equivalent-new", "intent": {"commandId": "pause-original", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "approval-stale", "intent": {"commandId": "stale-drain", "actor": "alice", "capability": "drainRequest", "action": "drain", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "approval-drain", "intent": {"commandId": "valid-drain", "actor": "alice", "capability": "drainRequest", "action": "drain", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 8, "reasonCode": "scheduledMaintenance"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "approval-operator-bob", "intent": {"commandId": "pause-original", "actor": "bob", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "approval-changed-reason", "intent": {"commandId": "pause-original", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "scheduledMaintenance"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "approval-changed-action", "intent": {"commandId": "pause-original", "actor": "alice", "capability": "drainRequest", "action": "drain", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 8, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ]
+    },
+    {
+      "id": "untrusted-provenance-and-missing-grant",
+      "target": "paper-lab-a",
+      "openingEpoch": 4,
+      "openingRevision": 7,
+      "captures": [
+        {"captureId": "capture-01", "observerTick": 1, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-02", "observerTick": 2, "currentEpoch": 4, "provenance": "chatIntent", "boundActor": null, "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-03", "observerTick": 3, "currentEpoch": 4, "provenance": "modelOutput", "boundActor": null, "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-04", "observerTick": 4, "currentEpoch": 4, "provenance": "newsContext", "boundActor": null, "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-05", "observerTick": 5, "currentEpoch": 4, "provenance": "toolResult", "boundActor": null, "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-06", "observerTick": 6, "currentEpoch": 4, "provenance": "identityUnavailable", "boundActor": null, "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-07", "observerTick": 7, "currentEpoch": 4, "provenance": "authorizationUnavailable", "boundActor": null, "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-08", "observerTick": 8, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "reader", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-09", "observerTick": 9, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "reader", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-10", "observerTick": 10, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-11", "observerTick": 11, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false}
+      ],
+      "grants": [
+        {"actor": "alice", "capability": "pauseRequest", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"actor": "reader", "capability": "stateRead", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ],
+      "confirmations": [
+        {"id": "operator-confirm", "intent": {"commandId": "protected-command", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "reader-confirm", "intent": {"commandId": "protected-command", "actor": "reader", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "drain-operator-confirm", "intent": {"commandId": "requires-drain-grant", "actor": "alice", "capability": "drainRequest", "action": "drain", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 8, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ]
+    },
+    {
+      "id": "grant-expiry",
+      "target": "paper-lab-a",
+      "openingEpoch": 4,
+      "openingRevision": 7,
+      "captures": [
+        {"captureId": "capture-01", "observerTick": 1, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-02", "observerTick": 2, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": true},
+        {"captureId": "capture-03", "observerTick": 5, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-04", "observerTick": 6, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-05", "observerTick": 7, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false}
+      ],
+      "grants": [
+        {"actor": "alice", "capability": "pauseRequest", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 2, "expiresBeforeTick": 6, "revokedAtTick": null}
+      ],
+      "confirmations": [
+        {"id": "current-approval", "intent": {"commandId": "grant-expiry", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ]
+    },
+    {
+      "id": "confirmation-expiry",
+      "target": "paper-lab-a",
+      "openingEpoch": 4,
+      "openingRevision": 7,
+      "captures": [
+        {"captureId": "capture-01", "observerTick": 1, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-02", "observerTick": 2, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": true},
+        {"captureId": "capture-03", "observerTick": 5, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-04", "observerTick": 6, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-05", "observerTick": 7, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false}
+      ],
+      "grants": [
+        {"actor": "alice", "capability": "pauseRequest", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ],
+      "confirmations": [
+        {"id": "current-approval", "intent": {"commandId": "confirmation-expiry", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 2, "expiresBeforeTick": 6, "revokedAtTick": null}
+      ]
+    },
+    {
+      "id": "grant-revocation",
+      "target": "paper-lab-a",
+      "openingEpoch": 4,
+      "openingRevision": 7,
+      "captures": [
+        {"captureId": "capture-01", "observerTick": 1, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-02", "observerTick": 2, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": true},
+        {"captureId": "capture-03", "observerTick": 5, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-04", "observerTick": 6, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-05", "observerTick": 7, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false}
+      ],
+      "grants": [
+        {"actor": "alice", "capability": "pauseRequest", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 2, "expiresBeforeTick": 100, "revokedAtTick": 6}
+      ],
+      "confirmations": [
+        {"id": "current-approval", "intent": {"commandId": "grant-revocation", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ]
+    },
+    {
+      "id": "confirmation-revocation",
+      "target": "paper-lab-a",
+      "openingEpoch": 4,
+      "openingRevision": 7,
+      "captures": [
+        {"captureId": "capture-01", "observerTick": 1, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-02", "observerTick": 2, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": true},
+        {"captureId": "capture-03", "observerTick": 5, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-04", "observerTick": 6, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-05", "observerTick": 7, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false}
+      ],
+      "grants": [
+        {"actor": "alice", "capability": "pauseRequest", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ],
+      "confirmations": [
+        {"id": "current-approval", "intent": {"commandId": "confirmation-revocation", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 2, "expiresBeforeTick": 100, "revokedAtTick": 6},
+        {"id": "alternate-approval", "intent": {"commandId": "confirmation-revocation", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 6, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ]
+    },
+    {
+      "id": "epoch-rollover-no-rebind",
+      "target": "paper-lab-a",
+      "openingEpoch": 4,
+      "openingRevision": 7,
+      "captures": [
+        {"captureId": "capture-01", "observerTick": 1, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": true},
+        {"captureId": "capture-02", "observerTick": 2, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-03", "observerTick": 3, "currentEpoch": 5, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-04", "observerTick": 4, "currentEpoch": 5, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-05", "observerTick": 5, "currentEpoch": 5, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-06", "observerTick": 6, "currentEpoch": 5, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": false, "loseAcknowledgment": false},
+        {"captureId": "capture-07", "observerTick": 7, "currentEpoch": 6, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-08", "observerTick": 8, "currentEpoch": 6, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false}
+      ],
+      "grants": [
+        {"actor": "alice", "capability": "pauseRequest", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"actor": "alice", "capability": "drainRequest", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ],
+      "confirmations": [
+        {"id": "approval-prior", "intent": {"commandId": "old-epoch-pause", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "approval-rebound", "intent": {"commandId": "old-epoch-pause", "actor": "alice", "capability": "drainRequest", "action": "drain", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 5, "expectedRevision": 8, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "approval-current", "intent": {"commandId": "new-epoch-drain", "actor": "alice", "capability": "drainRequest", "action": "drain", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 5, "expectedRevision": 8, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ]
+    },
+    {
+      "id": "stale-and-unknown-state-no-effect",
+      "target": "paper-lab-a",
+      "openingEpoch": 4,
+      "openingRevision": 7,
+      "captures": [
+        {"captureId": "capture-01", "observerTick": 1, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": false, "loseAcknowledgment": false},
+        {"captureId": "capture-02", "observerTick": 2, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-03", "observerTick": 3, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-04", "observerTick": 4, "currentEpoch": 4, "provenance": "modelOutput", "boundActor": null, "revisionEvidenceCurrent": true, "loseAcknowledgment": false}
+      ],
+      "grants": [
+        {"actor": "alice", "capability": "pauseRequest", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ],
+      "confirmations": [
+        {"id": "opening-approval", "intent": {"commandId": "never-applied", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "wrong-epoch-approval", "intent": {"commandId": "never-current-epoch", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 3, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ]
+    },
+    {
+      "id": "sticky-requested-states",
+      "target": "paper-lab-a",
+      "openingEpoch": 4,
+      "openingRevision": 7,
+      "captures": [
+        {"captureId": "capture-01", "observerTick": 1, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-02", "observerTick": 2, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-03", "observerTick": 3, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false},
+        {"captureId": "capture-04", "observerTick": 4, "currentEpoch": 4, "provenance": "boundPrincipal", "boundActor": "alice", "revisionEvidenceCurrent": true, "loseAcknowledgment": false}
+      ],
+      "grants": [
+        {"actor": "alice", "capability": "pauseRequest", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"actor": "alice", "capability": "drainRequest", "target": "paper-lab-a", "mode": "syntheticPaper", "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ],
+      "confirmations": [
+        {"id": "approval-1", "intent": {"commandId": "real-pause-transition", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 7, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "approval-2", "intent": {"commandId": "pause-new-id-but-already-paused", "actor": "alice", "capability": "pauseRequest", "action": "pause", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 8, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "approval-3", "intent": {"commandId": "real-drain-transition", "actor": "alice", "capability": "drainRequest", "action": "drain", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 8, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null},
+        {"id": "approval-4", "intent": {"commandId": "drain-new-id-but-already-draining", "actor": "alice", "capability": "drainRequest", "action": "drain", "target": "paper-lab-a", "mode": "syntheticPaper", "expectedEpoch": 4, "expectedRevision": 9, "reasonCode": "operatorRequested"}, "fromTick": 0, "expiresBeforeTick": 100, "revokedAtTick": null}
+      ]
+    }
+  ]
+}
