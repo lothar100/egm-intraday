@@ -30,13 +30,17 @@ internal static class GtkDesktop
         "gtk_text_view_get_buffer", "gtk_text_buffer_set_text"
     ];
 
-    private static readonly string[] JevExports =
+    private static readonly string[] ProgressExports =
     [
         "gtk_progress_bar_new", "gtk_progress_bar_set_fraction", "gtk_progress_bar_set_text",
-        "gtk_progress_bar_set_show_text", "gtk_widget_show", "gtk_widget_hide", "gtk_widget_set_no_show_all"
+        "gtk_progress_bar_set_show_text"
     ];
 
-    internal static NativeAbiProbe Probe(bool includeScrollable = false, bool includeJev = false, bool includeRecordedQuotes = false)
+    private static readonly string[] JevExports =
+        ["gtk_widget_show", "gtk_widget_hide", "gtk_widget_set_no_show_all"];
+
+    internal static NativeAbiProbe Probe(bool includeScrollable = false, bool includeJev = false,
+        bool includeRecordedQuotes = false, bool includeRecordedForecastBars = false)
     {
         NativeLibraryCheck[] libs =
         [
@@ -45,7 +49,8 @@ internal static class GtkDesktop
                 "gtk_container_set_border_width", "gtk_label_new", "gtk_label_set_text", "gtk_label_set_xalign", "gtk_label_set_line_wrap",
                 "gtk_label_set_selectable", "gtk_menu_bar_new", "gtk_menu_new", "gtk_menu_item_new_with_label",
                 "gtk_menu_item_set_submenu", "gtk_menu_shell_append", "gtk_widget_show_all", "gtk_main",
-                "gtk_main_level", "gtk_main_quit", .. (includeScrollable ? ScrollableExports : []), .. (includeJev ? JevExports : []),
+                "gtk_main_level", "gtk_main_quit", .. (includeScrollable ? ScrollableExports : []),
+                .. (includeJev || includeRecordedForecastBars ? ProgressExports : []), .. (includeJev ? JevExports : []),
                 .. (includeRecordedQuotes ? GtkRecordedQuotes.GtkExports : []) ]),
             Inspect(GObject, "g_signal_connect_data"),
             Inspect(Gdk, "gdk_set_allowed_backends"),
@@ -86,7 +91,8 @@ internal static class GtkDesktop
         bool scrollable = specs.Any(x => x.Scrollable);
         if (scrollable && feed is not null) throw new InvalidOperationException("Scrollable text is for static archives only.");
         bool chart = specs.Any(x => x.RecordedQuotes is not null);
-        if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart).ExportsAvailable)
+        bool forecastBars = specs.Any(x => x.RecordedForecast is { Rows.Length: > 0 });
+        if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, forecastBars).ExportsAvailable)
         {
             Console.Error.WriteLine("Required GTK 3 native exports unavailable; no display initialized.");
             return 3;
@@ -180,6 +186,8 @@ internal static class GtkDesktop
             nint window = gtk_window_new(0); // GTK_WINDOW_TOPLEVEL, not transient or user-positioned.
             if (window == 0) throw new InvalidOperationException("GTK failed to create the requested top-level.");
             nint label = spec.Scrollable ? 0 : gtk_label_new(spec.Body); // Plain UTF-8 text, not markup.
+            if (spec.RecordedForecast is not null && label == 0)
+                throw new InvalidOperationException("GTK could not create the recorded forecast explanation.");
             var slot = new NativeSlot(window, label, []);
             windows.Add(spec.Role, slot);
             gtk_window_set_title(window, spec.Title);
@@ -229,7 +237,11 @@ internal static class GtkDesktop
                 gtk_label_set_xalign(label, 0);
                 gtk_label_set_line_wrap(label, 1);
                 gtk_label_set_selectable(label, 1);
-                gtk_box_pack_start(box, label, spec.Jev is null && spec.RecordedQuotes is null ? 1 : 0, 1, 0);
+                bool compact = spec.Jev is not null || spec.RecordedQuotes is not null ||
+                    spec.RecordedForecast is { Rows.Length: > 0 };
+                gtk_box_pack_start(box, label, compact ? 0 : 1, 1, 0);
+                if (spec.RecordedForecast is { } forecast)
+                    foreach (var row in forecast.Rows) AddRecordedForecastBar(box, row);
                 if (spec.RecordedQuotes is { } plot)
                 {
                     nint area = GtkRecordedQuotes.Create();
@@ -284,6 +296,19 @@ internal static class GtkDesktop
             gtk_widget_show_all(window);
             if (spec.Jev is not null) RenderJev(slot, spec);
         }
+    }
+
+    private static void AddRecordedForecastBar(nint box, RecordedForecastRow row)
+    {
+        nint caption = gtk_label_new(row.Label);
+        nint bar = gtk_progress_bar_new();
+        if (caption == 0 || bar == 0) throw new InvalidOperationException("GTK could not create a recorded forecast row.");
+        gtk_label_set_xalign(caption, 0);
+        gtk_box_pack_start(box, caption, 0, 1, 0);
+        gtk_progress_bar_set_fraction(bar, row.BarFraction);
+        gtk_progress_bar_set_text(bar, row.BarText);
+        gtk_progress_bar_set_show_text(bar, 1);
+        gtk_box_pack_start(box, bar, 0, 1, 0);
     }
 
     private static JevGroup AddJevGroup(nint box, string heading, JevRow[] rows, string? context = null)

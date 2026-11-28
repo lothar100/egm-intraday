@@ -57,6 +57,7 @@ suite=(
     verify_dot_restart_view
     verify_native_projection
     verify_jev_playback
+    verify_recorded_forecast
     verify_paper_unit_cap
     verify_recorded_quote_chart
     verify_archived_quote_chart
@@ -139,6 +140,7 @@ for tester in "${suite[@]}"; do
         verify_native_projection) python3 "tests/$tester.py" "$preview" "$d/omarchy-trace.json" \
             "$d/omarchy-native-plan.json" "$dest/gtk-symbols.json";;
         verify_jev_playback) python3 "tests/$tester.py" "$preview" "$d/omarchy-trace.json" "$d/jev-playback.json";;
+        verify_recorded_forecast) python3 "tests/$tester.py" "$dll" "$preview" "$d";;
         verify_paper_unit_cap) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-trace.json" "$d";;
         verify_recorded_quote_chart) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-trace.json" "$d";;
         verify_archived_quote_chart) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-trace.json" "$d/archived-quote-chart.json";;

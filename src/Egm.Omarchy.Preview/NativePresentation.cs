@@ -9,7 +9,8 @@ internal sealed record NativeWindow(string Role, string Title, int Width, int He
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Scrollable = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MenuLabel = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JevWindowData? Jev = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RecordedQuotePlot? RecordedQuotes = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RecordedQuotePlot? RecordedQuotes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RecordedForecastData? RecordedForecast = null);
 internal sealed record NativeWindowPlan(int SchemaVersion, string Kind, string SelectedRunId, PresentedCursor Cursor,
     bool ControlsAvailable, NativeWindow[] InitialWindows);
 

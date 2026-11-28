@@ -3,6 +3,12 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
+bool recordedForecast = args is ["--native-recorded-forecast-plan" or "--gtk-recorded-forecast", _, _];
+if (!recordedForecast && args.FirstOrDefault() is "--native-recorded-forecast-plan" or "--gtk-recorded-forecast")
+{
+    Console.Error.WriteLine("Usage: Egm.Omarchy.Preview --native-recorded-forecast-plan|--gtk-recorded-forecast <receipt-report.json> <case-id>");
+    return 2;
+}
 bool savedTransition = args is ["--native-saved-transition-plan" or "--gtk-saved-transition", _, _, _, _];
 if (!savedTransition && args.FirstOrDefault() is "--native-saved-transition-plan" or "--gtk-saved-transition")
 {
@@ -61,7 +67,7 @@ bool wholeArchivePlan = args is ["--native-paper-archive-plan", _, "--manifest-s
 bool wholeArchiveGtk = args is ["--gtk-paper-archive", _, "--manifest-sha256", _];
 bool archiveNativePlan = args is ["--native-paper-recap-plan", _, "--sha256", _];
 bool archiveGtk = args is ["--gtk-paper-recap", _, "--sha256", _];
-if (!savedTransition && !archivedQuoteChart && !chartGtk && !chartPlan && !chartProbe && !gtkJev && !jevPlan && !jevProbe && !recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
+if (!recordedForecast && !savedTransition && !archivedQuoteChart && !chartGtk && !chartPlan && !chartProbe && !gtkJev && !jevPlan && !jevProbe && !recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
     !archiveNativePlan && !archiveGtk && !wholeArchive && !compareArchives && !wholeArchivePlan && !wholeArchiveGtk &&
     (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
@@ -86,6 +92,13 @@ if (!savedTransition && !archivedQuoteChart && !chartGtk && !chartPlan && !chart
 
 try
 {
+    if (recordedForecast)
+    {
+        var plan = RecordedForecastPresentation.Read(args[1], args[2]);
+        if (args[0] == "--gtk-recorded-forecast") return GtkDesktop.Run(plan.InitialWindows);
+        Preview.Emit(plan, Console.OpenStandardOutput());
+        return 0;
+    }
     if (savedTransition)
     {
         using var input = Console.OpenStandardInput();
