@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "snapshotUtf8": "{\"instrument\":\"DEMO\",\"side\":\"long\",\"bidCents\":10000,\"askCents\":10002}",
+  "snapshotSha256": "5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d",
+  "cases": [
+    {
+      "requestId": "valid-edge",
+      "sourceAvailableTick": 95,
+      "requestTick": 100,
+      "deadlineTick": 110,
+      "asOfTick": 109,
+      "capture": {
+        "observerReceivedTick": 109,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"valid-edge\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    },
+    {
+      "requestId": "equal-tops",
+      "sourceAvailableTick": 95,
+      "requestTick": 100,
+      "deadlineTick": 110,
+      "asOfTick": 109,
+      "capture": {
+        "observerReceivedTick": 109,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"equal-tops\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":500000,\"timeout\":0}}"
+      }
+    },
+    {
+      "requestId": "late-at",
+      "sourceAvailableTick": 95,
+      "requestTick": 100,
+      "deadlineTick": 110,
+      "asOfTick": 110,
+      "capture": {
+        "observerReceivedTick": 110,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"late-at\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    },
+    {
+      "requestId": "late-after",
+      "sourceAvailableTick": 95,
+      "requestTick": 100,
+      "deadlineTick": 110,
+      "asOfTick": 111,
+      "capture": {
+        "observerReceivedTick": 111,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"late-after\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    },
+    {
+      "requestId": "future-hidden",
+      "sourceAvailableTick": 95,
+      "requestTick": 100,
+      "deadlineTick": 110,
+      "asOfTick": 109,
+      "capture": {
+        "observerReceivedTick": 110,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"future-hidden\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    },
+    {
+      "requestId": "missing",
+      "sourceAvailableTick": 95,
+      "requestTick": 100,
+      "deadlineTick": 110,
+      "asOfTick": 110,
+      "capture": null
+    },
+    {
+      "requestId": "before-request",
+      "sourceAvailableTick": 95,
+      "requestTick": 100,
+      "deadlineTick": 110,
+      "asOfTick": 109,
+      "capture": {
+        "observerReceivedTick": 99,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"before-request\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    },
+    {
+      "requestId": "stale",
+      "sourceAvailableTick": 93,
+      "requestTick": 100,
+      "deadlineTick": 110,
+      "asOfTick": 109,
+      "capture": {
+        "observerReceivedTick": 109,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"stale\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    },
+    {
+      "requestId": "uncalibrated",
+      "sourceAvailableTick": 95,
+      "requestTick": 100,
+      "deadlineTick": 110,
+      "asOfTick": 109,
+      "capture": {
+        "observerReceivedTick": 109,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"uncalibrated\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":null,\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    },
+    {
+      "requestId": "bad-input",
+      "sourceAvailableTick": 95,
+      "requestTick": 100,
+      "deadlineTick": 110,
+      "asOfTick": 109,
+      "capture": {
+        "observerReceivedTick": 109,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"bad-input\",\"inputSha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    },
+    {
+      "requestId": "malformed",
+      "sourceAvailableTick": 95,
+      "requestTick": 100,
+      "deadlineTick": 110,
+      "asOfTick": 109,
+      "capture": {
+        "observerReceivedTick": 109,
+        "rawPayload": "{"
+      }
+    },
+    {
+      "requestId": "bad-sum",
+      "sourceAvailableTick": 95,
+      "requestTick": 100,
+      "deadlineTick": 110,
+      "asOfTick": 109,
+      "capture": {
+        "observerReceivedTick": 109,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"bad-sum\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100001}}"
+      }
+    },
+    {
+      "requestId": "profile-before",
+      "sourceAvailableTick": 94,
+      "requestTick": 95,
+      "deadlineTick": 110,
+      "asOfTick": 100,
+      "capture": {
+        "observerReceivedTick": 99,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"profile-before\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    },
+    {
+      "requestId": "profile-start",
+      "sourceAvailableTick": 94,
+      "requestTick": 95,
+      "deadlineTick": 110,
+      "asOfTick": 100,
+      "capture": {
+        "observerReceivedTick": 100,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"profile-start\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    },
+    {
+      "requestId": "profile-last",
+      "sourceAvailableTick": 104,
+      "requestTick": 110,
+      "deadlineTick": 117,
+      "asOfTick": 114,
+      "capture": {
+        "observerReceivedTick": 114,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"profile-last\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":0,\"stopFirst\":0,\"timeout\":1000000}}"
+      }
+    },
+    {
+      "requestId": "profile-end",
+      "sourceAvailableTick": 104,
+      "requestTick": 110,
+      "deadlineTick": 117,
+      "asOfTick": 115,
+      "capture": {
+        "observerReceivedTick": 115,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"profile-end\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    }
+  ]
+}
