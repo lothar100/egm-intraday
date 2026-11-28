@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "batchId": "teaching-cohort",
+  "maxAttempts": 8,
+  "maxAdmissions": 3,
+  "proposals": [
+    {"alias":"route","parentAlias":null,"recipe":"two-ready-bids-v1","hypothesis":"Route using the frozen two-row prefix.","disposition":"evaluate"},
+    {"alias":"renamed","parentAlias":"route","recipe":"two-ready-bids-v1","hypothesis":"Different label, same executable behavior.","disposition":"evaluate"},
+    {"alias":"unsupported","parentAlias":null,"recipe":"unimplemented","hypothesis":"Unknown recipe is a recorded rejection.","disposition":"evaluate"},
+    {"alias":"orphan","parentAlias":"unsupported","recipe":"fixedEntry","hypothesis":"Rejected recipes cannot be parents.","disposition":"evaluate"},
+    {"alias":"fixed","parentAlias":"route","recipe":"fixedEntry","hypothesis":"Use the constant fixed-entry comparator.","disposition":"evaluate"},
+    {"alias":"withdrawn","parentAlias":"route","recipe":"noTrade","hypothesis":"Seal a deliberate unevaluated control.","disposition":"skip"},
+    {"alias":"extra","parentAlias":null,"recipe":"trailingBid","hypothesis":"Try a fourth distinct version.","disposition":"evaluate"},
+    {"alias":"fixed","parentAlias":null,"recipe":"trailingBid","hypothesis":"An already submitted alias is not recycled.","disposition":"evaluate"},
+    {"alias":"late","parentAlias":null,"recipe":"trailingBid","hypothesis":"Ninth attempt exceeds the sealed attempt budget.","disposition":"evaluate"}
+  ]
+}

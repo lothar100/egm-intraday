@@ -139,6 +139,8 @@ Run `strategy-matched-report` to compare the same session across arms, see their
 
 Run `strategy-selector-report` on either synthetic strategy manifest to see which receipts the selector used, the arm it chose, and how that outcome compares to all three constant choices. The [causal selector guide](egm/strategy-selector.md) explains the cutoff, input hashes and why an open position has no resolved net.
 
+To freeze a bounded cohort of code-backed strategies before scoring and retain rejected or skipped proposals, use the [synthetic strategy batch register](egm/strategy-batch.md). It binds every evaluation to its exact version, paper costs, fixture and Release.
+
 ### Check a local quote capture for replay readiness
 
 ```sh
