@@ -242,6 +242,8 @@ This portless test advances the actual paper engine while a simulated observer i
 
 The [synthetic retained handoff](egm/synthetic-retained-handoff.md) tests the actual native snapshot-to-update race, exact cursor continuity and explicit resnapshot without changing the latest-only readers or adding a service.
 
+The [source-free retained artifact proof](egm/synthetic-retained-artifact.md) checks exact historical r5/r6 chains across an actual local publisher loss without re-running the paper engine on the observer side.
+
 ### Rebuild a saved engine checkpoint in a new process
 
 See the [engine restart contract](egm/incremental-engine-restart.md) for `engine-checkpoint`, `engine-inspect-checkpoint`, and `engine-resume`. A receipt pins the exact processed prefix of the frozen paper run. Inspect it to view historical simulated exposure without advancing; restart instead advances under a new snapshot epoch after rebuilding the prefix. Neither trusts saved holdings or establishes operational recovery. The [Dot host rehearsal](egm/dot-host-rehearsal.md#inspect-without-resuming) shows how to inspect a retained handoff using its independently saved pin.

@@ -43,7 +43,7 @@ suite=(
     verify_evaluation_packet verify_strategy_batch verify_strategy_lifecycle verify_synthetic_release
     verify_capture_readiness verify_reconnect
     verify_snapshot_bridge
-    verify_incremental_engine verify_retained_handoff
+    verify_incremental_engine verify_retained_handoff verify_retained_artifact
     verify_engine_checkpoint verify_partial_fill_loss
     verify_dot_publication_crash
     verify_portable_checkpoint
@@ -140,6 +140,7 @@ for tester in "${suite[@]}"; do
         verify_execution_amendments|verify_protective_exit|verify_linked_exit_history|verify_replacement_history|verify_submission_history|verify_risk_exposure_audit|verify_account_reservation|verify_account_equity|verify_account_continuity|verify_reservation_preflight|verify_strategy_exit_audit|verify_strategy_matched|verify_strategy_selector|verify_probability_receipt|verify_fixture_lookup|verify_event_window|verify_trading_status|verify_command_evidence|verify_split_audit|verify_context_paper|verify_research_look|verify_matched_quantity|verify_adaptive_envelope|verify_barrier_labels|verify_synthetic_brier|verify_evaluation_packet|verify_strategy_batch|verify_strategy_lifecycle) python3 "tests/$tester.py" "$dll" "$d";;
         verify_block_omission) python3 "tests/$tester.py" "$dll" "$d";;
         verify_retained_handoff) python3 "tests/$tester.py" "$dll" "$d";;
+        verify_retained_artifact) python3 "tests/$tester.py" "$dll" "$d";;
         verify_partial_fill_loss) python3 "tests/$tester.py" "$dll" "$d";;
         verify_synthetic_release) python3 "tests/$tester.py" "$d";;
         verify_dot_publication_crash|verify_portable_checkpoint) python3 "tests/$tester.py" "$dll" "$d";;

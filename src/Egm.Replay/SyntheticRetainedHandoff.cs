@@ -5,7 +5,7 @@ using Egm.Snapshot;
 namespace Egm.Replay;
 
 // Opt-in finite fixture authority and receiver. No listener, credentials, commands, or durability.
-internal static class SyntheticRetainedHandoff
+internal static partial class SyntheticRetainedHandoff
 {
     private const string QuoteSha = "4de38f3d6b514920ac9db453c1fd8bad07fdeb7b717b4dd6b3d4707551187d4e";
     private const string ScenarioSha = "0fb493122bcc9971cacc66d0e440ec73ee4ef66d58633b7c95df577ad09ecfee";

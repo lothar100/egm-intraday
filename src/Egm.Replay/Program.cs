@@ -565,6 +565,35 @@ if (args is ["--help"])
     return 0;
 }
 
+if (args.FirstOrDefault() is "synthetic-retained-artifact-capture" or "synthetic-retained-artifact-inspect" &&
+    args is not [_, "--max-quote-age-ms", _])
+{
+    try
+    {
+        if (args is ["synthetic-retained-artifact-capture", var artifactQuotes, var artifactScenario, var artifactPolicy,
+            ("5" or "6") and var captureHead])
+        {
+            SyntheticRetainedHandoff.CaptureArtifact(artifactQuotes, artifactScenario, artifactPolicy,
+                captureHead == "5" ? 5 : 6, Console.OpenStandardOutput());
+            return 0;
+        }
+        if (args is ["synthetic-retained-artifact-inspect", var retainedFile, ("5" or "6") and var inspectHead, var historyPin])
+        {
+            SyntheticRetainedHandoff.InspectArtifact(retainedFile, inspectHead == "5" ? 5 : 6,
+                historyPin, Console.OpenStandardOutput());
+            return 0;
+        }
+        Console.Error.WriteLine("Usage: synthetic-retained-artifact-capture <quotes> <scenario> <policy> 5|6; or synthetic-retained-artifact-inspect <artifact> 5|6 <history-sha256>");
+        return 2;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic retained artifact failed: {error.Message}");
+        return 1;
+    }
+}
+
 if (args.FirstOrDefault() == "synthetic-retained-handoff" && args is not [_, "--max-quote-age-ms", _])
 {
     if (args is not [_, var handoffQuotes, var handoffScenario, var handoffPolicy])
