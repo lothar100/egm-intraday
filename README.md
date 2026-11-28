@@ -268,6 +268,8 @@ The [one-command offline Omarchy demo](egm/omarchy-offline-demo.md) assembles th
 
 The [portable synthetic paper checkpoint](egm/portable-paper-checkpoint.md) verifies a self-contained data bundle plus a separately pinned Release, then resumes the original cut without its source checkout.
 
+The [fictional command receipt process-loss proof](egm/synthetic-command-loss.md) tests whether a local Pause or Drain request and its exact receipt commit together across a lost response. This is an isolated Linux test, not actual control, authentication, or a running service.
+
 The [opt-in reproducible paper Release profile](egm/reproducible-paper-release.md) verifies exact local Git and toolchain bytes so a fresh checkout can rebuild the four files needed by the portable checkpoint under its original pin. The default offline build is unchanged.
 
 The separate [historical synthetic account precheck](egm/omarchy-recorded-preflight.md) distinguishes known-at-cut and stale fixture exposure from independent recorded allocator outcomes. It does not enable account or trading controls.
