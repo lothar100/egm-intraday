@@ -27,11 +27,11 @@ internal static class ProbabilityReceiptRehearsal
     private sealed record Case(string RequestId, long SourceAvailableTick, long RequestTick, long DeadlineTick,
         long AsOfTick, Capture? Capture);
     private sealed record Capture(long ObserverReceivedTick, string RawPayload);
-    private sealed record Probability(int TargetFirst, int StopFirst, int Timeout);
+    internal sealed record Probability(int TargetFirst, int StopFirst, int Timeout);
     private sealed record Payload(int SchemaVersion, string RequestId, string InputSha256, string Task, string Basis,
         string Origin, string Instrument, string Side, string Prompt, string Artifact, string? CalibrationProfile,
         int HorizonTicks, JsonElement DistributionPpm);
-    private sealed record Result(string RequestId, long SourceAvailableTick, long RequestTick, long DeadlineTick, long AsOfTick,
+    internal sealed record Result(string RequestId, long SourceAvailableTick, long RequestTick, long DeadlineTick, long AsOfTick,
         long? ObserverReceivedTick, long? LatencyTicks, long? SourceAgeTicks, string? ObservedPayloadSha256,
         string DistributionState, string EvidenceStatus, string? AbstainReason, Probability? EvidencePpm);
 
@@ -40,18 +40,19 @@ internal static class ProbabilityReceiptRehearsal
         var bytes = PaperScenario.ReadBounded(path, "probabilityFixtureByteLimit", FileLimit);
         var input = JsonSerializer.Deserialize<Input>(bytes, QuoteReplayReader.Json)
             ?? throw new InvalidDataException("Expected a synthetic probability receipt fixture.");
-        if (input.SchemaVersion != 1 || input.SnapshotSha256 != SnapshotHash || Digest(input.SnapshotUtf8) != SnapshotHash
-            || input.Cases.Length is < 1 or > MaxCases)
+        if (input.SchemaVersion != 1)
+            throw new InvalidDataException("Expected the pinned synthetic snapshot and bounded case envelope.");
+        RequirePinnedSnapshot(input.SnapshotUtf8, input.SnapshotSha256);
+        if (input.Cases.Length is < 1 or > MaxCases)
             throw new InvalidDataException("Expected the pinned synthetic snapshot and bounded case envelope.");
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in input.Cases)
         {
-            if (row is null || !Id(row.RequestId) || !ids.Add(row.RequestId) ||
-                row.SourceAvailableTick < 0 || row.SourceAvailableTick > row.RequestTick ||
-                row.RequestTick >= row.DeadlineTick || row.AsOfTick < row.RequestTick ||
-                row.Capture is { ObserverReceivedTick: < 0 })
+            if (row is null || !ids.Add(row.RequestId))
                 throw new InvalidDataException("Contradictory outer fixture clock or request identity.");
+            RequireRequestClock(row.RequestId, row.SourceAvailableTick, row.RequestTick, row.DeadlineTick,
+                row.AsOfTick, row.Capture?.ObserverReceivedTick);
         }
 
         var report = new
@@ -65,6 +66,33 @@ internal static class ProbabilityReceiptRehearsal
         };
         output.Write(JsonSerializer.SerializeToUtf8Bytes(report, QuoteReplayReader.Json));
         output.WriteByte((byte)'\n');
+    }
+
+    internal static void RequirePinnedSnapshot(string snapshotUtf8, string expectedSnapshotSha)
+    {
+        if (expectedSnapshotSha != SnapshotHash || Digest(snapshotUtf8) != SnapshotHash)
+            throw new InvalidDataException("Expected the pinned synthetic snapshot and bounded case envelope.");
+    }
+
+    internal static void RequireRequestClock(string requestId, long source, long request, long deadline, long asOf, long? received)
+    {
+        if (!Id(requestId) || source < 0 || source > request || request >= deadline || asOf < request || received < 0)
+            throw new InvalidDataException("Contradictory outer fixture clock or request identity.");
+    }
+
+    internal static bool UsesFixtureContract(string artifact, string prompt, string snapshot, string task, string basis,
+        string origin, string instrument, string side, int horizon) =>
+        artifact == Artifact && prompt == Prompt && snapshot == SnapshotHash && task == Task && basis == Basis &&
+        origin == Origin && instrument == "DEMO" && side == "long" && horizon == Horizon;
+
+    internal static Result CheckFrozenLookup(string requestId, long source, long request, long deadline, long asOf,
+        long? received, string? rawPayload)
+    {
+        RequireRequestClock(requestId, source, request, deadline, asOf, received);
+        if (received.HasValue != (rawPayload is not null))
+            throw new InvalidDataException("Fixture capture bytes and observer receipt must be recorded together.");
+        return Check(new(requestId, source, request, deadline, asOf,
+            received is { } tick ? new Capture(tick, rawPayload!) : null));
     }
 
     private static Result Check(Case c)
@@ -142,8 +170,7 @@ internal static class ProbabilityReceiptRehearsal
     }
 
     private static bool Matches(string id, Payload p) => p.SchemaVersion == 1 && p.RequestId == id &&
-        p.InputSha256 == SnapshotHash && p.Task == Task && p.Basis == Basis && p.Origin == Origin &&
-        p.Instrument == "DEMO" && p.Side == "long" && p.Prompt == Prompt && p.Artifact == Artifact && p.HorizonTicks == Horizon;
+        UsesFixtureContract(p.Artifact, p.Prompt, p.InputSha256, p.Task, p.Basis, p.Origin, p.Instrument, p.Side, p.HorizonTicks);
 
     private static Probability? Decode(JsonElement e)
     {

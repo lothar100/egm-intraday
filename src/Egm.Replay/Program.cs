@@ -164,6 +164,28 @@ if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "
     }
 }
 
+const string fixtureLookupUsage = "Usage: Egm.Replay synthetic-probability-fixture-lookup <sealed-catalog.json> <queries.json>";
+
+if (args.FirstOrDefault() == "synthetic-probability-fixture-lookup" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var catalogPath, var queryPath])
+    {
+        Console.Error.WriteLine(fixtureLookupUsage);
+        return 2;
+    }
+    try
+    {
+        FrozenProbabilityFixtureLookup.Write(catalogPath, queryPath, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+        or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic probability fixture lookup failed: {ex.Message}");
+        return 1;
+    }
+}
+
 const string technicalReplayUsage = "Usage: Egm.Replay synthetic-replay-technical-evidence <pinned-synthetic-quotes.jsonl> [--measure-local]";
 
 if (args.FirstOrDefault() == "synthetic-replay-technical-evidence" && args is not [_, "--max-quote-age-ms", _])

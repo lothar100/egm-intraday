@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "snapshotUtf8": "{\"instrument\":\"DEMO\",\"side\":\"long\",\"bidCents\":10000,\"askCents\":10002}",
+  "snapshotSha256": "5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d",
+  "entries": [
+    {
+      "key": {
+        "fixtureRoute": "local-authored-route-v1",
+        "modelRevision": "local-authored-model-revision-v1",
+        "modelArtifact": "fixture-artifact-v1",
+        "promptVersion": "fixture-prompt-v1",
+        "outputSchema": "probability-ppm-response-v1",
+        "inferenceOptionsSha256": "932954d5e46d0f2b957dff941ca693bcd6427a93dccef01dfa4e4adad8340073",
+        "runIdentity": "synthetic-fixture-run-v1",
+        "strategyRevision": "synthetic-teaching-strategy-v1",
+        "strategyBuildSha256": "753a23d5030dee5e8482a36447522e395db93b7599c8e81fcb7bc63432ae10d2",
+        "inputSha256": "5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d",
+        "task": "demo-long-competing-outcomes-v1",
+        "basis": "exclusive-target-stop-timeout-v1",
+        "horizonOrigin": "observer-receipt",
+        "instrument": "DEMO",
+        "side": "long",
+        "horizonTicks": 20,
+        "requestId": "valid-edge",
+        "sourceAvailableTick": 95,
+        "requestTick": 100,
+        "deadlineTick": 110
+      },
+      "capture": {
+        "observerReceivedTick": 109,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"valid-edge\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    },
+    {
+      "key": {
+        "fixtureRoute": "local-authored-route-v1",
+        "modelRevision": "local-authored-model-revision-v1",
+        "modelArtifact": "fixture-artifact-v1",
+        "promptVersion": "fixture-prompt-v1",
+        "outputSchema": "probability-ppm-response-v1",
+        "inferenceOptionsSha256": "932954d5e46d0f2b957dff941ca693bcd6427a93dccef01dfa4e4adad8340073",
+        "runIdentity": "synthetic-fixture-run-v1",
+        "strategyRevision": "synthetic-teaching-strategy-v1",
+        "strategyBuildSha256": "753a23d5030dee5e8482a36447522e395db93b7599c8e81fcb7bc63432ae10d2",
+        "inputSha256": "5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d",
+        "task": "demo-long-competing-outcomes-v1",
+        "basis": "exclusive-target-stop-timeout-v1",
+        "horizonOrigin": "observer-receipt",
+        "instrument": "DEMO",
+        "side": "long",
+        "horizonTicks": 20,
+        "requestId": "late-at",
+        "sourceAvailableTick": 95,
+        "requestTick": 100,
+        "deadlineTick": 110
+      },
+      "capture": {
+        "observerReceivedTick": 110,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"late-at\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    },
+    {
+      "key": {
+        "fixtureRoute": "local-authored-route-v1",
+        "modelRevision": "local-authored-model-revision-v1",
+        "modelArtifact": "fixture-artifact-v1",
+        "promptVersion": "fixture-prompt-v1",
+        "outputSchema": "probability-ppm-response-v1",
+        "inferenceOptionsSha256": "932954d5e46d0f2b957dff941ca693bcd6427a93dccef01dfa4e4adad8340073",
+        "runIdentity": "synthetic-fixture-run-v1",
+        "strategyRevision": "synthetic-teaching-strategy-v1",
+        "strategyBuildSha256": "753a23d5030dee5e8482a36447522e395db93b7599c8e81fcb7bc63432ae10d2",
+        "inputSha256": "5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d",
+        "task": "demo-long-competing-outcomes-v1",
+        "basis": "exclusive-target-stop-timeout-v1",
+        "horizonOrigin": "observer-receipt",
+        "instrument": "DEMO",
+        "side": "long",
+        "horizonTicks": 20,
+        "requestId": "malformed",
+        "sourceAvailableTick": 95,
+        "requestTick": 100,
+        "deadlineTick": 110
+      },
+      "capture": {
+        "observerReceivedTick": 109,
+        "rawPayload": "{"
+      }
+    },
+    {
+      "key": {
+        "fixtureRoute": "local-authored-route-v1",
+        "modelRevision": "local-authored-model-revision-v1",
+        "modelArtifact": "fixture-artifact-v1",
+        "promptVersion": "fixture-prompt-v1",
+        "outputSchema": "probability-ppm-response-v1",
+        "inferenceOptionsSha256": "932954d5e46d0f2b957dff941ca693bcd6427a93dccef01dfa4e4adad8340073",
+        "runIdentity": "synthetic-fixture-run-v1",
+        "strategyRevision": "synthetic-teaching-strategy-v1",
+        "strategyBuildSha256": "753a23d5030dee5e8482a36447522e395db93b7599c8e81fcb7bc63432ae10d2",
+        "inputSha256": "5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d",
+        "task": "demo-long-competing-outcomes-v1",
+        "basis": "exclusive-target-stop-timeout-v1",
+        "horizonOrigin": "observer-receipt",
+        "instrument": "DEMO",
+        "side": "long",
+        "horizonTicks": 20,
+        "requestId": "bad-sum",
+        "sourceAvailableTick": 95,
+        "requestTick": 100,
+        "deadlineTick": 110
+      },
+      "capture": {
+        "observerReceivedTick": 109,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"bad-sum\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100001}}"
+      }
+    },
+    {
+      "key": {
+        "fixtureRoute": "local-authored-route-v1",
+        "modelRevision": "local-authored-model-revision-v1",
+        "modelArtifact": "fixture-artifact-v1",
+        "promptVersion": "fixture-prompt-v1",
+        "outputSchema": "probability-ppm-response-v1",
+        "inferenceOptionsSha256": "932954d5e46d0f2b957dff941ca693bcd6427a93dccef01dfa4e4adad8340073",
+        "runIdentity": "synthetic-fixture-run-v1",
+        "strategyRevision": "synthetic-teaching-strategy-v1",
+        "strategyBuildSha256": "753a23d5030dee5e8482a36447522e395db93b7599c8e81fcb7bc63432ae10d2",
+        "inputSha256": "5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d",
+        "task": "demo-long-competing-outcomes-v1",
+        "basis": "exclusive-target-stop-timeout-v1",
+        "horizonOrigin": "observer-receipt",
+        "instrument": "DEMO",
+        "side": "long",
+        "horizonTicks": 20,
+        "requestId": "future-hidden",
+        "sourceAvailableTick": 95,
+        "requestTick": 100,
+        "deadlineTick": 110
+      },
+      "capture": {
+        "observerReceivedTick": 110,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"future-hidden\",\"inputSha256\":\"5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d\",\"task\":\"demo-long-competing-outcomes-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"fixture-prompt-v1\",\"artifact\":\"fixture-artifact-v1\",\"calibrationProfile\":\"fixture-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":300000,\"timeout\":100000}}"
+      }
+    },
+    {
+      "key": {
+        "fixtureRoute": "local-authored-route-v1",
+        "modelRevision": "local-authored-model-revision-v1",
+        "modelArtifact": "fixture-artifact-v1",
+        "promptVersion": "fixture-prompt-v1",
+        "outputSchema": "probability-ppm-response-v1",
+        "inferenceOptionsSha256": "932954d5e46d0f2b957dff941ca693bcd6427a93dccef01dfa4e4adad8340073",
+        "runIdentity": "synthetic-fixture-run-v1",
+        "strategyRevision": "synthetic-teaching-strategy-v1",
+        "strategyBuildSha256": "753a23d5030dee5e8482a36447522e395db93b7599c8e81fcb7bc63432ae10d2",
+        "inputSha256": "5497983ced014cc45b25d94b5a52fe35139514ee978fada28d1dad5e00ae4c1d",
+        "task": "demo-long-competing-outcomes-v1",
+        "basis": "exclusive-target-stop-timeout-v1",
+        "horizonOrigin": "observer-receipt",
+        "instrument": "DEMO",
+        "side": "long",
+        "horizonTicks": 20,
+        "requestId": "missing",
+        "sourceAvailableTick": 95,
+        "requestTick": 100,
+        "deadlineTick": 110
+      },
+      "capture": null
+    }
+  ]
+}
