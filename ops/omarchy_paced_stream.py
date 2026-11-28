@@ -1,12 +1,20 @@
-"""Own one verified, finite presentation stream for the existing Omarchy demo launcher."""
+"""Own one verified, finite presentation stream, or open its pinned portable capsule."""
+import argparse
+import base64
+import binascii
 from contextlib import ExitStack, contextmanager
+import hashlib
 import json
 import os
+from pathlib import Path
+import re
 import select
 import selectors
 import signal
+import stat
 import subprocess
 import sys
+import tempfile
 import time
 
 FIXTURES = (
@@ -27,6 +35,27 @@ PHASE_LIMIT = 15
 POLL = 0.05
 INTERVAL = 1.5  # Presentation delivery, not an engine, market-data, or model clock.
 ROLES = ("explorer", "paper", "detail", "liveDisabled")
+CAPSULE_KIND = "egmOfflineOmarchyPacedDemo"
+CAPSULE_LIMIT = 5 * 1024 * 1024
+DECODED_LIMIT = 3 * 1024 * 1024
+# Slot name, old guarded-run manifest path, private runtime basename, byte ceiling.
+# The two Snapshot slots are separately pinned; identical names are not interchangeability.
+BUILD_SLOTS = tuple(
+    (key + "-" + kind, f"{prefix}/bin/{app}/release/{name}", app, name, limit)
+    for key, prefix, app, ceiling in (
+        ("replay", "build", "Egm.Replay", 2 * 1024 * 1024),
+        ("preview", "preview-build", "Egm.Omarchy.Preview", 1024 * 1024),
+    )
+    for kind, name, limit in (
+        ("assembly", f"{app}.dll", ceiling),
+        ("deps", f"{app}.deps.json", 16 * 1024),
+        ("runtime", f"{app}.runtimeconfig.json", 16 * 1024),
+        ("snapshot", "Egm.Snapshot.dll", 256 * 1024),
+    )
+)
+MEMBER_LIMITS = tuple((slot, limit) for slot, _, _, _, limit in BUILD_SLOTS) + tuple(
+    (name, length) for name, length, _ in FIXTURES)
+
 
 
 class Cancelled(Exception):
@@ -313,3 +342,165 @@ def run(gtk, build_paths, root, work, env, read_file, sha, check):
     if gtk:
         return rc if rc >= 0 else 128 - rc, b"", diagnostics
     return 0, transcript, b""
+
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def hex_pin(value, length=64):
+    return isinstance(value, str) and re.fullmatch(f"[0-9a-f]{{{length}}}", value) is not None
+
+
+def canonical_capsule(value):
+    return (json.dumps(value, ensure_ascii=True, allow_nan=False, sort_keys=True, separators=(",", ":")) + "\n").encode("ascii")
+
+
+def read_bounded(path, ceiling):
+    if not sys.platform.startswith("linux"):
+        raise ValueError("the portable demo requires local Linux")
+    # Inspect the opened inode without opening a FIFO/device for I/O. Open only that
+    # captured regular inode for reading, never the caller's pathname a second time.
+    anchor = os.open(path, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        observed = os.fstat(anchor)
+        if not stat.S_ISREG(observed.st_mode) or not 0 < observed.st_size <= ceiling:
+            raise ValueError("expected a bounded regular file for the portable demo")
+
+        def version(info):
+            return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+        fd = os.open(f"/proc/self/fd/{anchor}", os.O_RDONLY | os.O_CLOEXEC | os.O_NONBLOCK)
+        try:
+            if version(os.fstat(fd)) != version(observed):
+                raise ValueError("portable demo input changed before capture")
+            with os.fdopen(fd, "rb", closefd=False) as resource:
+                data = resource.read(ceiling + 1)
+            final = os.fstat(fd)
+        finally:
+            os.close(fd)
+    finally:
+        os.close(anchor)
+    if len(data) != observed.st_size or len(data) > ceiling or version(final) != version(observed):
+        raise ValueError("portable demo input changed during capture or exceeded its byte limit")
+    return data
+
+def build_manifest(contents):
+    return "".join(f"{sha256(contents[slot])}  {relative}\n"
+                   for slot, relative, _, _, _ in BUILD_SLOTS).encode("ascii")
+
+
+def unique_object(pairs):
+    row = dict(pairs)
+    if len(row) != len(pairs):
+        raise ValueError("duplicate portable demo fields")
+    return row
+
+
+def read_capsule(path, expected_capsule, expected_build, check):
+    if not hex_pin(expected_capsule) or not hex_pin(expected_build):
+        raise ValueError("supply the independently retained capsule and tested build SHA-256 values")
+    raw = read_bounded(path, CAPSULE_LIMIT)
+    check()
+    if sha256(raw) != expected_capsule:
+        raise ValueError("portable capsule does not match the retained SHA-256")
+    obj = json.loads(raw.decode("ascii"), object_pairs_hook=unique_object)
+    if (type(obj) is not dict or set(obj) != {"kind", "schemaVersion", "sourceCommit", "sourceTree",
+                                             "buildManifestSha256", "members"} or
+            obj["kind"] != CAPSULE_KIND or type(obj["schemaVersion"]) is not int or obj["schemaVersion"] != 1 or
+            not hex_pin(obj["sourceCommit"], 40) or not hex_pin(obj["sourceTree"], 40) or
+            obj["buildManifestSha256"] != expected_build or
+            type(obj["members"]) is not list or len(obj["members"]) != len(MEMBER_LIMITS)):
+        raise ValueError("unexpected portable capsule identity or shape")
+    contents = {}
+    remaining = DECODED_LIMIT
+    for entry, (name, ceiling) in zip(obj["members"], MEMBER_LIMITS):
+        check()
+        if (type(entry) is not dict or set(entry) != {"name", "bytes", "sha256", "data"} or
+                entry["name"] != name or type(entry["bytes"]) is not int or
+                not 0 < entry["bytes"] <= min(ceiling, remaining) or not hex_pin(entry["sha256"]) or
+                not isinstance(entry["data"], str) or len(entry["data"]) != 4 * ((entry["bytes"] + 2) // 3)):
+            raise ValueError("unexpected portable capsule member, order or byte length")
+        try:
+            received = base64.b64decode(entry["data"], validate=True)
+        except (binascii.Error, ValueError) as error:
+            raise ValueError("invalid portable capsule Base64") from error
+        if (len(received) != entry["bytes"] or sha256(received) != entry["sha256"] or
+                base64.b64encode(received).decode("ascii") != entry["data"]):
+            raise ValueError("portable capsule member content did not verify")
+        contents[name] = received
+        remaining -= len(received)
+    if canonical_capsule(obj) != raw:
+        raise ValueError("portable capsule must use its fixed canonical encoding")
+    if sha256(build_manifest(contents)) != expected_build:
+        raise ValueError("portable executables do not match the independently retained tested build")
+    for name, length, digest in FIXTURES:
+        if len(contents[name]) != length or sha256(contents[name]) != digest:
+            raise ValueError("portable capsule contains a different fixed fixture")
+    check()
+    return contents
+
+
+def materialize_capsule(root, contents):
+    for _, _, app, _, _ in BUILD_SLOTS:
+        (root / app).mkdir(mode=0o700, exist_ok=True)
+    for slot, _, app, name, _ in BUILD_SLOTS:
+        (root / app / name).write_bytes(contents[slot])
+    (root / "fixtures").mkdir(mode=0o700)
+    for name, _, _ in FIXTURES:
+        (root / "fixtures" / name).write_bytes(contents[name])
+    return {app: root / app / f"{app}.dll" for _, _, app, _, _ in BUILD_SLOTS}
+
+
+def open_capsule(args):
+    # The host and native library environment still belong to the trusted recipient.
+    # Do not let ambient managed startup hooks/dependency overlays extend the pinned assemblies.
+    inherited = {k: v for k, v in os.environ.items()
+                 if not k.upper().startswith(("DOTNET_", "COREHOST_", "CORECLR_", "COMPLUS_", "COR_"))}
+    env = dict(inherited, TZ="UTC", LC_ALL="C", DOTNET_EnableDiagnostics="0",
+               DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE="1")
+    try:
+        with cancellation() as check:
+            try:
+                contents = read_capsule(args.capsule, args.capsule_sha256, args.build_sha256, check)
+                with tempfile.TemporaryDirectory(prefix="egm-omarchy-capsule-") as private:
+                    stage = Path(private)
+                    work = stage / "egm-omarchy-paced-capsule"
+                    work.mkdir(mode=0o700)
+                    build = materialize_capsule(work, contents)
+                    code, output, diagnostics = run(args.gtk, build, work, work, env, read_bounded, sha256, check)
+                check()
+                emit(sys.stdout.fileno(), output, check)
+                try:
+                    emit(sys.stderr.fileno(), diagnostics, check)
+                except (OSError, ValueError):
+                    if code == 0:
+                        raise
+                check()
+                return code
+            except (OSError, ValueError, KeyError, TypeError, RecursionError, subprocess.TimeoutExpired) as error:
+                try:
+                    message = f"Portable Omarchy demo refused: {error}\n".encode("utf-8", errors="replace")
+                    emit(sys.stderr.fileno(), message, check)
+                except (OSError, ValueError):
+                    pass
+                check()
+                return 1
+    except Cancelled as error:
+        return error.args[0]
+
+
+def capsule_cli():
+    parser = argparse.ArgumentParser(description="Read a locally verified, portable synthetic paper demo.")
+    sub = parser.add_subparsers(dest="operation", required=True)
+    view = sub.add_parser("open", help="verify and open a portable demo capsule")
+    view.add_argument("capsule", type=Path)
+    view.add_argument("capsule_sha256", help="independently retained hash of the complete capsule")
+    view.add_argument("build_sha256", help="independently retained hash of the exact tested build manifest")
+    view.add_argument("--gtk", action="store_true", help="explicitly open Wayland/GTK windows instead of headless output")
+    return open_capsule(parser.parse_args())
+
+
+if __name__ == "__main__":
+    sys.exit(capsule_cli())

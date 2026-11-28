@@ -46,3 +46,5 @@ The launcher captures and checks the four fixed local fixtures, then runs the re
 GTK receives frames about 1.5 seconds apart. This is pacing of presentation after verification, not measured market, engine, or model latency; a slow or suspended display can still miss an intermediate paint. The windows can stay open after the sealed input ends, showing the stale read-only view. Close all four windows to exit, or rerun to play the example again. No replacement stream is provided by this command.
 
 Use only your trusted checkout, local runtime and matching offline build directory. No build, restore, network, account, provider or real trading is needed or started. The guarded tests invoke the real launcher, managed processes and inherited pipes; their GTK ABI double exercises callbacks, not real Omarchy graphics or compositor behavior.
+
+See [portable Omarchy handoff](portable-omarchy-demo.md) to open this same demo on a Linux computer with the runtime but without the checkout, SDK, or original offline evidence directory.
