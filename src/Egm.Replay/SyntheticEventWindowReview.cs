@@ -12,11 +12,11 @@ internal static class SyntheticEventWindowReview
     private const long MaxTick = 1_000_000_000;
     private const int ByteLimit = 128 << 10;
     private sealed record Input(int SchemaVersion, FixturePolicy FixturePolicy, Case[] Cases);
-    private sealed record FixturePolicy(int BeforeScheduleTicks, int AfterScheduleTicks, int MaxCalendarAgeTicks,
+    internal sealed record FixturePolicy(int BeforeScheduleTicks, int AfterScheduleTicks, int MaxCalendarAgeTicks,
         int MaxPostInputAgeTicks);
     private sealed record Case(string Id, string Mode, Query[] Queries, Observation[] Observations);
     private sealed record Query(string Id, long AsOfTick, long FromTick, long UntilExclusiveTick);
-    private sealed record Observation(string ReceiptId, int Sequence, long PublishedTick, long ObserverReceivedTick,
+    internal sealed record Observation(string ReceiptId, int Sequence, long PublishedTick, long ObserverReceivedTick,
         string Scope, string EvidenceType, string Fact, int CalendarVersion, int? ReplacesCalendarVersion,
         long? CoverageFromTick, long? CoverageUntilExclusiveTick, long? ScheduledTick,
         long? ActualReleaseTick, long? PostInputSourceTick);
@@ -62,6 +62,30 @@ internal static class SyntheticEventWindowReview
             input.FixturePolicy, cases
         }, QuoteReplayReader.Json));
         output.WriteByte((byte)'\n');
+    }
+
+    internal readonly record struct PaperCut(string ContextStatus, string EntryEffect, string? CalendarReceiptId);
+
+    internal static void ValidatePaperTape(FixturePolicy policy, string mode, Observation[] observations)
+    {
+        if (policy is not { BeforeScheduleTicks: >= 1 and <= 10000, AfterScheduleTicks: >= 1 and <= 10000,
+                MaxCalendarAgeTicks: >= 1 and <= 10000, MaxPostInputAgeTicks: >= 1 and <= 10000 } ||
+            mode is not ("required" or "optional") || observations.Length > 128)
+            throw new InvalidDataException("Invalid authored paper event-window evidence.");
+        _ = Fold(observations, null);
+    }
+
+    internal static PaperCut InspectBeforePaperAnchor(FixturePolicy policy, string mode, Observation[] observations,
+        long cutoff, long from, long until)
+    {
+        if (!Tick(cutoff) || !Tick(from) || !Tick(until) || from > cutoff || cutoff >= until)
+            throw new InvalidDataException("Paper anchor is outside the authored event-window query.");
+        // There is no cross-stream order attested for calendar receipts tied with a paper action.
+        // Optional context still cannot change eligibility, even when its order is unknown.
+        if (observations.Any(o => o.ObserverReceivedTick == cutoff))
+            return new("calendarReceiptOrderUnproved", mode == "optional" ? "unchanged" : "vetoNewRiskFromThisContext", null);
+        var review = Evaluate(mode, new Query("paper-anchor", cutoff, from, until), policy, Fold(observations, cutoff - 1));
+        return new(review.ContextStatus, review.EntryEffect, review.ObservedCalendar?.ReceiptId);
     }
 
     private static Prefix Fold(Observation[] observations, long? asOf)

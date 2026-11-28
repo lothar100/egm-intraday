@@ -10,15 +10,15 @@ internal static class SyntheticTradingStatusReview
     private static readonly DateTimeOffset Origin = new(2026, 1, 5, 14, 30, 0, TimeSpan.Zero);
 
     private sealed record Input(int SchemaVersion, FixturePolicy FixturePolicy, Case[] Cases);
-    private sealed record FixturePolicy(int MaxStatusAgeTicks, int MaxQuoteAgeTicks);
-    private sealed record Case(string Id, string Instrument, string Venue, string AuthorityScope,
+    internal sealed record FixturePolicy(int MaxStatusAgeTicks, int MaxQuoteAgeTicks);
+    internal sealed record Case(string Id, string Instrument, string Venue, string AuthorityScope,
         string StatusClockBasis, string QuoteClockBasis, Query[] Queries, Observation[] Observations);
-    private sealed record Query(string Id, long AsOfTick);
-    private sealed record Observation(string ReceiptId, int PhysicalOrdinal, long ObserverReceivedTick,
+    internal sealed record Query(string Id, long AsOfTick);
+    internal sealed record Observation(string ReceiptId, int PhysicalOrdinal, long ObserverReceivedTick,
         Status? Status, AuthoredQuote? Quote);
-    private sealed record Status(string Source, string Instrument, string? Venue, string Scope, string Kind,
+    internal sealed record Status(string Source, string Instrument, string? Venue, string Scope, string Kind,
         int SourceEpoch, int SourceSequence, long SourceTick, string Phase);
-    private sealed record AuthoredQuote(string Source, string Instrument, string Venue, long SourceSequence,
+    internal sealed record AuthoredQuote(string Source, string Instrument, string Venue, long SourceSequence,
         long SourceTick, QuoteKind Kind, decimal Bid, decimal Ask, MarketStatus MarketStatus);
     private sealed record StatusFault(string Reason, string ReceiptId, long ObserverReceivedTick);
     private sealed record QuoteEvidence(Observation Observation, QuoteResult? GateResult, string? BarrierRejection);
@@ -71,6 +71,58 @@ internal static class SyntheticTradingStatusReview
         }, QuoteReplayReader.Json));
         output.WriteByte((byte)'\n');
     }
+
+    internal readonly record struct PaperCut(string ContextStatus, bool NoContextVeto, string? StatusReceiptId,
+        string? EpochQuoteReceiptId, long? QuoteBarrierTick);
+
+    internal static void ValidatePaperTape(Case c, FixturePolicy policy)
+    {
+        if (c is null || !Tag(c.Id) || !Tag(c.Instrument) || !Tag(c.Venue) ||
+            c.AuthorityScope is not ("venue" or "security") || !Clock(c.StatusClockBasis) ||
+            c.QuoteClockBasis != "observerAlignedFixtureTicks" || c.Queries.Length != 0 ||
+            c.Observations.Length > 160 ||
+            policy is not { MaxStatusAgeTicks: >= 1 and <= 10000, MaxQuoteAgeTicks: 10000 })
+            throw new InvalidDataException("Invalid authored paper status or native quote-clock evidence.");
+        ValidateTape(c.Observations);
+    }
+
+    internal static PaperCut InspectOwnQuoteAnchor(Case c, FixturePolicy policy, Observation anchor)
+    {
+        // Quote receipt ordinal directly binds the native action. A tied status claim isn't
+        // known to precede the action just because its own tape contains an ordering.
+        if (c.Observations.Any(e => e.ObserverReceivedTick == anchor.ObserverReceivedTick &&
+                e.Status is { } s && IsScopedStatus(c, s)))
+            return new("statusReceiptOrderUnproved", false, null, null, null);
+        var replay = new HistoricalReplay(c, policy);
+        foreach (var e in c.Observations)
+        {
+            if (e.ObserverReceivedTick > anchor.ObserverReceivedTick) break;
+            if (e.ObserverReceivedTick < anchor.ObserverReceivedTick ||
+                e.Quote is not null && e.PhysicalOrdinal <= anchor.PhysicalOrdinal)
+                replay.Observe(e);
+        }
+        var review = replay.Evaluate(new Query("paper-anchor", anchor.ObserverReceivedTick));
+        var witness = review.LastEpochQuote?.Observation;
+        bool noVeto = review.EntryEffect == "noVetoFromThisContextOnly" &&
+            witness?.PhysicalOrdinal == anchor.PhysicalOrdinal;
+        string status = review.EntryEffect == "noVetoFromThisContextOnly" && !noVeto
+            ? "nativeAnchorNotCurrentEpochQuote" : review.ContextStatus;
+        return new(status, noVeto, review.HistoricalLastAcceptedStatus?.ReceiptId, witness?.ReceiptId, review.QuoteBarrierTick);
+    }
+
+    private static bool IsScopedStatus(Case c, Status s) =>
+        s.Source == "fixture-status" && s.Instrument == c.Instrument && s.Scope == c.AuthorityScope &&
+        (s.Scope == "security" || s.Venue == c.Venue);
+
+    internal static QuoteEvent? MatchedNativeQuote(Case c, Observation e) =>
+        e.Quote is { } q && IsScopedQuote(c, q) ? ToTypedQuote(e, q) : null;
+
+    private static bool IsScopedQuote(Case c, AuthoredQuote q) =>
+        q.Source == "fixture-quote" && q.Instrument == c.Instrument && q.Venue == c.Venue;
+
+    private static QuoteEvent ToTypedQuote(Observation e, AuthoredQuote q) =>
+        new(1, q.Source, q.Instrument, q.SourceSequence, q.Kind,
+            Origin.AddTicks(q.SourceTick), Origin.AddTicks(e.ObserverReceivedTick), q.Bid, q.Ask, q.MarketStatus);
 
     private static void ValidateTape(Observation[] tape)
     {
@@ -127,13 +179,10 @@ internal static class SyntheticTradingStatusReview
             if (!receipts.Add(e.ReceiptId)) return; // Original arrival is immutable, even for late retries.
             if (e.Status is { } status)
             {
-                if (status.Source == "fixture-status" && status.Instrument == scenario.Instrument &&
-                    status.Scope == scenario.AuthorityScope &&
-                    (status.Scope == "security" || status.Venue == scenario.Venue) && StatusComparable)
+                if (IsScopedStatus(scenario, status) && StatusComparable)
                     ObserveStatus(e, status);
             }
-            else if (e.Quote is { } quote && quote.Source == "fixture-quote" &&
-                quote.Instrument == scenario.Instrument && quote.Venue == scenario.Venue && QuoteComparable)
+            else if (e.Quote is { } quote && IsScopedQuote(scenario, quote) && QuoteComparable)
             {
                 ObserveQuote(e, quote);
             }
@@ -227,8 +276,7 @@ internal static class SyntheticTradingStatusReview
             bool known = !quoteCursors.Add(q.SourceSequence);
             bool regression = q.SourceSequence < quoteHighWater;
             quoteHighWater = Math.Max(quoteHighWater, q.SourceSequence);
-            var typed = new QuoteEvent(1, q.Source, q.Instrument, q.SourceSequence, q.Kind,
-                Origin.AddTicks(q.SourceTick), Origin.AddTicks(e.ObserverReceivedTick), q.Bid, q.Ask, q.MarketStatus);
+            var typed = ToTypedQuote(e, q);
             lastDescriptiveQuote = new(e, descriptiveGate.Observe(typed), null);
             if (epochGate is null || quoteBarrier is not { } barrier) return;
             string? rejection = known ? "quoteCursorConflict" : regression ? "quoteCursorRegression" :

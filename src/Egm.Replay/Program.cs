@@ -164,6 +164,28 @@ if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "
     }
 }
 
+const string syntheticContextPaperUsage = "Usage: Egm.Replay synthetic-context-paper-rehearsal <pinned-fixture.json>";
+
+if (args.FirstOrDefault() == "synthetic-context-paper-rehearsal" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var contextPaperPath])
+    {
+        Console.Error.WriteLine(syntheticContextPaperUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticContextPaperRehearsal.Write(contextPaperPath, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+        or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic context-to-paper rehearsal failed: {ex.Message}");
+        return 1;
+    }
+}
+
 const string syntheticSplitUsage = "Usage: Egm.Replay synthetic-split-audit <frozen-calendar.json> <calendar-id> <authored-rows.json>";
 
 if (args.FirstOrDefault() == "synthetic-split-audit" && args is not [_, "--max-quote-age-ms", _])

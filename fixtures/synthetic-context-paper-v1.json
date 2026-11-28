@@ -1,0 +1,510 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "required-veto-preserves-reducing",
+      "maxPotentialPaperUnits": 4,
+      "coverageFromTick": 0,
+      "coverageUntilExclusiveTick": 80,
+      "statusFixturePolicy": {
+        "maxStatusAgeTicks": 40,
+        "maxQuoteAgeTicks": 10000
+      },
+      "eventFixturePolicy": {
+        "beforeScheduleTicks": 2,
+        "afterScheduleTicks": 2,
+        "maxCalendarAgeTicks": 40,
+        "maxPostInputAgeTicks": 10
+      },
+      "candidate": {
+        "anchorOrdinal": 6,
+        "role": "candidate",
+        "action": {
+          "line": 5,
+          "type": "submit",
+          "id": "proposal-one",
+          "orderId": "candidate-B",
+          "side": "buy",
+          "units": 1
+        }
+      },
+      "statusTape": {
+        "id": "paper-status-1",
+        "instrument": "DEMO-A",
+        "venue": "VENUE-A",
+        "authorityScope": "venue",
+        "statusClockBasis": "observerAlignedFixtureTicks",
+        "quoteClockBasis": "observerAlignedFixtureTicks",
+        "queries": [],
+        "observations": [
+          {"physicalOrdinal": 1, "receiptId": "venue-a-status-1", "observerReceivedTick": 1, "quote": null, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 1, "phase": "tradingResumed"}},
+          {"physicalOrdinal": 2, "receiptId": "quote-1", "observerReceivedTick": 2, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 2, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 3, "receiptId": "quote-2", "observerReceivedTick": 3, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 2, "sourceTick": 3, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 4, "receiptId": "quote-3", "observerReceivedTick": 12, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 3, "sourceTick": 12, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 5, "receiptId": "quote-4", "observerReceivedTick": 13, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 4, "sourceTick": 13, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 6, "receiptId": "quote-5", "observerReceivedTick": 14, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 5, "sourceTick": 14, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}}
+        ]
+      },
+      "calendars": [
+        {"id": "required-clear", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]},
+        {"id": "required-unavailable", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}, {"receiptId": "calendar-2", "sequence": 2, "publishedTick": 11, "observerReceivedTick": 11, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "unavailable", "calendarVersion": 2, "replacesCalendarVersion": 1, "coverageFromTick": null, "coverageUntilExclusiveTick": null, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]},
+        {"id": "optional-unavailable", "mode": "optional", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}, {"receiptId": "calendar-2", "sequence": 2, "publishedTick": 11, "observerReceivedTick": 11, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "unavailable", "calendarVersion": 2, "replacesCalendarVersion": 1, "coverageFromTick": null, "coverageUntilExclusiveTick": null, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]},
+        {"id": "required-foreign", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-B", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]},
+        {"id": "required-clock-unproved", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "comparisonUnproven", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]},
+        {"id": "required-tied", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}, {"receiptId": "calendar-2", "sequence": 2, "publishedTick": 14, "observerReceivedTick": 14, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "unavailable", "calendarVersion": 2, "replacesCalendarVersion": 1, "coverageFromTick": null, "coverageUntilExclusiveTick": null, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]},
+        {"id": "optional-tied", "mode": "optional", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}, {"receiptId": "calendar-2", "sequence": 2, "publishedTick": 14, "observerReceivedTick": 14, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "unavailable", "calendarVersion": 2, "replacesCalendarVersion": 1, "coverageFromTick": null, "coverageUntilExclusiveTick": null, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]},
+        {"id": "required-future-unavailable", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}, {"receiptId": "calendar-2", "sequence": 2, "publishedTick": 15, "observerReceivedTick": 15, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "unavailable", "calendarVersion": 2, "replacesCalendarVersion": 1, "coverageFromTick": null, "coverageUntilExclusiveTick": null, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]},
+        {"id": "required-missing", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": []}
+      ],
+      "nativeHistory": [
+        {"anchorOrdinal": 2, "role": "historicalSeed", "action": {"line": 1, "type": "submit", "id": "seed-submit", "orderId": "prior-B", "side": "buy", "units": 3}},
+        {"anchorOrdinal": 3, "role": "historicalSeed", "action": {"line": 2, "type": "fill", "id": "seed-fill", "orderId": "prior-B", "units": 3}},
+        {"anchorOrdinal": 4, "role": "reducing", "action": {"line": 3, "type": "submit", "id": "reduce-submit", "orderId": "reduce-S", "side": "sell", "units": 1}},
+        {"anchorOrdinal": 5, "role": "reducing", "action": {"line": 4, "type": "fill", "id": "reduce-fill", "orderId": "reduce-S", "units": 1}}
+      ]
+    },
+    {
+      "id": "halt-preserves-native-cancel",
+      "maxPotentialPaperUnits": 4,
+      "coverageFromTick": 0,
+      "coverageUntilExclusiveTick": 80,
+      "statusFixturePolicy": {
+        "maxStatusAgeTicks": 40,
+        "maxQuoteAgeTicks": 10000
+      },
+      "eventFixturePolicy": {
+        "beforeScheduleTicks": 2,
+        "afterScheduleTicks": 2,
+        "maxCalendarAgeTicks": 40,
+        "maxPostInputAgeTicks": 10
+      },
+      "candidate": {
+        "anchorOrdinal": 7,
+        "role": "candidate",
+        "action": {
+          "line": 5,
+          "type": "submit",
+          "id": "proposal-one",
+          "orderId": "candidate-B",
+          "side": "buy",
+          "units": 1
+        }
+      },
+      "statusTape": {
+        "id": "paper-status-2",
+        "instrument": "DEMO-A",
+        "venue": "VENUE-A",
+        "authorityScope": "venue",
+        "statusClockBasis": "observerAlignedFixtureTicks",
+        "quoteClockBasis": "observerAlignedFixtureTicks",
+        "queries": [],
+        "observations": [
+          {"physicalOrdinal": 1, "receiptId": "venue-a-status-1", "observerReceivedTick": 1, "quote": null, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 1, "phase": "tradingResumed"}},
+          {"physicalOrdinal": 2, "receiptId": "quote-1", "observerReceivedTick": 2, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 2, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 3, "receiptId": "quote-2", "observerReceivedTick": 3, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 2, "sourceTick": 3, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 4, "receiptId": "venue-a-status-2", "observerReceivedTick": 4, "quote": null, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 4, "phase": "halted"}},
+          {"physicalOrdinal": 5, "receiptId": "quote-3", "observerReceivedTick": 5, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 3, "sourceTick": 5, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "halted"}},
+          {"physicalOrdinal": 6, "receiptId": "quote-4", "observerReceivedTick": 6, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 4, "sourceTick": 6, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "halted"}},
+          {"physicalOrdinal": 7, "receiptId": "quote-5", "observerReceivedTick": 7, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 5, "sourceTick": 7, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}}
+        ]
+      },
+      "calendars": [
+        {"id": "required-clear", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]}
+      ],
+      "nativeHistory": [
+        {"anchorOrdinal": 2, "role": "historicalSeed", "action": {"line": 1, "type": "submit", "id": "prior-submit", "orderId": "prior-working-B", "side": "buy", "units": 4}},
+        {"anchorOrdinal": 3, "role": "historicalSeed", "action": {"line": 2, "type": "fill", "id": "prior-partial", "orderId": "prior-working-B", "units": 2}},
+        {"anchorOrdinal": 5, "role": "cancelLifecycle", "action": {"line": 3, "type": "requestCancel", "id": "prior-request-cancel", "orderId": "prior-working-B"}},
+        {"anchorOrdinal": 6, "role": "cancelLifecycle", "action": {"line": 4, "type": "confirmCancel", "id": "prior-confirm", "orderId": "prior-working-B"}}
+      ]
+    },
+    {
+      "id": "same-tick-status-not-established",
+      "maxPotentialPaperUnits": 4,
+      "coverageFromTick": 0,
+      "coverageUntilExclusiveTick": 80,
+      "statusFixturePolicy": {
+        "maxStatusAgeTicks": 40,
+        "maxQuoteAgeTicks": 10000
+      },
+      "eventFixturePolicy": {
+        "beforeScheduleTicks": 2,
+        "afterScheduleTicks": 2,
+        "maxCalendarAgeTicks": 40,
+        "maxPostInputAgeTicks": 10
+      },
+      "candidate": {
+        "anchorOrdinal": 4,
+        "role": "candidate",
+        "action": {
+          "line": 2,
+          "type": "submit",
+          "id": "proposal-one",
+          "orderId": "candidate-B",
+          "side": "buy",
+          "units": 1
+        }
+      },
+      "statusTape": {
+        "id": "paper-status-3",
+        "instrument": "DEMO-A",
+        "venue": "VENUE-A",
+        "authorityScope": "venue",
+        "statusClockBasis": "observerAlignedFixtureTicks",
+        "quoteClockBasis": "observerAlignedFixtureTicks",
+        "queries": [],
+        "observations": [
+          {"physicalOrdinal": 1, "receiptId": "venue-a-status-1", "observerReceivedTick": 1, "quote": null, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 1, "phase": "tradingResumed"}},
+          {"physicalOrdinal": 2, "receiptId": "quote-1", "observerReceivedTick": 2, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 2, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 3, "receiptId": "venue-a-status-2", "observerReceivedTick": 14, "quote": null, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 14, "phase": "halted"}},
+          {"physicalOrdinal": 4, "receiptId": "quote-2", "observerReceivedTick": 14, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 2, "sourceTick": 14, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}}
+        ]
+      },
+      "calendars": [
+        {"id": "required-clear", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]}
+      ],
+      "nativeHistory": [
+
+      ]
+    },
+    {
+      "id": "separate-venue-status-is-not-coverage",
+      "maxPotentialPaperUnits": 4,
+      "coverageFromTick": 0,
+      "coverageUntilExclusiveTick": 80,
+      "statusFixturePolicy": {
+        "maxStatusAgeTicks": 40,
+        "maxQuoteAgeTicks": 10000
+      },
+      "eventFixturePolicy": {
+        "beforeScheduleTicks": 2,
+        "afterScheduleTicks": 2,
+        "maxCalendarAgeTicks": 40,
+        "maxPostInputAgeTicks": 10
+      },
+      "candidate": {
+        "anchorOrdinal": 3,
+        "role": "candidate",
+        "action": {
+          "line": 2,
+          "type": "submit",
+          "id": "proposal-one",
+          "orderId": "candidate-B",
+          "side": "buy",
+          "units": 1
+        }
+      },
+      "statusTape": {
+        "id": "paper-status-4",
+        "instrument": "DEMO-A",
+        "venue": "VENUE-A",
+        "authorityScope": "venue",
+        "statusClockBasis": "observerAlignedFixtureTicks",
+        "quoteClockBasis": "observerAlignedFixtureTicks",
+        "queries": [],
+        "observations": [
+          {"physicalOrdinal": 1, "receiptId": "venue-b-status-1", "observerReceivedTick": 1, "quote": null, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-B", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 1, "phase": "tradingResumed"}},
+          {"physicalOrdinal": 2, "receiptId": "quote-1", "observerReceivedTick": 2, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 2, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 3, "receiptId": "quote-2", "observerReceivedTick": 14, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 2, "sourceTick": 14, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}}
+        ]
+      },
+      "calendars": [
+        {"id": "required-clear", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]}
+      ],
+      "nativeHistory": [
+
+      ]
+    },
+    {
+      "id": "unrelated-tied-status-does-not-veto",
+      "maxPotentialPaperUnits": 4,
+      "coverageFromTick": 0,
+      "coverageUntilExclusiveTick": 80,
+      "statusFixturePolicy": {
+        "maxStatusAgeTicks": 40,
+        "maxQuoteAgeTicks": 10000
+      },
+      "eventFixturePolicy": {
+        "beforeScheduleTicks": 2,
+        "afterScheduleTicks": 2,
+        "maxCalendarAgeTicks": 40,
+        "maxPostInputAgeTicks": 10
+      },
+      "candidate": {
+        "anchorOrdinal": 4,
+        "role": "candidate",
+        "action": {
+          "line": 2,
+          "type": "submit",
+          "id": "proposal-one",
+          "orderId": "candidate-B",
+          "side": "buy",
+          "units": 1
+        }
+      },
+      "statusTape": {
+        "id": "paper-status-5",
+        "instrument": "DEMO-A",
+        "venue": "VENUE-A",
+        "authorityScope": "venue",
+        "statusClockBasis": "observerAlignedFixtureTicks",
+        "quoteClockBasis": "observerAlignedFixtureTicks",
+        "queries": [],
+        "observations": [
+          {"physicalOrdinal": 1, "receiptId": "venue-a-status-1", "observerReceivedTick": 1, "quote": null, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 1, "phase": "tradingResumed"}},
+          {"physicalOrdinal": 2, "receiptId": "quote-1", "observerReceivedTick": 2, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 2, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 3, "receiptId": "venue-b-status-2", "observerReceivedTick": 14, "quote": null, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-B", "scope": "venue", "kind": "delta", "sourceEpoch": 1, "sourceSequence": 2, "sourceTick": 14, "phase": "halted"}},
+          {"physicalOrdinal": 4, "receiptId": "quote-2", "observerReceivedTick": 14, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 2, "sourceTick": 14, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}}
+        ]
+      },
+      "calendars": [
+        {"id": "required-clear", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]}
+      ],
+      "nativeHistory": [
+
+      ]
+    },
+    {
+      "id": "status-source-clock-unproved",
+      "maxPotentialPaperUnits": 4,
+      "coverageFromTick": 0,
+      "coverageUntilExclusiveTick": 80,
+      "statusFixturePolicy": {
+        "maxStatusAgeTicks": 40,
+        "maxQuoteAgeTicks": 10000
+      },
+      "eventFixturePolicy": {
+        "beforeScheduleTicks": 2,
+        "afterScheduleTicks": 2,
+        "maxCalendarAgeTicks": 40,
+        "maxPostInputAgeTicks": 10
+      },
+      "candidate": {
+        "anchorOrdinal": 3,
+        "role": "candidate",
+        "action": {
+          "line": 2,
+          "type": "submit",
+          "id": "proposal-one",
+          "orderId": "candidate-B",
+          "side": "buy",
+          "units": 1
+        }
+      },
+      "statusTape": {
+        "id": "paper-status-6",
+        "instrument": "DEMO-A",
+        "venue": "VENUE-A",
+        "authorityScope": "venue",
+        "statusClockBasis": "comparisonUnproven",
+        "quoteClockBasis": "observerAlignedFixtureTicks",
+        "queries": [],
+        "observations": [
+          {"physicalOrdinal": 1, "receiptId": "venue-a-status-1", "observerReceivedTick": 1, "quote": null, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 1, "phase": "tradingResumed"}},
+          {"physicalOrdinal": 2, "receiptId": "quote-1", "observerReceivedTick": 2, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 2, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 3, "receiptId": "quote-2", "observerReceivedTick": 14, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 2, "sourceTick": 14, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}}
+        ]
+      },
+      "calendars": [
+        {"id": "required-clear", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]}
+      ],
+      "nativeHistory": [
+
+      ]
+    },
+    {
+      "id": "status-expired-native-quote-ready",
+      "maxPotentialPaperUnits": 4,
+      "coverageFromTick": 0,
+      "coverageUntilExclusiveTick": 80,
+      "statusFixturePolicy": {
+        "maxStatusAgeTicks": 10,
+        "maxQuoteAgeTicks": 10000
+      },
+      "eventFixturePolicy": {
+        "beforeScheduleTicks": 2,
+        "afterScheduleTicks": 2,
+        "maxCalendarAgeTicks": 40,
+        "maxPostInputAgeTicks": 10
+      },
+      "candidate": {
+        "anchorOrdinal": 3,
+        "role": "candidate",
+        "action": {
+          "line": 2,
+          "type": "submit",
+          "id": "proposal-one",
+          "orderId": "candidate-B",
+          "side": "buy",
+          "units": 1
+        }
+      },
+      "statusTape": {
+        "id": "paper-status-7",
+        "instrument": "DEMO-A",
+        "venue": "VENUE-A",
+        "authorityScope": "venue",
+        "statusClockBasis": "observerAlignedFixtureTicks",
+        "quoteClockBasis": "observerAlignedFixtureTicks",
+        "queries": [],
+        "observations": [
+          {"physicalOrdinal": 1, "receiptId": "venue-a-status-1", "observerReceivedTick": 1, "quote": null, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 1, "phase": "tradingResumed"}},
+          {"physicalOrdinal": 2, "receiptId": "quote-1", "observerReceivedTick": 2, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 2, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 3, "receiptId": "quote-2", "observerReceivedTick": 14, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 2, "sourceTick": 14, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}}
+        ]
+      },
+      "calendars": [
+        {"id": "required-clear", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]}
+      ],
+      "nativeHistory": [
+
+      ]
+    },
+    {
+      "id": "calendar-expired-native-quote-ready",
+      "maxPotentialPaperUnits": 4,
+      "coverageFromTick": 0,
+      "coverageUntilExclusiveTick": 80,
+      "statusFixturePolicy": {
+        "maxStatusAgeTicks": 40,
+        "maxQuoteAgeTicks": 10000
+      },
+      "eventFixturePolicy": {
+        "beforeScheduleTicks": 2,
+        "afterScheduleTicks": 2,
+        "maxCalendarAgeTicks": 10,
+        "maxPostInputAgeTicks": 10
+      },
+      "candidate": {
+        "anchorOrdinal": 3,
+        "role": "candidate",
+        "action": {
+          "line": 2,
+          "type": "submit",
+          "id": "proposal-one",
+          "orderId": "candidate-B",
+          "side": "buy",
+          "units": 1
+        }
+      },
+      "statusTape": {
+        "id": "paper-status-8",
+        "instrument": "DEMO-A",
+        "venue": "VENUE-A",
+        "authorityScope": "venue",
+        "statusClockBasis": "observerAlignedFixtureTicks",
+        "quoteClockBasis": "observerAlignedFixtureTicks",
+        "queries": [],
+        "observations": [
+          {"physicalOrdinal": 1, "receiptId": "venue-a-status-1", "observerReceivedTick": 1, "quote": null, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 1, "phase": "tradingResumed"}},
+          {"physicalOrdinal": 2, "receiptId": "quote-1", "observerReceivedTick": 2, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 2, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 3, "receiptId": "quote-2", "observerReceivedTick": 14, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 2, "sourceTick": 14, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}}
+        ]
+      },
+      "calendars": [
+        {"id": "required-clear", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]}
+      ],
+      "nativeHistory": [
+
+      ]
+    },
+    {
+      "id": "cached-quote-is-not-the-anchor",
+      "maxPotentialPaperUnits": 4,
+      "coverageFromTick": 0,
+      "coverageUntilExclusiveTick": 80,
+      "statusFixturePolicy": {
+        "maxStatusAgeTicks": 40,
+        "maxQuoteAgeTicks": 10000
+      },
+      "eventFixturePolicy": {
+        "beforeScheduleTicks": 2,
+        "afterScheduleTicks": 2,
+        "maxCalendarAgeTicks": 40,
+        "maxPostInputAgeTicks": 10
+      },
+      "candidate": {
+        "anchorOrdinal": 3,
+        "role": "candidate",
+        "action": {
+          "line": 2,
+          "type": "submit",
+          "id": "proposal-one",
+          "orderId": "candidate-B",
+          "side": "buy",
+          "units": 1
+        }
+      },
+      "statusTape": {
+        "id": "paper-status-9",
+        "instrument": "DEMO-A",
+        "venue": "VENUE-A",
+        "authorityScope": "venue",
+        "statusClockBasis": "observerAlignedFixtureTicks",
+        "quoteClockBasis": "observerAlignedFixtureTicks",
+        "queries": [],
+        "observations": [
+          {"physicalOrdinal": 1, "receiptId": "venue-a-status-1", "observerReceivedTick": 1, "quote": null, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 1, "phase": "tradingResumed"}},
+          {"physicalOrdinal": 2, "receiptId": "quote-1", "observerReceivedTick": 2, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 2, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 3, "receiptId": "cached-retry", "observerReceivedTick": 14, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 2, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}}
+        ]
+      },
+      "calendars": [
+        {"id": "required-clear", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]}
+      ],
+      "nativeHistory": [
+
+      ]
+    },
+    {
+      "id": "clear-context-does-not-override-native-cap",
+      "maxPotentialPaperUnits": 4,
+      "coverageFromTick": 0,
+      "coverageUntilExclusiveTick": 80,
+      "statusFixturePolicy": {
+        "maxStatusAgeTicks": 40,
+        "maxQuoteAgeTicks": 10000
+      },
+      "eventFixturePolicy": {
+        "beforeScheduleTicks": 2,
+        "afterScheduleTicks": 2,
+        "maxCalendarAgeTicks": 40,
+        "maxPostInputAgeTicks": 10
+      },
+      "candidate": {
+        "anchorOrdinal": 4,
+        "role": "candidate",
+        "action": {
+          "line": 3,
+          "type": "submit",
+          "id": "proposal-one",
+          "orderId": "candidate-B",
+          "side": "buy",
+          "units": 1
+        }
+      },
+      "statusTape": {
+        "id": "paper-status-10",
+        "instrument": "DEMO-A",
+        "venue": "VENUE-A",
+        "authorityScope": "venue",
+        "statusClockBasis": "observerAlignedFixtureTicks",
+        "quoteClockBasis": "observerAlignedFixtureTicks",
+        "queries": [],
+        "observations": [
+          {"physicalOrdinal": 1, "receiptId": "venue-a-status-1", "observerReceivedTick": 1, "quote": null, "status": {"source": "fixture-status", "instrument": "DEMO-A", "venue": "VENUE-A", "scope": "venue", "kind": "snapshot", "sourceEpoch": 1, "sourceSequence": 1, "sourceTick": 1, "phase": "tradingResumed"}},
+          {"physicalOrdinal": 2, "receiptId": "quote-1", "observerReceivedTick": 2, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 1, "sourceTick": 2, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 3, "receiptId": "quote-2", "observerReceivedTick": 3, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 2, "sourceTick": 3, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}},
+          {"physicalOrdinal": 4, "receiptId": "quote-3", "observerReceivedTick": 14, "status": null, "quote": {"source": "fixture-quote", "instrument": "DEMO-A", "venue": "VENUE-A", "sourceSequence": 3, "sourceTick": 14, "kind": "snapshot", "bid": 100, "ask": 101, "marketStatus": "open"}}
+        ]
+      },
+      "calendars": [
+        {"id": "required-clear", "mode": "required", "instrument": "DEMO-A", "venue": "VENUE-A", "clockBasis": "observerAlignedFixtureTicks", "observations": [{"receiptId": "calendar-1", "sequence": 1, "publishedTick": 1, "observerReceivedTick": 1, "scope": "DEMO-CALENDAR-FIXTURE", "evidenceType": "scheduleCalendar", "fact": "completeEmpty", "calendarVersion": 1, "replacesCalendarVersion": null, "coverageFromTick": 0, "coverageUntilExclusiveTick": 80, "scheduledTick": null, "actualReleaseTick": null, "postInputSourceTick": null}]}
+      ],
+      "nativeHistory": [
+        {"anchorOrdinal": 2, "role": "historicalSeed", "action": {"line": 1, "type": "submit", "id": "cap-seed", "orderId": "prior-B", "side": "buy", "units": 4}},
+        {"anchorOrdinal": 3, "role": "historicalSeed", "action": {"line": 2, "type": "fill", "id": "cap-fill", "orderId": "prior-B", "units": 4}}
+      ]
+    }
+  ]
+}
