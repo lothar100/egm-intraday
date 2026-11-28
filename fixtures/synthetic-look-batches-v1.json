@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "batches": [
+    {
+      "id": "frozen-authored",
+      "batchFingerprint": "6c3f4e8c9e832796a3b6eb3f1c4a12491ad2e60ea36525c2bb0cfded62914cd1",
+      "referenceFixtureFingerprint": "ac8206d56a0c1ec25d408e20b68902397b20e35f6243b4499f096aa2ab7a24c3"
+    },
+    {
+      "id": "stress-authored",
+      "batchFingerprint": "16419be9117f3ed9eff2a79c7fb7a4eae10b0d34d1e0a0e157521db940563615",
+      "referenceFixtureFingerprint": "d00cbf16e7b499b51ee8d7c1ef967b4048a31e8341d895e35acd26c5d76b7311"
+    }
+  ]
+}

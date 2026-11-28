@@ -173,6 +173,8 @@ The [synthetic split audit](egm/synthetic-split-audit.md) checks whole-session c
 
 The [synthetic context-to-paper rehearsal](egm/synthetic-context-paper-rehearsal.md) exercises a required context veto against the existing paper processor and separately checks that eligible reducing actions and recorded cancellation evidence still work.
 
+The [synthetic research-look audit](egm/synthetic-research-look-audit.md) preserves attempts and aborts separately from observed decision occurrences, copies, and unknown observation coverage across two authored batches.
+
 The [recorded synthetic forecast view](egm/omarchy-recorded-forecast.md) shows the exact accepted report for one historical case as three outcome bars, or an abstention explanation with no bars. It is separate from illustrative Jev playback and trading-rule verdicts.
 
 The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md) reports target, stop or exact-horizon outcomes from clean fixture quotes without using forecasts or simulated fills.

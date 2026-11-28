@@ -164,6 +164,28 @@ if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "
     }
 }
 
+const string syntheticResearchLookUsage = "Usage: Egm.Replay synthetic-research-look-audit <pinned-batches.json> <authored-receipts.json>";
+
+if (args.FirstOrDefault() == "synthetic-research-look-audit" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var researchBatches, var researchTape])
+    {
+        Console.Error.WriteLine(syntheticResearchLookUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticResearchLookAudit.Write(researchBatches, researchTape, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+        or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic research-look audit failed: {ex.Message}");
+        return 1;
+    }
+}
+
 const string syntheticContextPaperUsage = "Usage: Egm.Replay synthetic-context-paper-rehearsal <pinned-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-context-paper-rehearsal" && args is not [_, "--max-quote-age-ms", _])
