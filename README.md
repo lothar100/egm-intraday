@@ -301,3 +301,16 @@ Without this optional sidecar only the original recorded quote chart is availabl
 The scrollable evidence shows the signed difference between recorded receipt
 and source event time in 100 ns ticks. It does not measure provider latency
 or supply a provider timestamp that was never recorded.
+
+#### Observe synthetic advisory timing without executing anything
+
+Run `synthetic-advisory-observation fixtures/synthetic-advisory-observation-v1.json earlier --cut 80`
+with the replay executable. Compare the `earlier`, `later` and `tie` samples:
+their frozen input is identical, but moving the authored receipt changes the
+first independently Ready native quote. A tied Ready quote yields unknown
+ordering. Halted and stale native quotes are skipped. The fixed exclusive
+response deadline precedes the validator's maximum source age, so this fixture
+does not independently exercise stale-response classification. Reads before
+the fixed response validation deadline do not show
+future receipts or their validation. This is an authored timing experiment,
+not a Jev call, action, fill, live latency measurement, or strategy result.

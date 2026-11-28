@@ -1,0 +1,63 @@
+{
+  "quotes": [
+    "{\"schemaVersion\":1,\"source\":\"synthetic\",\"instrument\":\"DEMO\",\"sequence\":1,\"kind\":\"snapshot\",\"eventAtUtc\":\"2026-10-27T12:00:00.0000000Z\",\"receivedAtUtc\":\"2026-10-27T12:00:00.0000000Z\",\"bid\":2,\"ask\":3,\"marketStatus\":\"open\"}",
+    "{\"schemaVersion\":1,\"source\":\"synthetic\",\"instrument\":\"DEMO\",\"sequence\":2,\"kind\":\"snapshot\",\"eventAtUtc\":\"2026-10-27T12:00:00.0000025Z\",\"receivedAtUtc\":\"2026-10-27T12:00:00.0000025Z\",\"bid\":2,\"ask\":3,\"marketStatus\":\"open\"}",
+    "{\"schemaVersion\":1,\"source\":\"synthetic\",\"instrument\":\"DEMO\",\"sequence\":3,\"kind\":\"snapshot\",\"eventAtUtc\":\"2026-10-27T12:00:00.0000040Z\",\"receivedAtUtc\":\"2026-10-27T12:00:00.0000040Z\",\"bid\":2,\"ask\":3,\"marketStatus\":\"halted\"}",
+    "{\"schemaVersion\":1,\"source\":\"synthetic\",\"instrument\":\"DEMO\",\"sequence\":4,\"kind\":\"snapshot\",\"eventAtUtc\":\"2026-10-27T11:59:59.9980000Z\",\"receivedAtUtc\":\"2026-10-27T12:00:00.0000045Z\",\"bid\":2,\"ask\":3,\"marketStatus\":\"open\"}",
+    "{\"schemaVersion\":1,\"source\":\"synthetic\",\"instrument\":\"DEMO\",\"sequence\":5,\"kind\":\"snapshot\",\"eventAtUtc\":\"2026-10-27T12:00:00.0000055Z\",\"receivedAtUtc\":\"2026-10-27T12:00:00.0000055Z\",\"bid\":2,\"ask\":3,\"marketStatus\":\"open\"}",
+    "{\"schemaVersion\":1,\"source\":\"synthetic\",\"instrument\":\"DEMO\",\"sequence\":6,\"kind\":\"snapshot\",\"eventAtUtc\":\"2026-10-27T12:00:00.0000070Z\",\"receivedAtUtc\":\"2026-10-27T12:00:00.0000070Z\",\"bid\":2,\"ask\":3,\"marketStatus\":\"open\"}",
+    "{\"schemaVersion\":1,\"source\":\"synthetic\",\"instrument\":\"DEMO\",\"sequence\":7,\"kind\":\"snapshot\",\"eventAtUtc\":\"2026-10-27T12:00:00.0000090Z\",\"receivedAtUtc\":\"2026-10-27T12:00:00.0000090Z\",\"bid\":2,\"ask\":3,\"marketStatus\":\"open\"}"
+  ],
+  "cases": {
+    "earlier": {
+      "receivedTick": 15,
+      "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"advisory-timing\",\"inputSha256\":\"1f4f3b6bbaef4724d6375051a016162e346780bbf396acaa6c69742eedb8d52f\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":250000,\"timeout\":250000}}",
+      "coveredThroughTick": 80
+    },
+    "later": {
+      "receivedTick": 35,
+      "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"advisory-timing\",\"inputSha256\":\"1f4f3b6bbaef4724d6375051a016162e346780bbf396acaa6c69742eedb8d52f\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":250000,\"timeout\":250000}}",
+      "coveredThroughTick": 80
+    },
+    "tie": {
+      "receivedTick": 25,
+      "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"advisory-timing\",\"inputSha256\":\"1f4f3b6bbaef4724d6375051a016162e346780bbf396acaa6c69742eedb8d52f\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":250000,\"timeout\":250000}}",
+      "coveredThroughTick": 80
+    },
+    "blocked-tie": {
+      "receivedTick": 40,
+      "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"advisory-timing\",\"inputSha256\":\"1f4f3b6bbaef4724d6375051a016162e346780bbf396acaa6c69742eedb8d52f\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":250000,\"timeout\":250000}}",
+      "coveredThroughTick": 80
+    },
+    "late": {
+      "receivedTick": 50,
+      "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"advisory-timing\",\"inputSha256\":\"1f4f3b6bbaef4724d6375051a016162e346780bbf396acaa6c69742eedb8d52f\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":250000,\"timeout\":250000}}",
+      "coveredThroughTick": 80
+    },
+    "absent": {
+      "receivedTick": null,
+      "rawPayload": null,
+      "coveredThroughTick": 80
+    },
+    "future": {
+      "receivedTick": 81,
+      "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"advisory-timing\",\"inputSha256\":\"1f4f3b6bbaef4724d6375051a016162e346780bbf396acaa6c69742eedb8d52f\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":250000,\"timeout\":250000}}",
+      "coveredThroughTick": 80
+    },
+    "invalid": {
+      "receivedTick": 15,
+      "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"advisory-timing\",\"inputSha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":250000,\"timeout\":250000}}",
+      "coveredThroughTick": 80
+    },
+    "incomplete": {
+      "receivedTick": 35,
+      "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"advisory-timing\",\"inputSha256\":\"1f4f3b6bbaef4724d6375051a016162e346780bbf396acaa6c69742eedb8d52f\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":250000,\"timeout\":250000}}",
+      "coveredThroughTick": 39
+    },
+    "no-successor": {
+      "receivedTick": 35,
+      "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"advisory-timing\",\"inputSha256\":\"1f4f3b6bbaef4724d6375051a016162e346780bbf396acaa6c69742eedb8d52f\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":250000,\"timeout\":250000}}",
+      "coveredThroughTick": 50
+    }
+  }
+}

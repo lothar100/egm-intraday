@@ -119,6 +119,27 @@ if (args.FirstOrDefault() == "synthetic-same-run-paper" && args is not [_, "--ma
     }
 }
 
+if (args.FirstOrDefault() == "synthetic-advisory-observation" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var observationFixture, var observationSample, "--cut", var observationCut] ||
+        !long.TryParse(observationCut, NumberStyles.None, CultureInfo.InvariantCulture, out long observationTick))
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-advisory-observation <sealed-fixture> <sample> --cut <observer-tick>");
+        return 2;
+    }
+    try
+    {
+        SyntheticAdvisoryObservation.Write(observationFixture, observationSample, observationTick, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic advisory observation failed: {error.Message}");
+        return 1;
+    }
+}
+
 const string submissionHistoryUsage = "Usage: Egm.Replay synthetic-submission-history <submission-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-submission-history" && args is not [_, "--max-quote-age-ms", _])
