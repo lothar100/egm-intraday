@@ -53,6 +53,7 @@ internal static class SameRunPaperPresentation
         if (candidates.GetArrayLength() != 3)
             throw new InvalidDataException("Expected the three exact synthetic stream-advisory rows.");
         var rows = ImmutableArray.CreateBuilder<CurrentStreamAdvisoryRow>(3);
+        string protocol = Text(root, "protocol");
         SnapshotFrame? previous = null;
         foreach (var row in candidates.EnumerateArray())
         {
@@ -61,16 +62,19 @@ internal static class SameRunPaperPresentation
             var input = row.GetProperty("input");
             var quote = ReadQuoteClock(input.GetProperty("quote"));
             string strategy = Text(input, "strategyRevision");
+            var identity = new CurrentStreamForecastIdentity(Text(input, "task"), Text(input, "basis"),
+                Text(input, "origin"), Text(input, "artifact"), input.GetProperty("horizonTicks").GetInt32());
             if (prior.Snapshot.Revision != rows.Count || after.Snapshot.Revision != rows.Count + 1 ||
                 (previous is not null && previous != prior) || after.Snapshot.State.LastAction is not { } action ||
                 action.Index != after.Snapshot.Revision || action.Id != id || action.Line != quote.Line ||
-                strategy != "fixed-buy-candidates-v1")
+                strategy != "fixed-buy-candidates-v1" || Text(input, "protocol") != protocol ||
+                identity is not { HorizonTicks: > 0, Origin: "synthetic-observer-receipt" })
                 throw new InvalidDataException("Synthetic advisory and native post-action frame differ.");
             previous = after;
             var window = plan.InitialWindows[0];
-            rows.Add(new(after, strategy, quote.Describe(), window.Body, window.RecordedForecast!, window.RecordedNativeRule!));
+            rows.Add(new(after, strategy, quote.Describe(), window.Body, window.RecordedForecast!, window.RecordedNativeRule!, identity));
         }
-        return new CurrentStreamAdvisory(rows.MoveToImmutable());
+        return new CurrentStreamAdvisory(rows.MoveToImmutable(), protocol);
     }
 
     private static SameRunPaperPlaybackPlan BuildPlayback(JsonElement root, bool quoteClockDetail)

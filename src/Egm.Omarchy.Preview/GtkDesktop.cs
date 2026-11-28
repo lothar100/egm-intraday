@@ -40,7 +40,8 @@ internal static partial class GtkDesktop
         ["gtk_widget_show", "gtk_widget_hide", "gtk_widget_set_no_show_all"];
 
     internal static NativeAbiProbe Probe(bool includeScrollable = false, bool includeJev = false,
-        bool includeRecordedQuotes = false, bool includeRecordedForecastBars = false, bool includePlaybackVisibility = false)
+        bool includeRecordedQuotes = false, bool includeRecordedForecastBars = false, bool includePlaybackVisibility = false,
+        bool includeStreamViewport = false)
     {
         NativeLibraryCheck[] libs =
         [
@@ -49,7 +50,8 @@ internal static partial class GtkDesktop
                 "gtk_container_set_border_width", "gtk_label_new", "gtk_label_set_text", "gtk_label_set_xalign", "gtk_label_set_line_wrap",
                 "gtk_label_set_selectable", "gtk_menu_bar_new", "gtk_menu_new", "gtk_menu_item_new_with_label",
                 "gtk_menu_item_set_submenu", "gtk_menu_shell_append", "gtk_widget_show_all", "gtk_main",
-                "gtk_main_level", "gtk_main_quit", .. (includeScrollable ? ScrollableExports : []),
+                "gtk_main_level", "gtk_main_quit", .. (includeScrollable || includeStreamViewport ? ScrollableExports : []),
+                .. (includeStreamViewport ? new[] { "gtk_scrolled_window_set_propagate_natural_height", "gtk_widget_set_can_focus" } : []),
                 .. (includeJev || includeRecordedForecastBars ? ProgressExports : []), .. (includeJev || includePlaybackVisibility ? JevExports : []),
                 .. (includeRecordedQuotes ? GtkRecordedQuotes.GtkExports : []) ]),
             Inspect(GObject, "g_signal_connect_data"),
@@ -97,7 +99,7 @@ internal static partial class GtkDesktop
         if (currentAdvisory is not null && feed is null)
             throw new InvalidOperationException("Current advisory requires one verified paper feed.");
         if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, recordedBars || currentAdvisory is not null,
-            includePlaybackVisibility: currentAdvisory is not null).ExportsAvailable)
+            includePlaybackVisibility: currentAdvisory is not null, includeStreamViewport: currentAdvisory is not null).ExportsAvailable)
         {
             Console.Error.WriteLine("Required GTK 3 native exports unavailable; no display initialized.");
             return 3;
@@ -175,7 +177,16 @@ internal static partial class GtkDesktop
             foreach (var spec in projected.InitialWindows)
             {
                 if (!windows.TryGetValue(spec.Role, out var slot)) continue;
-                gtk_label_set_text(slot.Label, spec.Body);
+                if (slot.StreamViewport is { } viewport)
+                {
+                    var detail = spec.StreamDetail ?? throw new InvalidOperationException("Missing the current Detail projection.");
+                    if (viewport.Summary != detail.Summary)
+                        gtk_label_set_text(slot.Label, viewport.Summary = detail.Summary);
+                    // Don't invalidate scroll/selection when presenting the same latest body.
+                    if (viewport.Body != detail.TechnicalBody)
+                        gtk_text_buffer_set_text(viewport.Buffer, viewport.Body = detail.TechnicalBody, -1);
+                }
+                else gtk_label_set_text(slot.Label, spec.Body);
                 if (slot.CurrentAdvisories is { } rows) PaintCurrentAdvisories(rows, spec);
             }
             specs = projected.InitialWindows;
@@ -229,17 +240,20 @@ internal static partial class GtkDesktop
                 return;
             }
             var spec = JevPlayback.Select(specs, role);
+            var streamDetail = currentAdvisory is not null && role == "detail" ? spec.StreamDetail ??
+                throw new InvalidOperationException("Missing the current Detail projection.") : null;
             nint window = gtk_window_new(0); // GTK_WINDOW_TOPLEVEL, not transient or user-positioned.
             if (window == 0) throw new InvalidOperationException("GTK failed to create the requested top-level.");
-            nint label = spec.Scrollable ? 0 : gtk_label_new(spec.Body); // Plain UTF-8 text, not markup.
-            if (spec.RecordedForecast is not null && label == 0)
-                throw new InvalidOperationException("GTK could not create the recorded forecast explanation.");
+            nint label = spec.Scrollable ? 0 : gtk_label_new(streamDetail?.Summary ?? spec.Body); // Plain UTF-8 text, not markup.
+            if ((spec.RecordedForecast is not null || streamDetail is not null) && label == 0)
+                throw new InvalidOperationException("GTK could not create the forecast explanation or status.");
             var slot = new NativeSlot(window, label, []);
             windows.Add(spec.Role, slot);
             gtk_window_set_title(window, spec.Title);
             gtk_window_set_default_size(window, spec.Width, spec.Height);
-            nint box = gtk_box_new(1, 12);
-            gtk_container_set_border_width(box, 14);
+            nint box = gtk_box_new(1, streamDetail is null ? 12 : 6);
+            if (box == 0) throw new InvalidOperationException("GTK could not create the window layout.");
+            gtk_container_set_border_width(box, streamDetail is null ? 14u : 8u);
             gtk_container_add(window, box);
 
             nint bar = gtk_menu_bar_new();
@@ -269,7 +283,30 @@ internal static partial class GtkDesktop
                 }));
             }
             gtk_box_pack_start(box, bar, 0, 1, 0);
-            if (spec.Scrollable)
+            if (streamDetail is not null)
+            {
+                gtk_label_set_xalign(label, 0);
+                gtk_label_set_line_wrap(label, 1);
+                gtk_box_pack_start(box, label, 0, 1, 0);
+                slot.CurrentAdvisories = Enumerable.Range(0, 4).Select(_ => AddCurrentAdvisory(box)).ToArray();
+
+                nint scroller = gtk_scrolled_window_new(0, 0);
+                nint view = gtk_text_view_new();
+                if (scroller == 0 || view == 0) throw new InvalidOperationException("GTK could not create the current Detail viewport.");
+                gtk_scrolled_window_set_policy(scroller, 2, 1); // Horizontal never; vertical automatic.
+                gtk_scrolled_window_set_propagate_natural_height(scroller, 0);
+                gtk_text_view_set_wrap_mode(view, 3); // GTK_WRAP_WORD_CHAR.
+                gtk_text_view_set_editable(view, 0);
+                gtk_widget_set_can_focus(view, 1);
+                gtk_text_view_set_cursor_visible(view, 1); // Keep normal focus, selection and copy without editing.
+                nint buffer = gtk_text_view_get_buffer(view);
+                if (buffer == 0) throw new InvalidOperationException("GTK could not create the current Detail text buffer.");
+                gtk_text_buffer_set_text(buffer, streamDetail.TechnicalBody, -1);
+                slot.StreamViewport = new(buffer, streamDetail);
+                gtk_container_add(scroller, view);
+                gtk_box_pack_start(box, scroller, 1, 1, 0);
+            }
+            else if (spec.Scrollable)
             {
                 nint scroller = gtk_scrolled_window_new(0, 0);
                 nint view = gtk_text_view_new();
@@ -287,15 +324,12 @@ internal static partial class GtkDesktop
                 gtk_label_set_xalign(label, 0);
                 gtk_label_set_line_wrap(label, 1);
                 gtk_label_set_selectable(label, 1);
-                bool advisoryDetail = currentAdvisory is not null && spec.Role == "detail";
-                bool compact = advisoryDetail || spec.Jev is not null || spec.RecordedQuotes is not null ||
+                bool compact = spec.Jev is not null || spec.RecordedQuotes is not null ||
                     spec.RecordedForecast is { Rows.Length: > 0 } || spec.RecordedNativeRule is not null;
                 gtk_box_pack_start(box, label, compact ? 0 : 1, 1, 0);
-                if (advisoryDetail)
-                    slot.CurrentAdvisories = Enumerable.Range(0, 4).Select(_ => AddCurrentAdvisory(box)).ToArray();
-                else if (spec.RecordedForecast is { } forecast)
+                if (spec.RecordedForecast is { } forecast)
                     foreach (var row in forecast.Rows) AddRecordedBar(box, row.Label, row.BarText, row.BarFraction);
-                if (!advisoryDetail && spec.RecordedNativeRule is { } rule)
+                if (spec.RecordedNativeRule is { } rule)
                 {
                     string detail = rule.Heading + "\n" + rule.Disposition + ": " + rule.Explanation;
                     if (rule.Percent is int percent)
@@ -368,16 +402,19 @@ internal static partial class GtkDesktop
 
     private static CurrentAdvisoryWidget AddCurrentAdvisory(nint box)
     {
+        nint line = gtk_box_new(0, 6);
         nint label = gtk_label_new("");
         nint bar = gtk_progress_bar_new();
-        if (label == 0 || bar == 0) throw new InvalidOperationException("Could not create the current advisory row.");
+        if (line == 0 || label == 0 || bar == 0) throw new InvalidOperationException("Could not create the current advisory row.");
         gtk_label_set_xalign(label, 0);
         gtk_label_set_line_wrap(label, 1);
+        gtk_widget_set_no_show_all(line, 1);
         gtk_widget_set_no_show_all(label, 1);
         gtk_widget_set_no_show_all(bar, 1);
-        gtk_box_pack_start(box, label, 0, 1, 0);
-        gtk_box_pack_start(box, bar, 0, 1, 0);
-        return new(label, bar);
+        gtk_box_pack_start(line, label, 0, 1, 0);
+        gtk_box_pack_start(line, bar, 1, 1, 0);
+        gtk_box_pack_start(box, line, 0, 1, 0);
+        return new(line, label, bar);
     }
 
     private static void PaintCurrentAdvisories(CurrentAdvisoryWidget[] rows, NativeWindow? spec)
@@ -395,13 +432,14 @@ internal static partial class GtkDesktop
             else Paint(rows[i], "", "", null);
         }
         if (spec?.RecordedNativeRule is { Percent: int percent } rule)
-            Paint(rows[3], rule.Heading + " · " + rule.Disposition + ": " + rule.Explanation,
+            Paint(rows[3], "Unit cap · " + rule.Disposition,
                 FormattableString.Invariant($"{percent}%"), percent / 100.0);
         else Paint(rows[3], "", "", null);
 
         static void Paint(CurrentAdvisoryWidget row, string label, string text, double? fraction)
         {
             // Hide before rewrites so no hidden row can transiently retain old evidence.
+            gtk_widget_hide(row.Container);
             gtk_widget_hide(row.Caption);
             gtk_widget_hide(row.Bar);
             gtk_label_set_text(row.Caption, label);
@@ -412,6 +450,7 @@ internal static partial class GtkDesktop
             {
                 gtk_widget_show(row.Caption);
                 gtk_widget_show(row.Bar);
+                gtk_widget_show(row.Container);
             }
         }
     }
@@ -500,7 +539,13 @@ internal static partial class GtkDesktop
             throw new InvalidOperationException($"GTK could not bind the local {signal} callback.");
     }
 
-    private sealed record CurrentAdvisoryWidget(nint Caption, nint Bar);
+    private sealed record CurrentAdvisoryWidget(nint Container, nint Caption, nint Bar);
+    private sealed class CurrentStreamViewport(nint buffer, CurrentStreamDetail initial)
+    {
+        internal nint Buffer { get; } = buffer;
+        internal string Summary { get; set; } = initial.Summary;
+        internal string Body { get; set; } = initial.TechnicalBody;
+    }
     private sealed record JevWidget(string Id, nint Label, nint Bar);
     private sealed record JevGroup(nint Heading, JevWidget[] Rows);
     private sealed record JevWidgets(JevGroup Options, JevGroup Rules);
@@ -508,6 +553,7 @@ internal static partial class GtkDesktop
     {
         internal JevWidgets? Jev { get; set; }
         internal CurrentAdvisoryWidget[]? CurrentAdvisories { get; set; }
+        internal CurrentStreamViewport? StreamViewport { get; set; }
         internal GtkRecordedQuotes.Draw? Draw { get; set; }
     }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Signal(nint widget, nint data);
@@ -530,6 +576,7 @@ internal static partial class GtkDesktop
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_label_set_selectable(nint label, int selectable);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_scrolled_window_new(nint horizontal, nint vertical);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_scrolled_window_set_policy(nint window, int horizontal, int vertical);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_scrolled_window_set_propagate_natural_height(nint window, int propagate);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_text_view_new();
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_text_view_set_editable(nint view, int editable);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_text_view_set_cursor_visible(nint view, int visible);
@@ -543,6 +590,7 @@ internal static partial class GtkDesktop
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_menu_item_set_submenu(nint item, nint submenu);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_menu_shell_append(nint menu, nint child);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_show_all(nint widget);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_set_can_focus(nint widget, int focus);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_set_no_show_all(nint widget, int value);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_show(nint widget);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_hide(nint widget);

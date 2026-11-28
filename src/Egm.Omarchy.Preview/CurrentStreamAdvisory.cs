@@ -5,10 +5,15 @@ using Egm.Snapshot;
 
 namespace Egm.Omarchy.Preview;
 
-internal sealed record CurrentStreamAdvisoryRow(SnapshotFrame After, string FrozenStrategy, string QuoteEvidence,
-    string Body, RecordedForecastData Forecast, RecordedNativeRule Rule);
+internal sealed record CurrentStreamForecastIdentity(string Task, string Basis, string Origin, string Artifact, int HorizonTicks);
 
-internal sealed class CurrentStreamAdvisory(ImmutableArray<CurrentStreamAdvisoryRow> rows)
+internal sealed record CurrentStreamAdvisoryRow(SnapshotFrame After, string FrozenStrategy, string QuoteEvidence,
+    string Body, RecordedForecastData Forecast, RecordedNativeRule Rule, CurrentStreamForecastIdentity Identity);
+
+// Native GTK layout only. The existing headless Body and recorded evidence fields are unchanged.
+internal sealed record CurrentStreamDetail(string Summary, string TechnicalBody);
+
+internal sealed class CurrentStreamAdvisory(ImmutableArray<CurrentStreamAdvisoryRow> rows, string protocol)
 {
     internal NativeWindowPlan Build(NativeFeedUpdate update)
     {
@@ -31,15 +36,67 @@ internal sealed class CurrentStreamAdvisory(ImmutableArray<CurrentStreamAdvisory
         {
             if (window.Role != "detail") return window;
             if (witness is null)
-                return window with { Body = window.Body + "\n\n" + scope + "\nNo advisory or hard-rule bars bound to this confirmed cursor." };
+            {
+                string unbound = window.Body + "\n\n" + scope + "\nNo advisory or hard-rule bars bound to this confirmed cursor.";
+                return window with { Body = unbound, StreamDetail = new(Summary(null), unbound) };
+            }
             var body = window.Body + "\n\n" + scope +
                 "\nFrozen synthetic strategy: " + witness.FrozenStrategy + "\n\n" +
                 witness.Body + "\n\n" + witness.QuoteEvidence;
             if (witness.Rule.Percent is null)
                 body += "\n\n" + witness.Rule.Heading + " · " + witness.Rule.Disposition + ": " + witness.Rule.Explanation;
-            return window with { Body = body, RecordedForecast = witness.Forecast, RecordedNativeRule = witness.Rule };
+            return window with
+            {
+                Body = body, RecordedForecast = witness.Forecast, RecordedNativeRule = witness.Rule,
+                StreamDetail = new(Summary(witness), TechnicalBody(body, witness))
+            };
         }).ToArray();
         return ordinary with { InitialWindows = joined };
+
+        string Summary(CurrentStreamAdvisoryRow? bound)
+        {
+            const string mode = "Offline synthetic paper";
+            var at = cursor.Revision is int rev ? FormattableString.Invariant($" · r{rev}") : "";
+            if (cursor.Status == "staleLastKnown")
+                return mode + "\nStale" + at + " · no current bars";
+            if (update.EndReason is not null)
+                return mode + "\nInput ended · no verified snapshot";
+            if (cursor.Status != "validatedSnapshot")
+                return mode + "\nWaiting for a verified snapshot";
+            if (model.State is { Complete: true })
+                return mode + "\nReplay complete" + at + " · no current bars";
+            var action = model.State?.LastAction is { } last
+                ? FormattableString.Invariant($" · action {last.Index}") : "";
+            string evidence = bound switch
+            {
+                null => "No bound advisory or rule",
+                { Forecast.AbstainReason: "lateReceipt" } => "Forecast withheld: late receipt",
+                { Forecast.Rows.Length: 0 } => "Forecast withheld",
+                { Rule.Percent: null } => "Authored forecast · rule not evaluated",
+                _ => "Authored forecast · binary paper rule"
+            };
+            return mode + "\nCurrent" + at + action + "\n" + evidence;
+        }
+    }
+
+    private string TechnicalBody(string body, CurrentStreamAdvisoryRow bound)
+    {
+        var forecast = bound.Forecast;
+        string outcomes = forecast.Rows.Length > 0
+            ? string.Join("\n", forecast.Rows.Select(row => $"{row.Label}: {row.BarText}"))
+            : "Unavailable: " + (forecast.AbstainReason == "lateReceipt" ? "late receipt" : "authored forecast withheld");
+        string age = forecast.SourceAgeTicks is long tick
+            ? FormattableString.Invariant($"Authored source age: {tick} fixture UTC ticks.") : "Authored source age unavailable.";
+        var rule = bound.Rule;
+        string binary = rule.Percent is int percent
+            ? FormattableString.Invariant($"{rule.Heading} · {rule.Disposition}: {percent}% (binary verdict, not a probability).\n{rule.Explanation}")
+            : "Binary paper rule: no percentage; see the not-evaluated reason above.";
+        var identity = bound.Identity;
+        return $"{body}\n\nForecast protocol: {protocol}. Authored artifact: {identity.Artifact}.\n" +
+            $"Forecast task: {identity.Task}; outcome basis: {identity.Basis}.\n" +
+            FormattableString.Invariant($"Horizon: {identity.HorizonTicks} fixture UTC ticks from the authored observer receipt ({identity.Origin}).\n") +
+            $"{age} Authored example; no calibration measured.\n" +
+            $"Authored outcome percentages\n{outcomes}\n\n{binary}";
     }
 }
 

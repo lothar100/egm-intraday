@@ -20,6 +20,12 @@ These Linux modes need two distinct inherited anonymous read descriptors and std
 - Exact revision 3: authored **33.3333%, 33.3334%, 33.3333%**; the native rule is **Not evaluated**, with no rule percentage.
 - No confirmed frame, wrong action/run/epoch/quote binding, different frame digest, completion, reader error or EOF: **no bars**. Closing and reopening does not replay old percentages. A cached repeat on a stale replacement reader stays clear; a later confirmed exact matching revision can display again. A successor epoch has no proof in this fixture report and does not inherit advisory rows.
 
+## Read the bars in a tiled Detail pane
+
+The top of the current-stream Detail window keeps the short status and action summary, authored forecast bars, and separate binary unit-cap rule above the scrolling area. The read-only text area below holds the full run identity, action and forecast provenance, quote timing, exact percentages, and paper-rule explanation. You can focus and select the text to copy it. Reopening or presenting Detail at the same revision does not rewrite unchanged text; a new or stale snapshot can replace it. A completed frame and a disconnected stale frame have distinct status and no bars.
+
+Only this opt-in live-following fixture layout changes. The serialized plan, pipe, other windows, and historical previews are unchanged. The GTK tests check actual widget wiring and callbacks against a local ABI double. They do not establish what fits in a particular Omarchy tile or verify real compositor, keyboard, clipboard or accessibility behavior.
+
 The preview captures and validates the bounded regular-file artifact against a compiled digest before GTK initializes; it does not read paths again, listen for updates to that file, or consume a process-descriptor path as evidence. The sealed native after-frame binds the entire run/epoch/revision and paper action; the same candidate validator binds its exact prior snapshot, fixed strategy, quote line/clock and receipt timing. Displaying the sealed row for an independently valid current frame does not claim that the viewer received each preceding frame or authenticated its sender.
 
 The actual guarded test invokes the native producer, paces its frames through inherited pipes and invokes real GTK menu/timer callbacks through an ABI double. It tests synchronous menu reopening and presenting after EOF or progress between GTK ticks, exact zero versus absent bars, malformed input, and epoch rebinding. It does not establish actual GTK visuals on Omarchy.

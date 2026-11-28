@@ -79,7 +79,9 @@ def launch(preview, mode, frame, path, env=None, *, restart_past=None):
         args = ["dotnet", preview, mode, frame["snapshot"]["runId"], frame["snapshot"]["epoch"]]
         if restart_past is not None:
             args += [SUCCESSOR, restart_past["snapshotSha256"]]
-        args += [str(start), str(next_), path]
+        args += [str(start), str(next_)]
+        if path is not None:
+            args += [path]
         p = subprocess.Popen(args, pass_fds=(start,next_,ctrl),
                              env=dict(env or os.environ, EGM_GTK_ABI_CONTROL_FD=str(ctrl)),
                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0)
@@ -119,6 +121,7 @@ def semantic(plan, revision, expected):
             assert rule["disposition"] == "Not evaluated" and "No cap percentage" in detail["body"]
     assert all("recordedForecast" not in w and "recordedNativeRule" not in w
                for w in plan["initialWindows"] if w["role"] != "detail")
+    assert all("streamDetail" not in w and "technicalBody" not in w for w in plan["initialWindows"])
     return detail
 
 
@@ -222,6 +225,56 @@ def gui_finish(p, gui, opened):
     finished(p)
 
 
+
+def viewport(gui, detail, exactly, *, writes=None, other=(0, 1, 3)):
+    observed, plain = {}, []
+    for line in gui.call("layout"):
+        kind, index, *fields = line.split(":")
+        if kind == "plain":
+            assert not fields
+            plain.append(int(index))
+            continue
+        assert kind == "viewport"
+        handle, written, header = fields
+        observed[int(index)] = (int(handle), int(written), bytes.fromhex(header).decode())
+    assert list(observed) == [detail] and plain == list(other)
+    handle, written, header = observed[detail]
+    assert handle > 0 and header == "Offline synthetic paper\n" + exactly
+    if writes is not None:
+        assert written == writes
+    return handle, written
+
+
+def technical(body, revision):
+    assert "SYNTHETIC FIXTURE EVIDENCE ONLY" in body and "not the forecast observer clock" in body
+    assert "Forecast protocol: same-run-paper-forecast-v1" in body and "no calibration measured" in body
+    assert "Authored artifact: authored-paper-candidate-fixture-v1" in body
+    assert "outcome basis: exclusive-target-stop-timeout-v1." in body
+    assert "Horizon: 20 fixture UTC ticks from the authored observer receipt (synthetic-observer-receipt)." in body
+    if revision == 1:
+        assert "Authored source age: 7 fixture UTC ticks" in body
+        assert "Target first: 50%\nStop first: 50%\nTimeout: 0%" in body
+        assert ("potential unit cap · Block: 0% (binary verdict, not a probability).\n"
+                "Recorded predicate: held 0 + reserved 0 + requested 5; cap 4. No fill on this action.") in body
+    elif revision == 2:
+        assert "receipt at or after the deadline" in body and "Unavailable: late receipt" in body
+        assert "Authored source age: 38 fixture UTC ticks" in body and "Target first:" not in body
+        assert ("potential unit cap · Pass: 100% (binary verdict, not a probability).\n"
+                "Recorded predicate: held 0 + reserved 0 + requested 4; cap 4. No fill on this action.") in body
+    elif revision == 3:
+        assert "Authored source age: 64 fixture UTC ticks" in body
+        assert "Target first: 33.3333%\nStop first: 33.3334%\nTimeout: 33.3333%" in body
+        assert "Not evaluated: Earlier native disposition: workingOrderExists. No cap percentage." in body
+        assert "Binary paper rule: no percentage" in body and "(binary verdict, not a probability)" not in body
+    else:
+        raise AssertionError("Expected one authored case")
+
+
+def no_technical_advice(body):
+    assert "No advisory or hard-rule bars bound" in body
+    for marker in ("Authored outcome percentages", "Recorded predicate:", "Forecast protocol:", "fixture UTC ticks"):
+        assert marker not in body, (marker, body)
+
 def native(preview, report, raw, frames, env):
     capture=report.with_name("native-captured.json")
     capture.write_bytes(report.read_bytes())
@@ -232,33 +285,70 @@ def native(preview, report, raw, frames, env):
         raw_change=bytearray(report.read_bytes()); raw_change[-3]^=1
         capture.write_bytes(raw_change)
         actual_bars(gui,2,none)
+        initial = viewport(gui,2,"Waiting for a verified snapshot",writes=1)
+        assert not gui.call("activate 1 Detail")
+        assert viewport(gui,2,"Waiting for a verified snapshot",writes=1) == initial
         send(first,raw[0]); gui.wait(lambda w: "Revision: 0" in w[2][4])
-        send(first,raw[1]); gui.wait(lambda w: "Revision: 1" in w[2][4])
+        opened = viewport(gui,2,"Current · r0\nNo bound advisory or rule",writes=2)
+        assert opened[0] == initial[0]
+        send(first,raw[1]); bound = gui.wait(lambda w: "Revision: 1" in w[2][4])
+        technical(bound[2][4],1)
         actual_bars(gui,2,EXPECTED[1])
+        assert viewport(gui,2,"Current · r1 · action 1\nAuthored forecast · binary paper rule",writes=3)[0] == initial[0]
         assert not gui.call("close 2")
         first.close() # EOF after last GTK timer but before opening via actual Views menu.
         rows=show_menu_until(gui,"activate 0 Detail",lambda w: "endOfStream" in w[4][4])
         assert all("Stale last-known snapshot" in rows[i][4] for i in (0,1,4)) and rows[4][3]==DETAIL
         actual_bars(gui,4,none)
+        no_technical_advice(rows[4][4])
+        stale = viewport(gui,4,"Stale · r1 · no current bars")
+        assert stale[0] != initial[0] and stale[1] in (1, 2)
+        # A click before the worker published EOF may legitimately have opened once on r1.
+        assert not gui.call("activate 1 Detail")
+        assert viewport(gui,4,"Stale · r1 · no current bars") == stale
         send(new,raw[1])
         assert queued(repl.fileno())==len(raw[1])
         assert not gui.call("activate 0 Reattach read-only input")
         rows=show_menu_until(gui,"activate 1 Detail",lambda w: queued(repl.fileno())==0 and "endOfStream" not in w[4][4])
         assert all("Stale last-known snapshot" in rows[i][4] for i in (0,1,4))
         actual_bars(gui,4,none)
+        assert viewport(gui,4,"Stale · r1 · no current bars") == (stale[0], stale[1]+1)
+        no_technical_advice(rows[4][4])
         send(new,raw[2])
         # Re-present an open Detail without a g_timeout callback. All text and bars refresh together.
         rows=show_menu_until(gui,"activate 1 Detail",lambda w: "Revision: 2" in w[4][4])
         assert all("Revision: 2" in rows[i][4] and "Validated recorded snapshot" in rows[i][4] for i in (0,1,4))
-        assert "receipt at or after the deadline" in rows[4][4]
+        technical(rows[4][4],2)
         actual_bars(gui,4,EXPECTED[2])
+        accepted = viewport(gui,4,"Current · r2 · action 2\nForecast withheld: late receipt",writes=stale[1]+2)
+        assert accepted[0] == stale[0]
+        assert not gui.call("activate 0 Detail")
+        assert viewport(gui,4,"Current · r2 · action 2\nForecast withheld: late receipt") == accepted
         assert not gui.call("close 4")
         send(new,raw[3])
         rows=show_menu_until(gui,"activate 0 Detail",lambda w: "Revision: 3" in w[5][4])
         assert all("Revision: 3" in rows[i][4] for i in (0,1,5)) and "Not evaluated" in rows[5][4]
+        technical(rows[5][4],3)
         actual_bars(gui,5,EXPECTED[3])
-        send(new,raw[4]); gui.wait(lambda w:"Revision: 4" in w[5][4]); actual_bars(gui,5,none)
+        reopened = viewport(gui,5,"Current · r3 · action 3\nAuthored forecast · rule not evaluated")
+        assert reopened[0] not in (initial[0], stale[0]) and reopened[1] in (1, 2)
+        assert not gui.call("activate 0 Detail")
+        assert viewport(gui,5,"Current · r3 · action 3\nAuthored forecast · rule not evaluated") == reopened
+        send(new,raw[4]); terminal = gui.wait(lambda w:"Revision: 4" in w[5][4]); actual_bars(gui,5,none)
+        no_technical_advice(terminal[5][4])
+        assert viewport(gui,5,"Replay complete · r4 · no current bars",writes=reopened[1]+1)[0] == reopened[0]
         gui_finish(p,gui,(0,1,3,5)) # independent still-open replacement writer; no join or mutation.
+
+    with launch(preview, SWITCH[1], frames[0], report, env) as (p,gui,_,first,_):
+        gui_start(gui)
+        empty = viewport(gui,2,"Waiting for a verified snapshot",writes=1)
+        first.close()
+        ended = gui.wait(lambda w: "endOfStream" in w[2][4])
+        assert "Stale last-known snapshot" not in ended[2][4]
+        no_technical_advice(ended[2][4])
+        actual_bars(gui,2,none)
+        assert viewport(gui,2,"Input ended · no verified snapshot",writes=2)[0] == empty[0]
+        gui_finish(p,gui,(0,1,2,3))
 
     with launch(preview, SWITCH[3], frames[0], report, env, restart_past=frames[1]) as (p,gui,_,first,new):
         gui_start(gui)
@@ -269,20 +359,24 @@ def native(preview, report, raw, frames, env):
         send(new,altered(frames[1],epoch=SUCCESSOR))
         later=gui.wait(lambda w:SUCCESSOR in w[2][4])
         assert "Validated recorded snapshot" in later[2][4]
+        no_technical_advice(later[2][4])
         actual_bars(gui,2,none)
+        viewport(gui,2,"Current · r1 · action 1\nNo bound advisory or rule")
         send(new,altered(frames[2],epoch=SUCCESSOR));gui.wait(lambda w:"Revision: 2" in w[2][4]);actual_bars(gui,2,none)
         send(new,b"\x00"*4)
         show_menu_until(gui,"activate 0 Detail",lambda w:"invalidSize" in w[2][4]);actual_bars(gui,2,none)
         gui_finish(p,gui,(0,1,2,3))
 
 
-def shim_env(root, compiler, omit_progress=False):
+def shim_env(root, compiler, omit_progress=False, omit_viewport=False):
     root.mkdir()
     source=Path(__file__).with_name("fake_native_reattach_gtk.c")
     target=root/"libgtk-3.so.0"
     cmd=[compiler,"-std=c11","-Wall","-Wextra","-Werror","-shared","-fPIC","-DSTREAM_ADVISORY"]
     if omit_progress:
         cmd+=["-DNO_ADVISORY_PROGRESS"]
+    if omit_viewport:
+        cmd+=["-DNO_STREAM_VIEWPORT"]
     subprocess.run([*cmd,source,"-o",target],check=True,capture_output=True,timeout=TIMEOUT)
     for lib in ("libgdk-3.so.0","libglib-2.0.so.0","libgobject-2.0.so.0"):
         (root/lib).symlink_to(target.name)
@@ -291,7 +385,7 @@ def shim_env(root, compiler, omit_progress=False):
     return e
 
 
-def refuse(preview, report, frames, env, missing_progress):
+def refuse(preview, report, raw, frames, env, missing_progress, missing_viewport):
     absolute=report.resolve(strict=True)
     fifo=report.with_name("no-writer.fifo")
     os.mkfifo(fifo)
@@ -311,9 +405,17 @@ def refuse(preview, report, frames, env, missing_progress):
                 output,error=p.communicate(timeout=TIMEOUT)
                 assert p.returncode==1 and not output and b"could not be verified" in error, (path,p.returncode,output,error)
         assert queued(alias.fileno())==len(b"not evidence and do not read")
-    with launch(preview, SWITCH[1], frames[0], report, missing_progress) as (p,_,_,_,_):
-        output,error=p.communicate(timeout=TIMEOUT)
-        assert p.returncode==3 and not output and b"no display initialized" in error
+    for missing in (missing_progress, missing_viewport):
+        with launch(preview, SWITCH[1], frames[0], report, missing) as (p,_,_,_,_):
+            output,error=p.communicate(timeout=TIMEOUT)
+            assert p.returncode==3 and not output and b"no display initialized" in error
+    # The narrower opt-in probe must not break the old live-following labels.
+    with launch(preview,"--gtk-local-reattach",frames[0],None,missing_viewport) as (p,gui,_,first,_):
+        gui_start(gui)
+        send(first,raw[0])
+        gui.wait(lambda w:"Revision: 0" in w[2][4])
+        assert gui.call("layout") == ["plain:0","plain:1","plain:2","plain:3"]
+        gui_finish(p,gui,(0,1,2,3))
     # FD shape/alias refusals must stay silent, even if the refuting sidecar would otherwise fail.
     start,writer=os.pipe()
     try:
@@ -339,9 +441,10 @@ def verify(replay,preview,artifact):
             return
         env=shim_env(directory/"gtk",compiler)
         missing=shim_env(directory/"no-progress",compiler,omit_progress=True)
-        refuse(preview,report,frames,env,missing)
+        no_viewport=shim_env(directory/"no-viewport",compiler,omit_viewport=True)
+        refuse(preview,report,raw,frames,env,missing,no_viewport)
         native(preview,report,raw,frames,env)
-    print("PASS: actual native producer frames and GTK menu/timer updates with exact bound advisory bars; no provider or display")
+    print("PASS: actual native producer, viewport hierarchy and cursor-bound bars, stable buffer/menu/EOF and pre-GTK ABI gate; no provider or display")
 
 
 if __name__=="__main__":
