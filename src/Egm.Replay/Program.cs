@@ -164,6 +164,28 @@ if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "
     }
 }
 
+const string linkedExitHistoryUsage = "Usage: Egm.Replay synthetic-linked-exit-history <linked-exit-fixture.json>";
+
+if (args.FirstOrDefault() == "synthetic-linked-exit-history" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var linkedExitPath])
+    {
+        Console.Error.WriteLine(linkedExitHistoryUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticLinkedExitHistory.Write(linkedExitPath, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+        or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic linked exit history failed: {ex.Message}");
+        return 1;
+    }
+}
+
 const string replacementHistoryUsage = "Usage: Egm.Replay synthetic-replacement-history <replacement-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-replacement-history" && args is not [_, "--max-quote-age-ms", _])
