@@ -68,6 +68,7 @@ suite=(
     verify_archived_quote_chart
     verify_native_stream
     verify_native_reattach
+    verify_native_reattach_gtk
     verify_native_restart
     verify_latest_snapshot
     verify_persisted_transition
@@ -168,6 +169,7 @@ for tester in "${suite[@]}"; do
         verify_archived_quote_chart) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-trace.json" "$d/archived-quote-chart.json";;
         verify_native_stream) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-stream.json";;
         verify_native_reattach) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-reattach.json";;
+        verify_native_reattach_gtk) python3 "tests/$tester.py" "$dll" "$preview";;
         verify_native_restart) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-restart.json";;
         verify_latest_snapshot) python3 "tests/$tester.py" "$dll" "$preview" "$d/latest-snapshot.json";;
         verify_persisted_transition) python3 "tests/$tester.py" "$dll" "$preview" "$d/persisted-transition.json";;

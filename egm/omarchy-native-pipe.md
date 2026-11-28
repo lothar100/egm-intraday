@@ -24,6 +24,17 @@ After the first reader reaches clean EOF and retires, the four existing windows 
 
 `tests/verify_native_reattach.py` drives the same controller headlessly over two real anonymous pipes. At the first EOF it checks revision 4, 2 held and 2 reserved. After explicit activation it checks that an older frame and an identical repeat do not refresh the view, then receives revision 5, 3 held and 1 reserved while the replacement writer remains open. The suite checks invalid descriptors and frames, both epoch checks, no automatic activation, second EOF and cancellation while the replacement writer remains open, plus kernel broken-pipe reporting on rejected input while the viewer process remains alive and no other reader copy is open. In the opt-in mode the reader polls with a bounded wait and cleans up its own read handle; GTK does not join the reader. This does not certify actual GTK menu interaction, a remote link, a compositor, or cloud-host lifetime.
 
+On Linux with a C compiler, `tests/verify_native_reattach_gtk.py` also
+runs the actual compiled `--gtk-local-reattach` against a disposable GTK ABI
+double. It pumps the registered GLib callback and activates the recorded
+native menu, using two genuine inherited snapshot pipes. It verifies unread
+replacement bytes before activation, stale exposure after EOF and duplicate
+or lower frames, a later repaint and reopened window, malformed input
+showing stale last-known values, and removal of the timer after the final
+window closes while a writer is still open. The control pipe belongs only
+to the test double. No display, painting quality, compositor interaction,
+or real Omarchy session is exercised.
+
 ## Explicit pin-checked restart attachment
 
 The separate `--gtk-local-restart <run-id> <old-epoch> <new-epoch> <old-snapshot-sha256> <initial-read-fd> <replacement-read-fd>` mode uses the same two-descriptor launch rules. Obtain the predecessor digest independently from a verified checkpoint receipt, not from the replacement pipe. After clean EOF on the initial pipe, the current last-known projection must match that digest and be incomplete. **Views → Attach pinned restart** is an explicit, one-shot, read-only action. Before any change to the display, the first complete frame must match the requested run and successor epoch and must be identical to the entire verified prior snapshot after replacing only the epoch. A rejected first frame consumes the action; the view stays stale and does not scan forward for a usable frame. A later rollback, conflicting same revision, wrong epoch/run or framing failure terminates that attachment and keeps the last valid state.
