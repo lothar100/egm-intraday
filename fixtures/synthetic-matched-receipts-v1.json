@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "manifestSha256": "e45214da8c98e1cbdf477bcde5471dec3a83af744aeefe1c5b8fdb2aafd9582e",
+  "streams": [
+    {
+      "scenarioId": "fully-matched",
+      "sessionId": "full",
+      "intentId": "entry-intent",
+      "branch": "reference",
+      "coverage": "completeAuthoredReceiptWindow",
+      "capturedThroughQuoteLine": 5,
+      "receipts": [
+        {"id": "full-reference-1", "scenarioId": "fully-matched", "sessionId": "full", "intentId": "entry-intent", "branch": "reference", "orderId": "paper-entry", "quoteLine": 2, "kind": "fill", "units": 3}
+      ]
+    },
+    {
+      "scenarioId": "fully-matched",
+      "sessionId": "partial",
+      "intentId": "entry-intent",
+      "branch": "reference",
+      "coverage": "completeAuthoredReceiptWindow",
+      "capturedThroughQuoteLine": 5,
+      "receipts": [
+        {"id": "partial-reference-1", "scenarioId": "fully-matched", "sessionId": "partial", "intentId": "entry-intent", "branch": "reference", "orderId": "paper-entry", "quoteLine": 2, "kind": "fill", "units": 3}
+      ]
+    },
+    {
+      "scenarioId": "fully-matched",
+      "sessionId": "confirmed-zero",
+      "intentId": "entry-intent",
+      "branch": "reference",
+      "coverage": "completeAuthoredReceiptWindow",
+      "capturedThroughQuoteLine": 5,
+      "receipts": [
+        {"id": "confirmed-zero-reference-1", "scenarioId": "fully-matched", "sessionId": "confirmed-zero", "intentId": "entry-intent", "branch": "reference", "orderId": "paper-entry", "quoteLine": 2, "kind": "fill", "units": 3}
+      ]
+    },
+    {
+      "scenarioId": "open-or-unavailable",
+      "sessionId": "pending",
+      "intentId": "entry-intent",
+      "branch": "reference",
+      "coverage": "completeAuthoredReceiptWindow",
+      "capturedThroughQuoteLine": 5,
+      "receipts": [
+        {"id": "pending-reference-1", "scenarioId": "open-or-unavailable", "sessionId": "pending", "intentId": "entry-intent", "branch": "reference", "orderId": "paper-entry", "quoteLine": 2, "kind": "fill", "units": 3}
+      ]
+    },
+    {
+      "scenarioId": "open-or-unavailable",
+      "sessionId": "missing",
+      "intentId": "entry-intent",
+      "branch": "reference",
+      "coverage": "completeAuthoredReceiptWindow",
+      "capturedThroughQuoteLine": 5,
+      "receipts": [
+        {"id": "missing-reference-1", "scenarioId": "open-or-unavailable", "sessionId": "missing", "intentId": "entry-intent", "branch": "reference", "orderId": "paper-entry", "quoteLine": 2, "kind": "fill", "units": 3}
+      ]
+    },
+    {
+      "scenarioId": "open-or-unavailable",
+      "sessionId": "unavailable",
+      "intentId": "entry-intent",
+      "branch": "reference",
+      "coverage": "completeAuthoredReceiptWindow",
+      "capturedThroughQuoteLine": 5,
+      "receipts": [
+        {"id": "unavailable-reference-1", "scenarioId": "open-or-unavailable", "sessionId": "unavailable", "intentId": "entry-intent", "branch": "reference", "orderId": "paper-entry", "quoteLine": 2, "kind": "fill", "units": 3}
+      ]
+    },
+    {
+      "scenarioId": "fully-matched",
+      "sessionId": "full",
+      "intentId": "entry-intent",
+      "branch": "stress",
+      "coverage": "completeAuthoredReceiptWindow",
+      "capturedThroughQuoteLine": 5,
+      "receipts": [
+        {"id": "full-stress-1", "scenarioId": "fully-matched", "sessionId": "full", "intentId": "entry-intent", "branch": "stress", "orderId": "paper-entry", "quoteLine": 2, "kind": "fill", "units": 3}
+      ]
+    },
+    {
+      "scenarioId": "fully-matched",
+      "sessionId": "partial",
+      "intentId": "entry-intent",
+      "branch": "stress",
+      "coverage": "completeAuthoredReceiptWindow",
+      "capturedThroughQuoteLine": 5,
+      "receipts": [
+        {"id": "partial-stress-1", "scenarioId": "fully-matched", "sessionId": "partial", "intentId": "entry-intent", "branch": "stress", "orderId": "paper-entry", "quoteLine": 2, "kind": "fill", "units": 1},
+        {"id": "partial-stress-2", "scenarioId": "fully-matched", "sessionId": "partial", "intentId": "entry-intent", "branch": "stress", "orderId": "paper-entry", "quoteLine": 3, "kind": "requestCancel", "units": null},
+        {"id": "partial-stress-3", "scenarioId": "fully-matched", "sessionId": "partial", "intentId": "entry-intent", "branch": "stress", "orderId": "paper-entry", "quoteLine": 4, "kind": "confirmCancel", "units": 2},
+        {"id": "partial-stress-1", "scenarioId": "fully-matched", "sessionId": "partial", "intentId": "entry-intent", "branch": "stress", "orderId": "paper-entry", "quoteLine": 2, "kind": "fill", "units": 1}
+      ]
+    },
+    {
+      "scenarioId": "fully-matched",
+      "sessionId": "confirmed-zero",
+      "intentId": "entry-intent",
+      "branch": "stress",
+      "coverage": "completeAuthoredReceiptWindow",
+      "capturedThroughQuoteLine": 5,
+      "receipts": [
+        {"id": "confirmed-zero-stress-1", "scenarioId": "fully-matched", "sessionId": "confirmed-zero", "intentId": "entry-intent", "branch": "stress", "orderId": "paper-entry", "quoteLine": 2, "kind": "requestCancel", "units": null},
+        {"id": "confirmed-zero-stress-2", "scenarioId": "fully-matched", "sessionId": "confirmed-zero", "intentId": "entry-intent", "branch": "stress", "orderId": "paper-entry", "quoteLine": 4, "kind": "confirmCancel", "units": 3}
+      ]
+    },
+    {
+      "scenarioId": "open-or-unavailable",
+      "sessionId": "pending",
+      "intentId": "entry-intent",
+      "branch": "stress",
+      "coverage": "completeAuthoredReceiptWindow",
+      "capturedThroughQuoteLine": 5,
+      "receipts": [
+        {"id": "pending-stress-1", "scenarioId": "open-or-unavailable", "sessionId": "pending", "intentId": "entry-intent", "branch": "stress", "orderId": "paper-entry", "quoteLine": 2, "kind": "fill", "units": 1},
+        {"id": "pending-stress-2", "scenarioId": "open-or-unavailable", "sessionId": "pending", "intentId": "entry-intent", "branch": "stress", "orderId": "paper-entry", "quoteLine": 3, "kind": "requestCancel", "units": null}
+      ]
+    },
+    {
+      "scenarioId": "open-or-unavailable",
+      "sessionId": "missing",
+      "intentId": "entry-intent",
+      "branch": "stress",
+      "coverage": "completeAuthoredReceiptWindow",
+      "capturedThroughQuoteLine": 5,
+      "receipts": [
+
+      ]
+    },
+    {
+      "scenarioId": "open-or-unavailable",
+      "sessionId": "unavailable",
+      "intentId": "entry-intent",
+      "branch": "stress",
+      "coverage": "receiptCoverageUnavailable",
+      "capturedThroughQuoteLine": null,
+      "receipts": [
+
+      ]
+    }
+  ]
+}

@@ -177,6 +177,8 @@ The [synthetic research-look audit](egm/synthetic-research-look-audit.md) preser
 
 The [synthetic one-slot aggregate release](egm/synthetic-aggregate-release.md) verifies durable preregistration and consumption before disclosing a fixture-only aggregate, with exact retry after lost acknowledgment. It is not real holdout access control.
 
+The [synthetic matched-quantity audit](egm/synthetic-matched-quantity.md) holds intent and quote evidence fixed across native paper fill/cancel branches, and keeps pending or unavailable final quantities unknown.
+
 The [recorded synthetic forecast view](egm/omarchy-recorded-forecast.md) shows the exact accepted report for one historical case as three outcome bars, or an abstention explanation with no bars. It is separate from illustrative Jev playback and trading-rule verdicts.
 
 The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md) reports target, stop or exact-horizon outcomes from clean fixture quotes without using forecasts or simulated fills.

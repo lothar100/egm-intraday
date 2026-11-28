@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "strategyId": "fixed-authored-buy-intents-v1",
+  "scenarios": [
+    {
+      "id": "fully-matched",
+      "sessions": [
+        {
+          "id": "full",
+          "intent": {"id": "entry-intent", "orderId": "paper-entry", "quoteLine": 1, "requestedUnits": 3},
+          "quotes": [
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 1, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.000Z", "receivedAtUtc": "2026-01-05T14:30:00.000Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 2, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.050Z", "receivedAtUtc": "2026-01-05T14:30:00.050Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 3, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.100Z", "receivedAtUtc": "2026-01-05T14:30:00.100Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 4, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.150Z", "receivedAtUtc": "2026-01-05T14:30:00.150Z", "bid": 100, "ask": 101, "marketStatus": "halted"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 5, "kind": "snapshot", "eventAtUtc": "2026-01-05T14:30:00.200Z", "receivedAtUtc": "2026-01-05T14:30:00.200Z", "bid": 100, "ask": 101, "marketStatus": "open"}
+          ]
+        },
+        {
+          "id": "partial",
+          "intent": {"id": "entry-intent", "orderId": "paper-entry", "quoteLine": 1, "requestedUnits": 3},
+          "quotes": [
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 1, "kind": "snapshot", "eventAtUtc": "2026-01-06T14:30:00.000Z", "receivedAtUtc": "2026-01-06T14:30:00.000Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 2, "kind": "snapshot", "eventAtUtc": "2026-01-06T14:30:00.050Z", "receivedAtUtc": "2026-01-06T14:30:00.050Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 3, "kind": "snapshot", "eventAtUtc": "2026-01-06T14:30:00.100Z", "receivedAtUtc": "2026-01-06T14:30:00.100Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 4, "kind": "snapshot", "eventAtUtc": "2026-01-06T14:30:00.150Z", "receivedAtUtc": "2026-01-06T14:30:00.150Z", "bid": 100, "ask": 101, "marketStatus": "halted"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 5, "kind": "snapshot", "eventAtUtc": "2026-01-06T14:30:00.200Z", "receivedAtUtc": "2026-01-06T14:30:00.200Z", "bid": 100, "ask": 101, "marketStatus": "open"}
+          ]
+        },
+        {
+          "id": "confirmed-zero",
+          "intent": {"id": "entry-intent", "orderId": "paper-entry", "quoteLine": 1, "requestedUnits": 3},
+          "quotes": [
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 1, "kind": "snapshot", "eventAtUtc": "2026-01-07T14:30:00.000Z", "receivedAtUtc": "2026-01-07T14:30:00.000Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 2, "kind": "snapshot", "eventAtUtc": "2026-01-07T14:30:00.050Z", "receivedAtUtc": "2026-01-07T14:30:00.050Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 3, "kind": "snapshot", "eventAtUtc": "2026-01-07T14:30:00.100Z", "receivedAtUtc": "2026-01-07T14:30:00.100Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 4, "kind": "snapshot", "eventAtUtc": "2026-01-07T14:30:00.150Z", "receivedAtUtc": "2026-01-07T14:30:00.150Z", "bid": 100, "ask": 101, "marketStatus": "halted"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 5, "kind": "snapshot", "eventAtUtc": "2026-01-07T14:30:00.200Z", "receivedAtUtc": "2026-01-07T14:30:00.200Z", "bid": 100, "ask": 101, "marketStatus": "open"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "open-or-unavailable",
+      "sessions": [
+        {
+          "id": "pending",
+          "intent": {"id": "entry-intent", "orderId": "paper-entry", "quoteLine": 1, "requestedUnits": 3},
+          "quotes": [
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 1, "kind": "snapshot", "eventAtUtc": "2026-01-08T14:30:00.000Z", "receivedAtUtc": "2026-01-08T14:30:00.000Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 2, "kind": "snapshot", "eventAtUtc": "2026-01-08T14:30:00.050Z", "receivedAtUtc": "2026-01-08T14:30:00.050Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 3, "kind": "snapshot", "eventAtUtc": "2026-01-08T14:30:00.100Z", "receivedAtUtc": "2026-01-08T14:30:00.100Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 4, "kind": "snapshot", "eventAtUtc": "2026-01-08T14:30:00.150Z", "receivedAtUtc": "2026-01-08T14:30:00.150Z", "bid": 100, "ask": 101, "marketStatus": "halted"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 5, "kind": "snapshot", "eventAtUtc": "2026-01-08T14:30:00.200Z", "receivedAtUtc": "2026-01-08T14:30:00.200Z", "bid": 100, "ask": 101, "marketStatus": "open"}
+          ]
+        },
+        {
+          "id": "missing",
+          "intent": {"id": "entry-intent", "orderId": "paper-entry", "quoteLine": 1, "requestedUnits": 3},
+          "quotes": [
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 1, "kind": "snapshot", "eventAtUtc": "2026-01-09T14:30:00.000Z", "receivedAtUtc": "2026-01-09T14:30:00.000Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 2, "kind": "snapshot", "eventAtUtc": "2026-01-09T14:30:00.050Z", "receivedAtUtc": "2026-01-09T14:30:00.050Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 3, "kind": "snapshot", "eventAtUtc": "2026-01-09T14:30:00.100Z", "receivedAtUtc": "2026-01-09T14:30:00.100Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 4, "kind": "snapshot", "eventAtUtc": "2026-01-09T14:30:00.150Z", "receivedAtUtc": "2026-01-09T14:30:00.150Z", "bid": 100, "ask": 101, "marketStatus": "halted"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 5, "kind": "snapshot", "eventAtUtc": "2026-01-09T14:30:00.200Z", "receivedAtUtc": "2026-01-09T14:30:00.200Z", "bid": 100, "ask": 101, "marketStatus": "open"}
+          ]
+        },
+        {
+          "id": "unavailable",
+          "intent": {"id": "entry-intent", "orderId": "paper-entry", "quoteLine": 1, "requestedUnits": 3},
+          "quotes": [
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 1, "kind": "snapshot", "eventAtUtc": "2026-01-10T14:30:00.000Z", "receivedAtUtc": "2026-01-10T14:30:00.000Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 2, "kind": "snapshot", "eventAtUtc": "2026-01-10T14:30:00.050Z", "receivedAtUtc": "2026-01-10T14:30:00.050Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 3, "kind": "snapshot", "eventAtUtc": "2026-01-10T14:30:00.100Z", "receivedAtUtc": "2026-01-10T14:30:00.100Z", "bid": 100, "ask": 101, "marketStatus": "open"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 4, "kind": "snapshot", "eventAtUtc": "2026-01-10T14:30:00.150Z", "receivedAtUtc": "2026-01-10T14:30:00.150Z", "bid": 100, "ask": 101, "marketStatus": "halted"},
+            {"schemaVersion": 1, "source": "matched-quantity-fixture", "instrument": "DEMO", "sequence": 5, "kind": "snapshot", "eventAtUtc": "2026-01-10T14:30:00.200Z", "receivedAtUtc": "2026-01-10T14:30:00.200Z", "bid": 100, "ask": 101, "marketStatus": "open"}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -164,6 +164,28 @@ if (args.FirstOrDefault() == "synthetic-account-continuity" && args is not [_, "
     }
 }
 
+const string syntheticMatchedQuantityUsage = "Usage: Egm.Replay synthetic-matched-quantity <pinned-intents-and-quotes.json> <authored-paired-receipts.json>";
+
+if (args.FirstOrDefault() == "synthetic-matched-quantity" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var matchedQuantityManifest, var matchedQuantityReceipts])
+    {
+        Console.Error.WriteLine(syntheticMatchedQuantityUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticMatchedQuantity.Write(matchedQuantityManifest, matchedQuantityReceipts, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+        or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic matched quantity failed: {ex.Message}");
+        return 1;
+    }
+}
+
 const string syntheticResearchLookUsage = "Usage: Egm.Replay synthetic-research-look-audit <pinned-batches.json> <authored-receipts.json>";
 
 if (args.FirstOrDefault() == "synthetic-research-look-audit" && args is not [_, "--max-quote-age-ms", _])
