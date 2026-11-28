@@ -155,6 +155,8 @@ The [synthetic account continuity rehearsal](egm/synthetic-account-continuity.md
 
 The [synthetic reservation preflight](egm/synthetic-reservation-preflight.md) evaluates the existing allocator only after the final continuity result and exact order and attribution evidence agree.
 
+The [synthetic submission history classifier](egm/synthetic-submission-history.md) keeps a timed-out attempt unresolved until bounded matching evidence is observed, without making a new request.
+
 Use the [synthetic probability receipt rehearsal](egm/probability-receipt.md) to check the as-of, deadline, identity and numeric validation of captured example responses. It never calls a provider or authorizes a trade.
 
 The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md) reports target, stop or exact-horizon outcomes from clean fixture quotes without using forecasts or simulated fills.

@@ -98,6 +98,28 @@ if (args.FirstOrDefault() == "probability-receipt-rehearsal" && args is not [_, 
     }
 }
 
+const string submissionHistoryUsage = "Usage: Egm.Replay synthetic-submission-history <submission-fixture.json>";
+
+if (args.FirstOrDefault() == "synthetic-submission-history" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var submissionPath])
+    {
+        Console.Error.WriteLine(submissionHistoryUsage);
+        return 2;
+    }
+    try
+    {
+        SyntheticSubmissionHistory.Write(submissionPath, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine($"Synthetic submission history failed: {error.Message}");
+        return 1;
+    }
+}
+
 const string reservationPreflightUsage = "Usage: Egm.Replay synthetic-reservation-preflight <continuity-fixture> <case-id> <sidecar>";
 
 if (args.FirstOrDefault() == "synthetic-reservation-preflight" && args is not [_, "--max-quote-age-ms", _])
