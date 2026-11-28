@@ -262,6 +262,8 @@ The [one-command offline Omarchy demo](egm/omarchy-offline-demo.md) assembles th
 
 The [portable synthetic paper checkpoint](egm/portable-paper-checkpoint.md) verifies a self-contained data bundle plus a separately pinned Release, then resumes the original cut without its source checkout.
 
+The [opt-in reproducible paper Release profile](egm/reproducible-paper-release.md) verifies exact local Git and toolchain bytes so a fresh checkout can rebuild the four files needed by the portable checkpoint under its original pin. The default offline build is unchanged.
+
 The separate [historical synthetic account precheck](egm/omarchy-recorded-preflight.md) distinguishes known-at-cut and stale fixture exposure from independent recorded allocator outcomes. It does not enable account or trading controls.
 
 The [historical protective-exit evidence window](egm/omarchy-recorded-protection.md) shows a recorded stop-crossing summary, the independently observed exit receipts, and any remaining coverage gap or unknown. It does not verify account flatness.
