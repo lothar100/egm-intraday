@@ -25,6 +25,7 @@ internal static class NativePresentation
         {
             "validatedSnapshot" => "Validated recorded snapshot",
             "staleLastKnown" => "Stale last-known snapshot",
+            "selectedHistoricalFixture" => "Selected historical fixture observation; not the latest or current state",
             _ => "No validated snapshot"
         };
         string displayed = cursor.RunId ?? "none";

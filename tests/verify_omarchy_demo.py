@@ -1,0 +1,254 @@
+"""Run the one-command synthetic demo and check complete validation precedes native launch."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+from verify_recorded_forecast import PIN as FORECAST_PIN, mock_env, sha
+
+ROOT = Path(__file__).resolve().parents[1]
+LAUNCHER = ROOT / "ops/omarchy_demo.py"
+PINS = (
+    "2aab145d33e5a82506faa40d9c122f6424658696369f7320783f911903e49fae",
+    "709bfe7a98649c0f1a170513a99685ed5a33c9bd703d99e1904306695e5dc2fb",
+    "936a2700ec1a290bbbc25804fae2bba863e973b5197948c72955ca28dcf83ec8",
+    FORECAST_PIN,
+)
+REPLAY = "build/bin/Egm.Replay/release/Egm.Replay.dll"
+PREVIEW = "preview-build/bin/Egm.Omarchy.Preview/release/Egm.Omarchy.Preview.dll"
+ROLES = ("explorer", "paper", "detail", "liveDisabled", "recordedForecast", "jev")
+
+
+def command(evidence, *options):
+    return [sys.executable, str(LAUNCHER), *options, str(evidence)]
+
+
+def invoke(*args, cwd=ROOT, env=None):
+    return subprocess.run(args, env=env, cwd=cwd, capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
+
+
+def good(result):
+    assert result.returncode == 0 and not result.stderr and result.stdout, result
+    return result.stdout
+
+
+def bad(result, code, marker):
+    assert result.returncode == code and not result.stdout and marker in result.stderr, result
+
+
+def check_plan(result, withheld=False):
+    raw = good(result)
+    assert raw.endswith(b"\n")
+    plan = json.loads(raw)
+    assert plan["kind"] == "omarchyOfflineSyntheticDemo" and plan["schemaVersion"] == 1
+    assert plan["syntheticOnly"] is True and plan["controlsAvailable"] is False
+    assert "no shared clock, joined decision or current authority" in plan["evidenceRelationship"]
+    assert tuple(item["sha256"] for item in plan["sources"]) == PINS
+    assert plan["completePaperStreamRevision"] == 12
+    cursor = plan["selectedHistoricalPaperCursor"]
+    assert cursor["status"] == "selectedHistoricalFixture" and cursor["revision"] == 4
+    assert cursor["snapshotSha256"] == "b721a4f8043c2f525b8751f1562b3ee265754b66825b0b7ed3c365295e800c0c"
+    windows = plan["initialWindows"]
+    assert tuple(window["role"] for window in windows) == ROLES
+    paper, forecast, jev = (windows[i] for i in (1, 4, 5))
+    assert "not the latest or current state" in paper["body"]
+    assert "Held units: 2\nReserved buy units: 2\nPotential units: 4 / cap 4" in paper["body"]
+    assert "Live view unavailable. No orders or market data." in windows[3]["body"]
+    assert ("Case: late-at" if withheld else "Case: equal-tops") in forecast["body"]
+    assert "HISTORICAL SYNTHETIC FORECAST EVIDENCE" in forecast["body"]
+    assert ("late-at" if withheld else "equal-tops") == plan["forecastCaseId"]
+    data = forecast["recordedForecast"]
+    assert [bar["percent"] for bar in data["rows"]] == ([] if withheld else [50, 50, 0])
+    assert data["abstainReason"] == ("lateReceipt" if withheld else None)
+    assert "Jev" not in forecast["body"] and "Jev" not in paper["body"]
+    assert plan["jevPlaybackStepMs"] == 800 and jev["jev"]["status"] == "waitingForFixture"
+    assert all(x["percent"] is None for x in jev["jev"]["optionWeights"] + jev["jev"]["demoHardRules"])
+    rules = jev["jev"]["recordedPaperRule"]
+    assert "HISTORICAL" in rules["heading"] and "timeline and demo checks are separate" in rules["context"]
+    assert [x["receiptSha256"] for x in rules["sources"]] == list(PINS[1:3])
+    rows = {r["id"]: (r["percent"], r["result"], r["barVisible"]) for r in rules["rows"]}
+    assert rows == {
+        "cap-1-1": (0, "Block", True), "cap-1-2": (100, "Pass", True),
+        "cap-1-7": (0, "Block", True), "cap-1-8": (100, "Pass", True),
+        "cap-2-1": (100, "Pass", True), "cap-2-2": (None, "Not evaluated", False),
+    }
+    return raw, forecast
+
+
+def capture(evidence, folder):
+    common = ["fixtures/synthetic-quotes.jsonl", "--scenario", "fixtures/synthetic-risk-scenario.json",
+              "--policy", "fixtures/synthetic-risk-policy.json", "--max-quote-age-ms", "250"]
+    commands = [
+        ["snapshot-pipe", *common], ["paper-unit-cap-receipt", *common],
+        ["paper-unit-cap-receipt", common[0], "--scenario", "fixtures/synthetic-paper-unit-cap-competing-scenario.json",
+         "--policy", "fixtures/synthetic-paper-unit-cap-competing-policy.json", "--max-quote-age-ms", "250"],
+        ["probability-receipt-rehearsal", "fixtures/synthetic-probability-receipts-v1.json"],
+    ]
+    paths = []
+    for i, args in enumerate(commands):
+        p = invoke("dotnet", str(evidence / REPLAY), *args)
+        assert p.returncode == 0 and sha(p.stdout) == PINS[i], p
+        dest = folder / f"capture-{i}"
+        dest.write_bytes(p.stdout)
+        paths.append(str(dest))
+    assert (folder / "capture-0").stat().st_size == 8163
+    return paths
+
+
+def process_gate(evidence, folder):
+    # Trace real process starts; still run the real .NET artifacts unless exercising one bad producer result.
+    shim_dir = folder / "shim"
+    shim_dir.mkdir()
+    dotnet = str(Path(shutil.which("dotnet")).resolve())
+    shim = shim_dir / "dotnet"
+    shim.write_text("""#!/usr/bin/env python3
+import os
+from pathlib import Path
+import subprocess
+import sys
+with open(os.environ["EGM_DEMO_PROCESS_LOG"], "a") as log:
+    mode = sys.argv[2]
+    log.write(mode + "\\n")
+if mode == os.environ.get("EGM_DEMO_CORRUPT_MODE"):
+    r = subprocess.run([os.environ["EGM_DEMO_REAL_DOTNET"], *sys.argv[1:]], capture_output=True)
+    sys.stdout.buffer.write(r.stdout[:-1] + bytes([r.stdout[-1] ^ 1]))
+    sys.stderr.buffer.write(r.stderr)
+    sys.exit(r.returncode)
+os.execv(os.environ["EGM_DEMO_REAL_DOTNET"], [os.environ["EGM_DEMO_REAL_DOTNET"], *sys.argv[1:]])
+""")
+    shim.chmod(0o700)
+    log = folder / "spawn.log"
+    run_env = dict(os.environ, PATH=f"{shim_dir}{os.pathsep}{os.environ['PATH']}", EGM_DEMO_REAL_DOTNET=dotnet,
+                   EGM_DEMO_PROCESS_LOG=str(log))
+    produced = ["snapshot-pipe", "paper-unit-cap-receipt", "paper-unit-cap-receipt", "probability-receipt-rehearsal"]
+    # Check success invoked exactly four finite producers and one presenter, with no build/restore.
+    good(invoke(*command(evidence), env=run_env))
+    assert log.read_text().splitlines() == [*produced, "--native-synthetic-demo-plan"]
+    # A corrupted late frame (valid producer exit and diagnostic) cannot reach any presenter.
+    for mode, artifact, launched in [(produced[0], b"paper.frames", produced[:1]), (produced[-1], b"forecast.json", produced)]:
+        log.unlink()
+        bad(invoke(*command(evidence, "--gtk"), env=dict(run_env, EGM_DEMO_CORRUPT_MODE=mode)), 1, artifact)
+        assert log.read_text().splitlines() == launched
+    log.unlink()
+    stale = folder / "stale-build"
+    stale.mkdir()
+    shutil.copy2(evidence / "demo-build.sha256", stale)
+    for line in (stale / "demo-build.sha256").read_text().splitlines():
+        name = line.split("  ", 1)[1]
+        dest = stale / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(evidence / name, dest)
+    with (stale / PREVIEW).open("ab") as dst:
+        dst.write(b"x")
+    bad(invoke(*command(stale, "--gtk"), env=run_env), 1, b"build identity mismatch")
+    assert not log.exists()
+    with (stale / "demo-build.sha256").open("ab") as dst:
+        dst.write(b"f" * 64 + b"  build/extra.dll\n")
+    bad(invoke(*command(stale, "--gtk"), env=run_env), 1, b"Unexpected entry")
+    assert not log.exists()
+
+
+def native_case(text, withheld):
+    assert text.startswith("backend:wayland\ninit\nwindow:1\n"), text
+    assert len(re.findall(r"(?m)^window:", text)) == 7  # Six initial + intentional reopened forecast.
+    assert text.count("activate-existing-forecast\n") == text.count("activate-reopen-forecast\n") == 1
+    assert re.search(r"activate-existing-forecast\npresent:\d+\ndestroy-forecast\nactivate-reopen-forecast\nwindow:", text)
+    assert text.count("timer-install:50\n") == text.count("timer-remove:1\n") == text.count("\nquit\n") == 1
+    assert text.count("tick\n") == 1 and text.endswith("quit\nmain-return:0\ntimer-remove:1\n")
+    assert "set-label:Wait: 35%" in text and "RECORDED PAPER-SIMULATOR RULE | UNIT CAP (HISTORICAL)" in text
+    assert re.search(r"set-label:Replay 1, action 7 C3/Y[^\n]*Block[^\n]*\nfraction:(\d+):0\.0+\ntext:\1:0%\nshow-text:\1:1\n", text)
+    assert re.search(r"set-label:Replay 1, action 8 C4/Z[^\n]*Pass[^\n]*\nfraction:(\d+):1\.0+\ntext:\1:100%\nshow-text:\1:1\n", text)
+    assert re.search(r"set-label:Replay 2, action 2 X/other[^\n]*Not evaluated[^\n]*\nfraction:(\d+):0\.0+\ntext:\1:\nshow-text:\1:0\nwidget-hide:\1\n", text)
+    sections = [chunk for chunk in re.split(r"(?m)^window:\d+\n", text)
+                if "title:Recorded Forecast (synthetic)\n" in chunk]
+    assert len(sections) == 2
+    for section in sections:
+        pane = section.split("tick\n", 1)[0]
+        assert ("Case: late-at" if withheld else "Case: equal-tops") in pane
+        if withheld:
+            assert "No outcome distribution shown" in pane and not re.search(r"(?m)^bar:", pane)
+        else:
+            assert re.findall(r"(?m)^text:\d+:(\d+%)$", pane) == ["50%", "50%", "0%"], pane
+    assert "Target first" not in text.split("tick\n")[-1], "Static forecast repainted with illustrative Jev timer."
+
+
+def interrupt(evidence, folder, env):
+    ready = folder / "owned-presenter-pid"
+    scratch = folder / "disposable-demo"
+    scratch.mkdir()
+    run_env = dict(env, EGM_DEMO_HOLD_FILE=str(ready), TMPDIR=str(scratch))
+    unrelated = subprocess.Popen(["sleep", "20"])
+    p = subprocess.Popen(command(evidence, "--gtk"), cwd=ROOT, env=run_env, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        end = time.monotonic() + 15
+        while not ready.exists() or not ready.stat().st_size:
+            assert p.poll() is None and time.monotonic() < end, "Fake managed presenter never reached its loop."
+            time.sleep(0.02)
+        child = int(ready.read_text())
+        assert child != p.pid
+        p.send_signal(signal.SIGINT)
+        assert p.wait(timeout=8) == 130 and not p.stderr.read()
+        assert unrelated.poll() is None and not list(scratch.iterdir())
+        try:
+            os.kill(child, 0)
+        except ProcessLookupError:
+            pass
+        else:
+            raise AssertionError("Demo did not reap its owned presenter.")
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait(timeout=5)
+        p.stderr.close()
+        unrelated.terminate()
+        unrelated.wait(timeout=5)
+
+
+def main(evidence, out):
+    with tempfile.TemporaryDirectory(prefix="omarchy-demo-test-", dir=out.parent) as tmp:
+        folder = Path(tmp)
+        default, forecast = check_plan(invoke(*command(evidence), cwd=folder))
+        withheld, no_forecast = check_plan(invoke(*command(evidence, "--plan", "--withheld")), withheld=True)
+        assert good(invoke(*command(evidence, "--plan"))) == default
+        bad(invoke(*command(evidence, "--plan", "--gtk")), 2, b"not allowed")
+        (out / "omarchy-demo.json").write_bytes(default)
+        (out / "omarchy-demo-withheld.json").write_bytes(withheld)
+        captured = capture(evidence, folder)
+        for case, expected in (("equal-tops", forecast), ("late-at", no_forecast)):
+            r = good(invoke("dotnet", str(evidence / PREVIEW), "--native-recorded-forecast-plan", captured[-1], case))
+            assert json.loads(r)["initialWindows"][0] == expected
+        process_gate(evidence, folder)
+        no_display = dict(os.environ)
+        no_display.pop("WAYLAND_DISPLAY", None)
+        bad(invoke(*command(evidence, "--gtk"), env=no_display), 3, b"no GTK initialization")
+        compiler = shutil.which("cc")
+        if sys.platform == "linux" and compiler:
+            env = mock_env(compiler, folder / "abi", demo=True)
+            for args in [(), ("--withheld",)]:
+                native_case(good(invoke(*command(evidence, "--gtk", *args), env=env)).decode(), bool(args))
+            # Direct managed paths independently fail before any fake ABI startup.
+            launch = ("dotnet", str(evidence / PREVIEW), "--gtk-synthetic-demo")
+            for i in range(4):
+                bad_path = folder / f"bad-{i}"
+                original = Path(captured[i]).read_bytes()
+                bad_path.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+                mutated = captured[:i] + [str(bad_path)] + captured[i + 1:]
+                bad(invoke(*launch, *mutated, "equal-tops", env=env), 1, b"Headless preview failed")
+            bad(invoke(*launch, *captured, "bad-sum", env=env), 1, b"fixed synthetic demo forecast")
+            interrupt(evidence, folder, env)
+            print("PASS: composed fake GTK process: preflight before paint, six independent roles, active/reopen, "
+                  "Jev-only timer, last close and owned-child interrupt; not visual acceptance.")
+        else:
+            print("SKIP: composed fake GTK process ABI gate needs a local Linux C compiler.")
+    print("PASS: one-command synthetic demo, fixed build and four complete artifact identities, independent evidence.")
+
+
+if __name__ == "__main__":
+    main(*(Path(p).resolve(strict=True) for p in sys.argv[1:]))

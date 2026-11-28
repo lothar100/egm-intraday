@@ -58,6 +58,7 @@ suite=(
     verify_native_projection
     verify_jev_playback
     verify_recorded_forecast
+    verify_omarchy_demo
     verify_paper_unit_cap
     verify_recorded_quote_chart
     verify_archived_quote_chart
@@ -94,6 +95,12 @@ dotnet restore "$preview_project" --artifacts-path "$dest/preview-build" --confi
 dotnet build "$preview_project" --configuration Release --no-restore --artifacts-path "$dest/preview-build" \
     --warnaserror -p:UseSharedCompilation=false | tee "$dest/preview-build.log"
 preview="$dest/preview-build/bin/Egm.Omarchy.Preview/release/Egm.Omarchy.Preview.dll"
+# The offline demo can later stage these same tested build bytes without rebuilding.
+(
+    cd -- "$dest"
+    sha256sum -- build/bin/Egm.Replay/release/{Egm.Replay.dll,Egm.Replay.deps.json,Egm.Replay.runtimeconfig.json,Egm.Snapshot.dll} \
+        preview-build/bin/Egm.Omarchy.Preview/release/{Egm.Omarchy.Preview.dll,Egm.Omarchy.Preview.deps.json,Egm.Omarchy.Preview.runtimeconfig.json,Egm.Snapshot.dll}
+) > "$dest/demo-build.sha256"
 quotes=fixtures/synthetic-quotes.jsonl
 paper=fixtures/synthetic-paper-scenario.json
 risk=fixtures/synthetic-risk-scenario.json
@@ -141,6 +148,7 @@ for tester in "${suite[@]}"; do
             "$d/omarchy-native-plan.json" "$dest/gtk-symbols.json";;
         verify_jev_playback) python3 "tests/$tester.py" "$preview" "$d/omarchy-trace.json" "$d/jev-playback.json";;
         verify_recorded_forecast) python3 "tests/$tester.py" "$dll" "$preview" "$d";;
+        verify_omarchy_demo) python3 "tests/$tester.py" "$dest" "$d";;
         verify_paper_unit_cap) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-trace.json" "$d";;
         verify_recorded_quote_chart) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-trace.json" "$d";;
         verify_archived_quote_chart) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-trace.json" "$d/archived-quote-chart.json";;

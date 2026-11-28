@@ -3,6 +3,12 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
+bool syntheticDemo = args is ["--native-synthetic-demo-plan" or "--gtk-synthetic-demo", _, _, _, _, _];
+if (!syntheticDemo && args.FirstOrDefault() is "--native-synthetic-demo-plan" or "--gtk-synthetic-demo")
+{
+    Console.Error.WriteLine("Usage: Egm.Omarchy.Preview --native-synthetic-demo-plan|--gtk-synthetic-demo <snapshots> <main-cap> <competing-cap> <forecast-report> <case-id>");
+    return 2;
+}
 bool recordedForecast = args is ["--native-recorded-forecast-plan" or "--gtk-recorded-forecast", _, _];
 if (!recordedForecast && args.FirstOrDefault() is "--native-recorded-forecast-plan" or "--gtk-recorded-forecast")
 {
@@ -67,7 +73,7 @@ bool wholeArchivePlan = args is ["--native-paper-archive-plan", _, "--manifest-s
 bool wholeArchiveGtk = args is ["--gtk-paper-archive", _, "--manifest-sha256", _];
 bool archiveNativePlan = args is ["--native-paper-recap-plan", _, "--sha256", _];
 bool archiveGtk = args is ["--gtk-paper-recap", _, "--sha256", _];
-if (!recordedForecast && !savedTransition && !archivedQuoteChart && !chartGtk && !chartPlan && !chartProbe && !gtkJev && !jevPlan && !jevProbe && !recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
+if (!syntheticDemo && !recordedForecast && !savedTransition && !archivedQuoteChart && !chartGtk && !chartPlan && !chartProbe && !gtkJev && !jevPlan && !jevProbe && !recordMode && !gtkReattach && !reattachPlan && !restartMode && !streamMode && !nativePlan && !nativeRun && !nativeProbe && !nativeStream && !nativeStreamPlan && !paperRecap &&
     !archiveNativePlan && !archiveGtk && !wholeArchive && !compareArchives && !wholeArchivePlan && !wholeArchiveGtk &&
     (args is not [_] || args[0].StartsWith("--", StringComparison.Ordinal)))
 {
@@ -92,6 +98,13 @@ if (!recordedForecast && !savedTransition && !archivedQuoteChart && !chartGtk &&
 
 try
 {
+    if (syntheticDemo)
+    {
+        var plan = SyntheticDemoPresentation.Read(args[1], args[2], args[3], args[4], args[5], out var baseline, out var rules);
+        if (args[0] == "--gtk-synthetic-demo") return GtkDesktop.RunJev(baseline, rules);
+        Preview.Emit(plan, Console.OpenStandardOutput());
+        return 0;
+    }
     if (recordedForecast)
     {
         var plan = RecordedForecastPresentation.Read(args[1], args[2]);

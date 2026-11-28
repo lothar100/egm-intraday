@@ -116,11 +116,13 @@ def verify_plans(preview, report, cases, d):
     return rendered
 
 
-def mock_env(compiler, folder, missing_bars=False):
+def mock_env(compiler, folder, missing_bars=False, demo=False):
     folder.mkdir()
     stub = folder / "libgtk-3.so.0"
     src = Path(__file__).resolve().with_name("fake_recorded_forecast_gtk.c")
     flags = ["-DOMIT_PROGRESS_ABI"] if missing_bars else []
+    if demo:
+        flags.append("-DEGM_DEMO_ABI")
     subprocess.run([compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", "-shared", "-fPIC",
                     *flags, str(src), "-o", str(stub)], check=True, capture_output=True, timeout=30)
     for name in ("libgdk-3.so.0", "libgobject-2.0.so.0", "libglib-2.0.so.0"):
