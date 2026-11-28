@@ -63,8 +63,8 @@ def directory(path, create=False):
 
 
 @contextmanager
-def lock(path, create=False, shared=False):
-    flags = os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK
+def lock(path, create=False, shared=False, read_only=False):
+    flags = (os.O_RDONLY if read_only else os.O_RDWR) | os.O_NOFOLLOW | os.O_NONBLOCK
     try:
         fd = os.open(path/LOCK, flags)
     except FileNotFoundError:
@@ -209,24 +209,37 @@ def inspect(dest, seal_pin, expected_head):
         require(state is not None and expected_head in (state["genesisHead"], state["head"]),
                 "Known journal head missing or inconsistent")
         durable(dest)
-        proof = state["proof"]
-        history = []
-        for i, row in enumerate(state["sealed"]["attempts"]):
-            evidence = proof["attempts"][i] if proof is not None else None
-            status = ("rejected" if row["admission"] == "rejected" else
-                      "skippedAsSealed" if row["proposal"]["disposition"] == "skip" else
-                      "sealedNotEvaluated" if proof is None else "historicalFixtureRecorded")
-            history.append(dict(attempt=row, lifecycle=status,
-                                evaluationId=evidence["evaluationId"] if evidence else None,
-                                result=evidence["result"] if evidence else None))
-        attached = state["attached"]
-        chain = [dict(revision=0, command=state["genesis"], headSha256=state["genesisHead"])]
-        if attached:
-            chain.append(dict(revision=1, command=attached, headSha256=state["head"]))
-        return dict(kind="syntheticStrategyLifecycle", syntheticOnly=True, promotionAllowed=False,
-                    sealSha256=seal_pin, headSha256=state["head"], verifiedKnownHeadSha256=expected_head,
-                    attachedLedgerSha256=attached["ledgerSha256"] if attached else None,
-                    scorerReportSha256=proof["selectorReportSha256"] if proof else None, chain=chain, attempts=history)
+        return inspection(state, seal_pin, expected_head)
+
+
+def read_current_for_browser(dest, seal_pin, current_head):
+    require(batch.hexpin(seal_pin) and batch.hexpin(current_head), "Supply independent seal and current head pins")
+    dest = directory(dest)
+    with lock(dest, shared=True, read_only=True):
+        state = load(dest, seal_pin)
+        require(state is not None and current_head == state["head"], "Current journal head missing or inconsistent")
+        return inspection(state, seal_pin, current_head)
+
+
+def inspection(state, seal_pin, expected_head):
+    proof = state["proof"]
+    history = []
+    for i, row in enumerate(state["sealed"]["attempts"]):
+        evidence = proof["attempts"][i] if proof is not None else None
+        status = ("rejected" if row["admission"] == "rejected" else
+                  "skippedAsSealed" if row["proposal"]["disposition"] == "skip" else
+                  "sealedNotEvaluated" if proof is None else "historicalFixtureRecorded")
+        history.append(dict(attempt=row, lifecycle=status,
+                            evaluationId=evidence["evaluationId"] if evidence else None,
+                            result=evidence["result"] if evidence else None))
+    attached = state["attached"]
+    chain = [dict(revision=0, command=state["genesis"], headSha256=state["genesisHead"])]
+    if attached:
+        chain.append(dict(revision=1, command=attached, headSha256=state["head"]))
+    return dict(kind="syntheticStrategyLifecycle", syntheticOnly=True, promotionAllowed=False,
+                sealSha256=seal_pin, headSha256=state["head"], verifiedKnownHeadSha256=expected_head,
+                attachedLedgerSha256=attached["ledgerSha256"] if attached else None,
+                scorerReportSha256=proof["selectorReportSha256"] if proof else None, chain=chain, attempts=history)
 
 
 def main():
