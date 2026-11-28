@@ -240,16 +240,30 @@ def evaluate(src, pin, release, dest):
     return dict(kind="batchEvaluated", sealSha256=pin, ledgerSha256=sha(result))
 
 
-def verify(src, ledger_pin, seal_pin):
+def verify_captured(seal_bytes, ledger_bytes, report_bytes, ledger_pin, seal_pin):
+    """Return the reconstructed records for the very same bounded bytes used as evidence."""
+    require(hexpin(ledger_pin) and sha(ledger_bytes) == ledger_pin, "External ledger digest mismatch")
+    batch = recover(seal_bytes, seal_pin)
+    expected = ledger(batch, seal_pin, report_bytes)
+    require(ledger_bytes == wire(expected), "Ledger diverges from sealed admissions or verified scorer rows")
+    return batch, expected
+
+
+def capture_and_verify(src, ledger_pin, seal_pin):
     require(stat.S_ISDIR(src.lstat().st_mode), "Expected ledger directory")
-    actual = bounded(src/LEDGER, LEDGER_LIMIT)
-    require(hexpin(ledger_pin) and sha(actual) == ledger_pin, "External ledger digest mismatch")
-    batch = recover(bounded(src/SEAL, SEAL_LIMIT), seal_pin)
-    use_report = bool(scheduled(batch))
+    ledger_bytes = bounded(src/LEDGER, LEDGER_LIMIT)
+    require(hexpin(ledger_pin) and sha(ledger_bytes) == ledger_pin, "External ledger digest mismatch")
+    seal_bytes = bounded(src/SEAL, SEAL_LIMIT)
+    context = recover(seal_bytes, seal_pin)
+    use_report = bool(scheduled(context))
     check_dir(src, {LEDGER, SEAL} | ({REPORT} if use_report else set()))
-    report = bounded(src/REPORT, REPORT_PINS[batch["context"]["case"]][0]) if use_report else None
-    expected = ledger(batch, seal_pin, report)
-    require(actual == wire(expected), "Ledger diverges from sealed admissions or verified scorer rows")
+    report_bytes = bounded(src/REPORT, REPORT_PINS[context["context"]["case"]][0]) if use_report else None
+    batch, expected = verify_captured(seal_bytes, ledger_bytes, report_bytes, ledger_pin, seal_pin)
+    return batch, expected, seal_bytes, ledger_bytes, report_bytes
+
+
+def verify(src, ledger_pin, seal_pin):
+    batch, expected, _, _, _ = capture_and_verify(src, ledger_pin, seal_pin)
     return dict(kind="batchLedgerVerified", case=batch["context"]["case"], sealSha256=seal_pin, ledgerSha256=ledger_pin,
                 attempts=len(expected["attempts"]), evaluatedVersions=expected["evaluatedVersions"],
                 scorerInvocations=expected["scorerInvocations"], syntheticOnly=True, rankingsComputed=False)
