@@ -46,7 +46,7 @@ GOLDEN = {
 }
 
 
-def run_report(dll, verb, fixture, limit):
+def run_report(dll, verb, fixture, limit, *, executable="dotnet", environment=None):
     deadline = time.monotonic() + 10
 
     def remaining():
@@ -54,8 +54,9 @@ def run_report(dll, verb, fixture, limit):
         require(seconds > 0, f"Finite {verb} timed out")
         return seconds
 
-    with subprocess.Popen(["dotnet", dll, verb, fixture], stdin=subprocess.DEVNULL,
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=child_environment()) as child:
+    with subprocess.Popen([executable, dll, verb, fixture], stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          env=child_environment() if environment is None else environment) as child:
         try:
             output = bytearray()
             with selectors.DefaultSelector() as selector:

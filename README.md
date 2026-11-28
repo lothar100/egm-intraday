@@ -147,6 +147,8 @@ To freeze a bounded cohort of code-backed strategies before scoring and retain r
 
 The [paper strategy browser](egm/paper-strategy-browser.md) opens a verified historical cohort in a headless plan or separate local GTK Paper Strategies and Detail windows. It shows lineage, rejections, skips, and matched results without presenting a candidate as active or promoting it.
 
+The [bounded paper evaluation queue](egm/paper-evaluation-queue.md) plans a local run across multiple sealed cohorts, limits simultaneous cohort processes separately from reserved versions, and verifies the historical results without starting active strategies.
+
 The [local strategy lifecycle journal](egm/strategy-lifecycle.md) preserves a sealed cohort and its verified historical fixture evidence across process interruption without rescoring or promoting a strategy.
 
 Use the [synthetic account reservation rehearsal](egm/account-reservation.md) to check how simultaneous strategy signals and existing pending orders affect two distinct account caps, without submitting any orders.

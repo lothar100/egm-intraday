@@ -226,6 +226,14 @@ def evaluate(src, pin, release, dest):
     fixture = pinned_fixture(ctx["case"])
     build = build_bytes(release)
     require({name: sha(v) for name, v in build.items()} == ctx["releaseSha256"], "Release differs from seal")
+    result, report = evaluate_captured(batch, pin, fixture, build)
+    publish(dest, {SEAL: raw, **({REPORT: report} if report is not None else {})}, LEDGER, result)
+    return dict(kind="batchEvaluated", sealSha256=pin, ledgerSha256=sha(result))
+
+
+def evaluate_captured(batch, pin, fixture, build, *, executable="dotnet", environment=None):
+    """Evaluate staged, previously validated in-memory inputs, with the same canonical result as the CLI."""
+    ctx = batch["context"]
     report = None
     if scheduled(batch):
         with TemporaryDirectory(prefix="egm-batch-") as temp:
@@ -233,11 +241,11 @@ def evaluate(src, pin, release, dest):
             for name, data in build.items():
                 write_synced(stage/name, data)
             write_synced(stage/INPUT, fixture)
-            report = run_report(stage/BUILD[0], "strategy-selector-report", stage/INPUT, REPORT_PINS[ctx["case"]][0])
+            report = run_report(stage/BUILD[0], "strategy-selector-report", stage/INPUT, REPORT_PINS[ctx["case"]][0],
+                                executable=executable, environment=environment)
     result = wire(ledger(batch, pin, report))
     require(len(result) <= LEDGER_LIMIT, "Ledger too large")
-    publish(dest, {SEAL: raw, **({REPORT: report} if report is not None else {})}, LEDGER, result)
-    return dict(kind="batchEvaluated", sealSha256=pin, ledgerSha256=sha(result))
+    return result, report
 
 
 def verify_captured(seal_bytes, ledger_bytes, report_bytes, ledger_pin, seal_pin):
