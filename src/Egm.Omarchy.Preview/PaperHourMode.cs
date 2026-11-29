@@ -41,6 +41,7 @@ internal sealed class PaperHourMode
     private readonly HourReport report;
     private readonly string run;
     private readonly DateTimeOffset origin;
+    private readonly int[] lastFillCut = new int[HourPlayback.Last+1];
 
     private sealed record Fill(string Id, string OrderId, string Side, int Units, decimal Price);
     private sealed record ActionState(int Index, string Id, string OrderId, string Type, string? Side, int? Units,
@@ -62,7 +63,9 @@ internal sealed class PaperHourMode
             ForecastInfluencedPaper:false, Symbol:"TEST", Source:"synthetic-hour", StepMs:HourPlayback.Dwell, DurationMs:3_600_000 }
             && report.Cuts.Length == HourPlayback.Last + 1 && report.NativeActions > 20 && report.NativeFills > 0
             && report.AgeMs == 250 && report.Cap > 0 && origin.Offset == TimeSpan.Zero);
-        var unique = new HashSet<string>(StringComparer.Ordinal);int actions=0,fills=0;long sequence=0;
+        var unique = new HashSet<string>(StringComparer.Ordinal);
+        var acceptedFills = new HashSet<string>(StringComparer.Ordinal);
+        int actions=0,fills=0,lastFill=-1;long sequence=0;
         foreach (var r in report.Cuts)
         {
             Require(r.Index == unique.Count && unique.Add(r.RawQuoteSha256) && r.Instrument == report.Symbol &&
@@ -86,26 +89,53 @@ internal sealed class PaperHourMode
                 if (a.Fill is { } fill)
                 {
                     fills++;
-                    Require(fill.Id==a.Id && fill.OrderId==a.OrderId && fill.Units==a.Units &&
+                    Require(acceptedFills.Add(fill.Id) && fill.Id==a.Id && fill.OrderId==a.OrderId && fill.Units==a.Units &&
                         r.QuoteStatus=="ready" && (fill.Side=="buy" ? fill.Price==r.Ask : fill.Side=="sell" && fill.Price==r.Bid));
+                    lastFill=r.Index;
                 }
             }
+            lastFillCut[r.Index]=lastFill;
         }
         Require(actions==report.NativeActions && fills==report.NativeFills);
     }
 
-    internal static bool IsMode(string? mode) => mode is "--gtk-paper-hour" or "--native-paper-hour-summary";
+    internal static bool IsMode(string? mode) => mode is "--gtk-paper-hour" or "--native-paper-hour-summary" or
+        "--gtk-paper-hour-explorer" or "--native-paper-hour-explorer-summary";
+
+    internal static PaperHourMode Capture(string path)
+    {
+        var file=OmarchyPalette.ReadStableRegular(path,512*1024);
+        Require(SnapshotCodec.Hash(file)==ReportSha);
+        return new(JsonSerializer.Deserialize<HourReport>(file,SnapshotCodec.Json) ?? throw new InvalidDataException());
+    }
 
     internal static int Run(string[] args)
     {
-        if (args.Length!=2) return 2;
+        string command=args[0];
+        bool visibleExplorer=command=="--gtk-paper-hour-explorer";
+        bool explorerRequest=visibleExplorer || command=="--native-paper-hour-explorer-summary";
+        if (args.Length!=(visibleExplorer?4:explorerRequest?3:2)) return 2;
         try
         {
-            var file=OmarchyPalette.ReadStableRegular(args[1],512*1024);
-            Require(SnapshotCodec.Hash(file)==ReportSha);
-            var sealedReport=JsonSerializer.Deserialize<HourReport>(file, SnapshotCodec.Json) ?? throw new InvalidDataException();
-            var mode = new PaperHourMode(sealedReport);
-            if (args[0]=="--gtk-paper-hour") return GtkDesktop.RunPaperHour(mode);
+            var mode=Capture(args[1]);
+            var sealedReport=mode.report;
+            if (explorerRequest)
+            {
+                var explorer=SymbolExplorer.Capture(args[2],mode.origin,visibleExplorer?args[3]:null);
+                if (visibleExplorer)
+                {
+                    int rc=GtkDesktop.RunPaperHour(mode,explorer);
+                    if (rc!=0) return rc;
+                    global::Preview.Emit(new { schemaVersion=1,kind="symbolExplorerPreferenceChanges",changes=explorer.Changes },
+                        Console.OpenStandardOutput());
+                }
+                else global::Preview.Emit(new { schemaVersion=1,kind="paperHourExplorerValidated",syntheticOnly=true,
+                    paperSymbol=sealedReport.Symbol,durationMs=sealedReport.DurationMs,cuts=sealedReport.Cuts.Length,
+                    companionTracks=explorer.TrackCount,catalog=explorer.Catalog,nativeFills=sealedReport.NativeFills,
+                    firstRecentlyTradedCut=Array.FindIndex(mode.lastFillCut,x=>x>=0) },Console.OpenStandardOutput());
+                return 0;
+            }
+            if (command=="--gtk-paper-hour") return GtkDesktop.RunPaperHour(mode);
             global::Preview.Emit(new { schemaVersion=1,kind="paperHourValidated",syntheticOnly=true,symbol=sealedReport.Symbol,
                 durationMs=sealedReport.DurationMs,cuts=sealedReport.Cuts.Length,nativeActions=sealedReport.NativeActions,
                 nativeFills=sealedReport.NativeFills,nativeTerminal=true,actualElapsedPlaybackMeasured=false }, Console.OpenStandardOutput());
@@ -114,11 +144,15 @@ internal sealed class PaperHourMode
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or
             InvalidOperationException or ArgumentException or OverflowException or DllNotFoundException or EntryPointNotFoundException)
         {
-            Console.Error.WriteLine("Synthetic paper hour refused: expected exact complete native evidence before GTK.");return 1;
+            Console.Error.WriteLine(explorerRequest?
+                "Synthetic symbol Explorer refused: expected exact complete native evidence before GTK." :
+                "Synthetic paper hour refused: expected exact complete native evidence before GTK.");return 1;
         }
     }
 
-    internal NativeWindowPlan View(HourPlayback play)
+    internal int LatestNativeFill(HourPlayback play) => lastFillCut[play.Index];
+
+    internal NativeWindowPlan View(HourPlayback play, SymbolExplorer? explorer=null)
     {
         var at=report.Cuts[play.Index];
         int n=play.Index;
@@ -160,9 +194,11 @@ internal sealed class PaperHourMode
             (at.Complete ? "Replay complete; final recorded state, not a new action." : "Verified simulated order state at the selected quote.");
         string details=$"{summary}\n\nSelected run: {run}\nCut: {n+1}/{report.Cuts.Length}\n{quote}\n{ledger}";
         var cursor=new PresentedCursor("syntheticSessionCut",run,"hour-v1",n,at.RawQuoteSha256);
+        NativeWindow chartWindow=new("explorer","EGM | Explorer | OFFLINE",760,400,chart,
+            RecordedQuotes:explorer is null || explorer.Selected==SymbolExplorer.TestKey ? Plot(n):null);
         return new(1,"omarchySyntheticPaperHour",run,cursor,false,
         [
-            new("explorer","EGM | Explorer | OFFLINE",760,400,chart,RecordedQuotes:Plot(n)),
+            explorer is null ? chartWindow : explorer.Project(chartWindow,play,origin,run),
             new("paper","EGM | Paper | OFFLINE",680,330,ledger),
             new("detail","EGM | Detail | OFFLINE",780,420,details,RecordedForecast:forecastDoc,RecordedNativeRule:rule)
                 { StreamDetail=new(summary,details) },

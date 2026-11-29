@@ -9,7 +9,8 @@ import time
 sys.dont_write_bytecode = True
 from omarchy_paced_stream import (Cancelled, cancellation, emit, hex_pin, owned_child,
                                   read_bounded, sha256)
-from omarchy_paper_launcher import require_transcript
+from omarchy_paper_launcher import EXPLORER_MANIFEST as SYMBOL_MANIFEST, EXPLORER_REPORT as SYMBOL_REPORT, require_transcript
+import symbol_explorer_favorites as favorites
 
 CHECKOUT=Path(__file__).resolve().parents[1]
 NATIVE="build/bin/Egm.PaperOrderTelemetryEvidence/release"
@@ -21,49 +22,80 @@ FILES={
            "Egm.Omarchy.Preview.runtimeconfig.json":16<<10,"Egm.Snapshot.dll":256<<10},
 }
 MANIFEST="paper-hour-build.sha256"
+SYMBOL_TAPE="0fee5574cadc7be8ad3d64e7c0d6b35c531332fd9bcefbfd3fb58c1cc14b006f"
+SYMBOL_LEAF="reports/symbol-explorer.json"
 REPORT="0f8d06a5bfc265b6ed94bb31b4b090bb920b154418011406018f0be87f0be7c0"
 LIMIT=512<<10
 
 
-def stage(evidence,pin,work):
-    require_transcript(CHECKOUT,evidence,hour=True)
-    raw=read_bounded(evidence/MANIFEST,4096)
+def stage(evidence,pin,work,*,symbols=False):
+    trace=require_transcript(CHECKOUT,evidence,hour=True,symbols=symbols)
+    raw=read_bounded(evidence/(SYMBOL_MANIFEST if symbols else MANIFEST),4096)
     if not hex_pin(pin) or sha256(raw)!=pin:
         raise ValueError("Expected the independent hour manifest pin from a completed offline build.")
     expected=[(group,name,n) for group,files in FILES.items() for name,n in files.items()]
+    if symbols: expected.extend([("reports","symbol-explorer.json",2048),("","suites.log",512<<10)])
     seen=set(); appdirs={}
     for row,(group,name,ceiling) in zip(raw.decode("ascii").splitlines(),expected,strict=True):
         digest,sep,relative=row.partition("  ")
-        if not sep or relative!=f"{group}/{name}" or not hex_pin(digest) or relative in seen:
+        expected_leaf=f"{group}/{name}" if group else name
+        if not sep or relative!=expected_leaf or not hex_pin(digest) or relative in seen:
             raise ValueError("Unexpected hour build roster.")
-        app=work/("evidence" if group==NATIVE else "view")
-        if group not in appdirs:
-            app.mkdir();appdirs[group]=app
         data=read_bounded(evidence/relative,ceiling)
         if sha256(data)!=digest:
             raise ValueError("Staged app bytes do not match the hour build.")
+        if relative in (SYMBOL_LEAF,"suites.log"):
+            if digest!=(SYMBOL_REPORT if relative==SYMBOL_LEAF else trace):
+                raise ValueError("Expected the exact completed Symbol Explorer report and offline transcript.")
+            seen.add(relative)
+            continue
+        app=work/("evidence" if group==NATIVE else "view")
+        if group not in appdirs:
+            app.mkdir();appdirs[group]=app
         (app/name).write_bytes(data);seen.add(relative)
     return appdirs[NATIVE]/"Egm.PaperOrderTelemetryEvidence.dll",appdirs[VIEW]/"Egm.Omarchy.Preview.dll"
 
 
-def launch(evidence,pin,gtk):
+def launch(evidence,pin,gtk,*,symbols=False):
     scrub=("DOTNET_","COREHOST_","CORECLR_","COMPLUS_","COR_")
     env={k:v for k,v in os.environ.items() if not k.upper().startswith(scrub)}
     env.update(TZ="UTC",LC_ALL="C",DOTNET_EnableDiagnostics="0",DOTNET_CLI_TELEMETRY_OPTOUT="1")
     try:
         with cancellation() as check, tempfile.TemporaryDirectory(prefix="egm-hour-") as dir:
             work=Path(dir)
-            native,preview=stage(evidence.resolve(strict=True),pin,work)
-            with owned_child(["dotnet",native,"capture-synthetic-paper-hour"],work,env,check,LIMIT) as capture:
-                capture.wait_until(capture.done,time.monotonic()+15)
-                data=bytes(capture.output)
-                if capture.child.returncode!=0 or capture.errors or sha256(data)!=REPORT:
-                    raise ValueError("The native paper hour did not match through physical EOF.")
-            artifact=work/"sealed-hour.json";artifact.write_bytes(data)
+            native,preview=stage(evidence.resolve(strict=True),pin,work,symbols=symbols)
+            def acquire(command,digest,limit,path):
+                with owned_child(["dotnet",native,command],work,env,check,limit) as capture:
+                    capture.wait_until(capture.done,time.monotonic()+15)
+                    data=bytes(capture.output)
+                    if capture.child.returncode!=0 or capture.errors or sha256(data)!=digest:
+                        raise ValueError("The sealed native evidence did not match through physical EOF.")
+                path.write_bytes(data)
+                return path
+            artifact=acquire("capture-synthetic-paper-hour",REPORT,LIMIT,work/"sealed-hour.json")
             mode="--gtk-paper-hour" if gtk else "--native-paper-hour-summary"
-            with owned_child(["dotnet",preview,mode,artifact],work,env,check,8192) as view:
+            extra=[]
+            saved=False
+            if symbols:
+                mode="--gtk-paper-hour-explorer" if gtk else "--native-paper-hour-explorer-summary"
+                extra.append(acquire("capture-synthetic-symbol-explorer",SYMBOL_TAPE,1<<20,work/"sealed-explorer.json"))
+                if gtk:
+                    keys,saved=favorites.capture()
+                    preference=work/"favorite-prelude.json"
+                    preference.write_bytes(favorites.payload(keys,saved))
+                    extra.append(preference)
+            with owned_child(["dotnet",preview,mode,artifact,*extra],work,env,check,8192) as view:
                 view.wait_until(view.done,None if gtk else time.monotonic()+10)
                 code=view.child.returncode
+                if gtk and symbols and code==0:
+                    if view.errors: raise ValueError("Unexpected output from the Explorer presenter.")
+                    changes=favorites.receipt(bytes(view.output))
+                    if not saved and changes: raise ValueError("Unexpected persistent Explorer edits.")
+                    if saved and changes:
+                        try: favorites.save(changes)
+                        except (OSError,ValueError,TypeError):
+                            print("Explorer closed; favorites could not be saved to your private app settings.",file=sys.stderr)
+                    return 0
                 if gtk and (view.output or (code==0 and view.errors)):
                     raise ValueError("Unrecognized output from the hour presenter.")
                 emit(sys.stdout.fileno(),bytes(view.output),check)
@@ -80,8 +112,9 @@ def main():
     p.add_argument("evidence",type=Path)
     p.add_argument("hour_build_sha256")
     p.add_argument("--gtk",action="store_true",help="start the four-window synthetic session; otherwise validate only")
+    p.add_argument("--symbols",action="store_true",help="use separately pinned fictional stock and crypto charts")
     a=p.parse_args()
-    return launch(a.evidence,a.hour_build_sha256,a.gtk)
+    return launch(a.evidence,a.hour_build_sha256,a.gtk,symbols=a.symbols)
 
 
 if __name__=="__main__":

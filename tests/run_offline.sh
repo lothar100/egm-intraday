@@ -342,12 +342,19 @@ for tester in "${suite[@]}"; do
         verify_robinhood_quote_probe) python3 "tests/$tester.py" "$d";;
         verify_robinhood_quote_pilot) python3 "tests/$tester.py" "$d";;
         verify_omarchy_paper_launcher) python3 "tests/$tester.py" "$dest" "$d/omarchy-paper-launcher.json";;
-        verify_paper_hour) python3 "tests/$tester.py" "$dest" "$d/paper-hour.json";;
+        verify_paper_hour)
+            python3 "tests/$tester.py" "$dest" "$d/paper-hour.json"
+            python3 tests/symbol_explorer_guard.py "$dest" "$d/symbol-explorer.json"
+            ;;
         verify_offline_focus) python3 "tests/$tester.py" "$dest";;
         *) python3 "tests/$tester.py" "$dll";;
     esac
 done | tee "$dest/suites.log"
 (cd -- "$d" && sha256sum -- *.json *.jsonl) > "$dest/reports.sha256"
+{
+    cat -- "$dest/paper-hour-build.sha256"
+    (cd -- "$dest" && sha256sum -- reports/symbol-explorer.json suites.log)
+} > "$dest/paper-hour-explorer-build.sha256"
 printf 'PASS: %d synthetic suites; no real-market, brokerage, service or desktop verification.\n' "${#suite[@]}" > "$dest/PASS.pending"
 mv -- "$dest/PASS.pending" "$dest/PASS"
 cat -- "$dest/PASS"

@@ -41,7 +41,7 @@ internal static partial class GtkDesktop
 
     internal static NativeAbiProbe Probe(bool includeScrollable = false, bool includeJev = false,
         bool includeRecordedQuotes = false, bool includeRecordedForecastBars = false, bool includePlaybackVisibility = false,
-        bool includeStreamViewport = false, bool includeExplorerHistory = false)
+        bool includeStreamViewport = false, bool includeExplorerHistory = false, bool includeSymbolExplorer = false)
     {
         NativeLibraryCheck[] libs =
         [
@@ -54,7 +54,9 @@ internal static partial class GtkDesktop
                 .. (includeStreamViewport ? new[] { "gtk_scrolled_window_set_propagate_natural_height", "gtk_widget_set_can_focus" } : []),
                 .. (includeJev || includeRecordedForecastBars ? ProgressExports : []), .. (includeJev || includePlaybackVisibility ? JevExports : []),
                 .. (includeRecordedQuotes ? GtkRecordedQuotes.GtkExports : []),
-                .. (includeExplorerHistory ? new[] { "gtk_widget_queue_draw" } : []) ]),
+                .. (includeExplorerHistory ? new[] { "gtk_widget_queue_draw" } : []),
+                .. (includeSymbolExplorer ? new[] { "gtk_entry_new", "gtk_entry_get_text", "gtk_entry_set_text",
+                    "gtk_entry_set_max_length", "gtk_entry_set_placeholder_text", "gtk_button_new_with_label", "gtk_button_set_label" } : []) ]),
             Inspect(GObject, "g_signal_connect_data"),
             Inspect(Gdk, "gdk_set_allowed_backends"),
             Inspect(GLib, "g_timeout_add", "g_source_remove"),
@@ -97,8 +99,8 @@ internal static partial class GtkDesktop
         return Run(archive[0].InitialWindows, null, historicalReview: archive);
     }
 
-    internal static int RunPaperHour(PaperHourMode hour) =>
-        Run(hour.View(new HourPlayback()).InitialWindows, null, hour: hour);
+    internal static int RunPaperHour(PaperHourMode hour, SymbolExplorer? symbols=null) =>
+        Run(hour.View(new HourPlayback(),symbols).InitialWindows, null, hour: hour, symbols: symbols);
 
     internal static int RunPaperOrderTelemetry(PaperOrderTelemetry telemetry, INativeFeed feed) =>
         Run(telemetry.Build(feed.Latest).InitialWindows, feed, paperTelemetry: telemetry);
@@ -112,7 +114,7 @@ internal static partial class GtkDesktop
         RecordedUnitCapSection? recordedRule = null, CurrentStreamAdvisory? currentAdvisory = null,
         CurrentExplorerHistory? explorerHistory = null,
         Func<NativeFeedUpdate, NativeWindowPlan>? joint = null, PaperOrderTelemetry? paperTelemetry = null,
-        IReadOnlyList<NativeWindowPlan>? historicalReview = null, PaperHourMode? hour = null)
+        IReadOnlyList<NativeWindowPlan>? historicalReview = null, PaperHourMode? hour = null, SymbolExplorer? symbols = null)
     {
         if (!HasDisplayEnvironment())
         {
@@ -133,7 +135,7 @@ internal static partial class GtkDesktop
             throw new InvalidOperationException("A current projection requires an exact verified paper feed and mode.");
         if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, recordedBars || changingAdvisory,
             includePlaybackVisibility: changingAdvisory, includeStreamViewport: changingAdvisory,
-            includeExplorerHistory: changingChart).ExportsAvailable)
+            includeExplorerHistory: changingChart,includeSymbolExplorer:symbols is not null).ExportsAvailable)
         {
             Console.Error.WriteLine("Required GTK 3 native exports unavailable; no display initialized.");
             return 3;
@@ -170,7 +172,7 @@ internal static partial class GtkDesktop
                     try
                     {
                         if (hourPlay.Tick(Stopwatch.GetTimestamp()))
-                            PaintPlan(hour.View(hourPlay).InitialWindows);
+                            PaintPlan(hour.View(hourPlay,symbols).InitialWindows);
                     }
                     catch (Exception) { FailProjection(); }
                     if (renderFailed || hourPlay.Status=="Complete") { timerId=0;return 0; }
@@ -248,7 +250,7 @@ internal static partial class GtkDesktop
                 hourPlay.Restart(Stopwatch.GetTimestamp());
                 StartHourTimer();changed=true;
             }
-            if(changed) PaintPlan(hour.View(hourPlay).InitialWindows);
+            if(changed) PaintPlan(hour.View(hourPlay,symbols).InitialWindows);
         }
 
         void RefreshFeed(bool force)
@@ -270,10 +272,11 @@ internal static partial class GtkDesktop
             chosenRevision = target;
         }
 
-        void PaintPlan(NativeWindow[] nextSpecs)
+        void PaintPlan(NativeWindow[] nextSpecs, bool onlyExplorer=false)
         {
             foreach (var spec in nextSpecs)
             {
+                if (onlyExplorer && spec.Role!="explorer") continue;
                 if (!windows.TryGetValue(spec.Role, out var slot)) continue;
                 if (slot.StreamViewport is { } viewport)
                 {
@@ -291,8 +294,112 @@ internal static partial class GtkDesktop
                     chartState.Plot = spec.RecordedQuotes;
                     gtk_widget_queue_draw(chartState.Area);
                 }
+                if (slot.Explorer is { } browser) PaintSymbolControls(browser);
             }
             specs = nextSpecs;
+        }
+
+        void PaintSymbolControls(SymbolControls controls)
+        {
+            if (symbols is null || hour is null) return;
+            var available=symbols.Results();
+            gtk_label_set_text(controls.Status,available.Length==0?"No matching symbols. The selected chart stays open.":
+                symbols.ShowFavorites?$"Favorites · {available.Length} matching":$"Symbol results · {available.Length} matching");
+            gtk_button_set_label(controls.Favorite,symbols.FavoriteButton);
+            gtk_button_set_label(controls.Filter,symbols.FilterButton);
+            foreach (var (entry,widget) in controls.Rows)
+            {
+                gtk_button_set_label(widget,symbols.Row(entry));
+                if (available.Any(x=>x.Key==entry.Key)) gtk_widget_show(widget);
+                else gtk_widget_hide(widget);
+            }
+            int last=hour.LatestNativeFill(hourPlay);
+            if (last<0)
+            {
+                gtk_label_set_text(controls.RecentLabel,"Recently Traded · no accepted native fills yet");
+                gtk_widget_hide(controls.Recent);
+            }
+            else
+            {
+                string when=TimeSpan.FromMilliseconds(last*(long)HourPlayback.Dwell).ToString(@"hh\:mm\:ss",System.Globalization.CultureInfo.InvariantCulture);
+                gtk_label_set_text(controls.RecentLabel,$"Recently Traded in this TEST run · last accepted fill {when}");
+                gtk_widget_show(controls.Recent);
+            }
+        }
+
+        void AddSymbolControls(NativeSlot owner,nint box)
+        {
+            var catalog=symbols ?? throw new InvalidOperationException("Missing symbol catalog.");
+            var session=hour ?? throw new InvalidOperationException("Missing paper session.");
+            var search=gtk_entry_new();
+            var filter=gtk_button_new_with_label(catalog.FilterButton);
+            var favorite=gtk_button_new_with_label(catalog.FavoriteButton);
+            var status=gtk_label_new("");
+            var results=gtk_box_new(1,3);
+            var firstRow=gtk_box_new(0,3);
+            var secondRow=gtk_box_new(0,3);
+            var controls=gtk_box_new(0,6);
+            var recentRow=gtk_box_new(0,6);
+            var recentLabel=gtk_label_new("");
+            var recent=gtk_button_new_with_label("TEST · native simulated fill");
+            if (new[] { search, filter, favorite, status, results, firstRow, secondRow, controls, recentRow, recentLabel, recent }.Contains(0))
+                throw new InvalidOperationException("Could not create the symbol Explorer controls.");
+            gtk_entry_set_max_length(search,40);
+            gtk_entry_set_placeholder_text(search,"Search stocks, crypto, or TEST");
+            gtk_entry_set_text(search,catalog.Query);
+            gtk_box_pack_start(controls,search,1,1,0);
+            gtk_box_pack_start(controls,filter,0,0,0);
+            gtk_box_pack_start(controls,favorite,0,0,0);
+            gtk_label_set_line_wrap(status,1);
+            gtk_label_set_xalign(status,0);
+            gtk_label_set_line_wrap(recentLabel,1);
+            gtk_label_set_xalign(recentLabel,0);
+            List<(SymbolExplorer.Entry Entry,nint Widget)> buttons=[];
+            foreach(var entry in catalog.Catalog)
+            {
+                var widget=gtk_button_new_with_label(catalog.Row(entry));
+                if (widget==0) throw new InvalidOperationException("Could not create a symbol result row.");
+                buttons.Add((entry,widget));
+                gtk_widget_set_no_show_all(widget,1);
+                gtk_box_pack_start(buttons.Count<=3?firstRow:secondRow,widget,0,0,0);
+                Bind(owner,widget,"clicked",()=>Use(entry.Key));
+            }
+            gtk_box_pack_start(results,firstRow,0,1,0);
+            gtk_box_pack_start(results,secondRow,0,1,0);
+            gtk_widget_set_no_show_all(recent,1);
+            gtk_box_pack_start(recentRow,recentLabel,1,1,0);
+            gtk_box_pack_start(recentRow,recent,0,0,0);
+            foreach(var child in new[] { controls,status,results,recentRow }) gtk_box_pack_start(box,child,0,1,0);
+            var state=new SymbolControls(filter,favorite,status,recent,recentLabel,buttons.ToArray());
+            owner.Explorer=state;
+            Bind(owner,search,"changed",()=>MenuOperation(()=>
+            {
+                if (!IsCurrent()) return;
+                catalog.Search(Marshal.PtrToStringUTF8(gtk_entry_get_text(search)) ?? "");
+                PaintSymbolControls(state);
+            }));
+            Bind(owner,search,"activate",()=>
+            {
+                if (catalog.Results().FirstOrDefault() is { } first) Use(first.Key);
+            });
+            Bind(owner,filter,"clicked",()=>MenuOperation(()=>
+            {
+                if (!IsCurrent()) return;
+                catalog.FilterFavorites();PaintSymbolControls(state);
+            }));
+            Bind(owner,favorite,"clicked",()=>MenuOperation(()=>
+            {
+                if (!IsCurrent()) return;
+                catalog.ToggleFavorite();PaintSymbolControls(state);
+            }));
+            Bind(owner,recent,"clicked",()=>Use(SymbolExplorer.TestKey,true));
+
+            bool IsCurrent()=>windows.TryGetValue("explorer",out var existing) && ReferenceEquals(existing,owner);
+            void Use(string key,bool fromRecent=false)=>MenuOperation(()=>
+            {
+                if (!IsCurrent() || fromRecent && session.LatestNativeFill(hourPlay)<0) return;
+                if (catalog.Select(key,fromRecent)) PaintPlan(session.View(hourPlay,catalog).InitialWindows,onlyExplorer:true);
+            });
         }
 
         void FailProjection()
@@ -435,6 +542,7 @@ internal static partial class GtkDesktop
                 }
             }
             gtk_box_pack_start(box, bar, 0, 1, 0);
+            if (symbols is not null && role=="explorer") AddSymbolControls(slot,box);
             if (streamDetail is not null)
             {
                 gtk_label_set_xalign(label, 0);
@@ -566,6 +674,7 @@ internal static partial class GtkDesktop
                 }
             });
             gtk_widget_show_all(window);
+            if (slot.Explorer is { } browser) PaintSymbolControls(browser);
             if (slot.CurrentAdvisories is { } currentRows) PaintCurrentAdvisories(currentRows, spec);
             if (spec.Jev is not null) RenderJev(slot, spec);
         }
@@ -735,7 +844,10 @@ internal static partial class GtkDesktop
         internal CurrentStreamViewport? StreamViewport { get; set; }
         internal GtkRecordedQuotes.Draw? Draw { get; set; }
         internal StreamQuoteChart? StreamChart { get; set; }
+        internal SymbolControls? Explorer { get; set; }
     }
+    private sealed record SymbolControls(nint Filter,nint Favorite,nint Status,nint Recent,nint RecentLabel,
+        (SymbolExplorer.Entry Entry,nint Widget)[] Rows);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Signal(nint widget, nint data);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Timer(nint data);
 
@@ -775,6 +887,17 @@ internal static partial class GtkDesktop
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_set_no_show_all(nint widget, int value);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_show(nint widget);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_widget_hide(nint widget);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_entry_new();
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_entry_get_text(nint entry);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_entry_set_max_length(nint entry,int length);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_entry_set_text(nint entry,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string text);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_entry_set_placeholder_text(nint entry,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string text);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_button_new_with_label(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string text);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_button_set_label(nint button,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string text);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_progress_bar_new();
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_progress_bar_set_fraction(nint bar, double value);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_progress_bar_set_text(nint bar,

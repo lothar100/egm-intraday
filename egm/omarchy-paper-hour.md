@@ -60,3 +60,50 @@ contains only TEST, not a symbol picker, favorites or trade history.
 The guard exercises all 721 indices and the real GTK control path
 against a controlled native ABI. Accelerated model checks are not an
 uninterrupted one-hour visual run; do not treat them as that result.
+
+## Search fictional stock and crypto charts
+
+Use the separate Explorer option from the same trusted checkout and
+newly completed offline build. Keep its specific manifest pin outside
+the evidence directory:
+
+```sh
+(umask 077; set -o noclobber; sha256sum "$evidence/paper-hour-explorer-build.sha256" | cut -d' ' -f1 > "$explorer_pin")
+python3 -B "$checkout/ops/omarchy_paper_hour.py" "$evidence" "$(cat "$explorer_pin")" --symbols --gtk
+```
+
+Without `--gtk` this verifies the sealed session and chart evidence without
+opening windows or touching local preferences. The plain Hour command
+and optional **EGM Paper Test Hour** menu entry still use their original
+manifest and show the original TEST chart. This opt-in Explorer
+presentation is not in the older portable packages.
+
+To make it available from the Omarchy app menu, install the separate
+**EGM Paper Explorer TEST** entry with its saved Explorer pin. This does
+not replace **EGM Paper Review** or **EGM Paper Test Hour**.
+
+```sh
+python3 -I -B "$checkout/ops/omarchy_paper_launcher.py" install --symbols \
+  --checkout "$checkout" --evidence "$evidence" --saved-pin "$explorer_pin" --dotnet "$dotnet_root"
+```
+
+The Explorer pin covers the exact completed Explorer report and the
+suite transcript that identifies that guard, not just a prior Hour build.
+
+Search by ticker (including pairs such as `BTC/USD`), name, or `stock`/`crypto`, then click a result or
+press Enter. The local test catalog is **AAPL**, **MSFT**, **BTC-USD**,
+**ETH-USD**, and the original **TEST** paper instrument. These are
+fictional charts, not quotes for the named assets. Each companion track
+is folded through the native quote reader under the same synthetic
+session clock. The chart only uses receipts through the current cut and
+breaks lines at unavailable prices. Browsing another symbol does not
+switch the strategy, move time or change Paper and Detail.
+
+Add or remove a favorite for the selected symbol and use **Show favorites**
+to filter. Favorites are saved when the application closes normally under
+`$XDG_CONFIG_HOME/egm-paper-symbol-explorer`, or the corresponding
+`$HOME/.config` directory. If this private location is unavailable, the
+button says **this session** instead. **Recently Traded** only appears
+after an actual accepted native simulated fill at or before the shown cut.
+This recording only trades **TEST**. Viewed symbols, favorites, reservations
+and rejected orders are never a trade. Restarting hides future fills again.
