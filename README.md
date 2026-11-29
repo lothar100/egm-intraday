@@ -377,6 +377,8 @@ The [multi-instrument opening exposure preflight](egm/portfolio-exposure-preflig
 
 The [synthetic portfolio scenario cap review](egm/portfolio-scenario-cap-review.md) compares one whole hypothetical batch using separately pinned native quote tapes and one common revaluation price per proposed symbol. It grants no order permission.
 
+The separate [synthetic portfolio cohorts](egm/portfolio-cohort-reservation.md) carry accepted quantities and price bases between whole-group decisions at one verified cut, without routing or generating orders.
+
 Run `synthetic-marked-opening fixtures/synthetic-preflight-continuity-v1.json matched fixtures/synthetic-preflight-sidecar-v1.json fixtures/synthetic-opening-mark-v1.json exact`
 with the replay executable. This prices only the verified, pre-allocation
 opening exposure of one fictitious long-only instrument using a separate

@@ -23,3 +23,5 @@ For each proposed symbol, take the largest of its opening mark, observed eligibl
 The teaching opening is 2,400 cents. A starts at 400 cents (7 held + 5 buy leaves + 4 sell leaves, all at its 25-cent mark). Add one hypothetical A buy at a 30-cent limit with native ask 29, then revalue all 17 A units at 30: A becomes 510 while B remains 2,000. The combined result is 2,510, at equality with the example cap. Pricing only the new buy and leaving the rest of A at its prior mark would understate this particular scenario. None of these amounts or freshness limits is recommended for an actual account.
 
 The native offline test validates exact tape byte/row bounds, independent source and receipt age boundaries, equal-receipt order, native halt/gap/conflict behavior, whole-batch pricing and exact wide integer arithmetic. It preserves the prior opening report and legacy replay route. No outside data, real market connection, brokerage or device was used.
+
+For a separate finite in-memory reservation sequence on the same native proof, see [portfolio cohort reservation](portfolio-cohort-reservation.md). This report-only command still reserves nothing.

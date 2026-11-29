@@ -13,7 +13,7 @@ internal static partial class AccountReservationRehearsal
     private const string PortfolioClock = "synthetic-utc-ticks-v1";
     private const string PortfolioCurrency = "SYN";
 
-    private sealed record PortfolioScope(string Account, string Epoch, long Cursor,
+    internal sealed record PortfolioScope(string Account, string Epoch, long Cursor,
         [property: JsonConverter(typeof(PortfolioUtcTimestampConverter))] DateTimeOffset CutAtUtc,
         string Currency, string ClockDomain);
     private sealed record CaptureClock(
@@ -91,6 +91,12 @@ internal static partial class AccountReservationRehearsal
         var truth = ReadPortfolio<PortfolioTruth>(truthPath, truthPin);
         var detail = ReadPortfolio<PortfolioDetail>(detailPath, detailPin);
         var marks = ReadPortfolio<PortfolioMarks>(marksPath, marksPin);
+        return ReconcilePortfolioOpening(roster, truth, detail, marks);
+    }
+
+    private static PortfolioOpening ReconcilePortfolioOpening(PortfolioRoster roster, PortfolioTruth truth,
+        PortfolioDetail detail, PortfolioMarks marks)
+    {
         ValidatePortfolio(roster, truth, detail, marks);
 
         var expected = roster.Instruments.Select(i => i.Instrument).ToHashSet(StringComparer.Ordinal);

@@ -45,18 +45,8 @@ internal static partial class AccountReservationRehearsal
         var openingPins = new OpeningPins(rosterPin, truthPin, detailPin, marksPin);
         ValidateScenario(opening, openingPins, scenario, inventory, capturePin);
         var cap = ReadScenarioInteger(scenario.AccountCapCents, 64, false);
-        var quoteMetadata = scenario.ExpectedTapes.ToDictionary(t => t.Instrument, StringComparer.Ordinal);
         var proposals = scenario.HypotheticalBuys.ToLookup(p => p.Instrument, StringComparer.Ordinal);
-        var quoteProofs = new Dictionary<string, ScenarioQuote>(StringComparer.Ordinal);
-        int consumedBytes = 0;
-        foreach (var tape in inventory.Tapes.OrderBy(t => t.Instrument, StringComparer.Ordinal))
-        {
-            var data = DecodeScenarioTape(tape, quoteMetadata[tape.Instrument], inventory.Scope);
-            consumedBytes += data.Length;
-            if (consumedBytes > ScenarioMaxAllTapeBytes)
-                throw new InvalidDataException("Combined native tape byte ceiling exceeded.");
-            quoteProofs.Add(tape.Instrument, ReadScenarioQuote(data, quoteMetadata[tape.Instrument], scenario));
-        }
+        var quoteProofs = ReadScenarioQuotes(scenario, inventory);
 
         BigInteger? hypothetical = opening.Total is not null ? BigInteger.Zero : null;
         var rows = new List<ScenarioRow>();
@@ -133,8 +123,24 @@ internal static partial class AccountReservationRehearsal
         output.WriteByte((byte)'\n');
     }
 
+    private static Dictionary<string, ScenarioQuote> ReadScenarioQuotes(PortfolioScenario scenario, ScenarioTapes inventory)
+    {
+        var quoteMetadata = scenario.ExpectedTapes.ToDictionary(t => t.Instrument, StringComparer.Ordinal);
+        var quoteProofs = new Dictionary<string, ScenarioQuote>(StringComparer.Ordinal);
+        int consumedBytes = 0;
+        foreach (var tape in inventory.Tapes.OrderBy(t => t.Instrument, StringComparer.Ordinal))
+        {
+            var data = DecodeScenarioTape(tape, quoteMetadata[tape.Instrument], inventory.Scope);
+            consumedBytes += data.Length;
+            if (consumedBytes > ScenarioMaxAllTapeBytes)
+                throw new InvalidDataException("Combined native tape byte ceiling exceeded.");
+            quoteProofs.Add(tape.Instrument, ReadScenarioQuote(data, quoteMetadata[tape.Instrument], scenario));
+        }
+        return quoteProofs;
+    }
+
     private static void ValidateScenario(PortfolioOpening opening, OpeningPins pins, PortfolioScenario scenario,
-        ScenarioTapes captures, string capturedPin)
+        ScenarioTapes captures, string capturedPin, bool allowUnpricedRows = false)
     {
         if (scenario is not { SchemaVersion: 1, Kind: "syntheticPortfolioCapScenario", PriceBasis: ScenarioPriceBasis }
             || captures is not { SchemaVersion: 1, Kind: "syntheticPortfolioNativeQuoteTapes", PriceBasis: ScenarioPriceBasis }
@@ -156,7 +162,8 @@ internal static partial class AccountReservationRehearsal
             if (leg is null || !Identifier(leg.Id) || !ids.Add(leg.Id) || existing.Contains(leg.Id)
                 || !roster.ContainsKey(leg.Instrument) || leg.Units <= 0)
                 throw new InvalidDataException("Invalid, duplicate or order-version-colliding hypothetical ID, symbol or units.");
-            _ = ReadScenarioInteger(leg.LimitCents, 40, true);
+            if (leg.LimitCents is not null || !allowUnpricedRows)
+                _ = ReadScenarioInteger(leg.LimitCents!, 40, true);
         }
 
         var targets = scenario.HypotheticalBuys.Select(p => p.Instrument).ToHashSet(StringComparer.Ordinal);
