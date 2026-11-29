@@ -1,0 +1,33 @@
+# Chronological synthetic forecast-quality dossier
+
+Use the separate opt-in `Egm.ForecastQuality.dll` built by the guarded offline runner at `build/bin/Egm.ForecastQuality/release/Egm.ForecastQuality.dll` in the evidence directory. Run it through the installed .NET 10 runtime with the three separately retained exact pins below. It captures each bounded single-link regular file once on x86-64 Linux with procfs and does not follow symlinks. No network, model, calibrated profile, orders, fills or economics are involved. This fixture does not establish blindness, prospective authorship, genuine feature/model timing, statistically useful calibration, or that any strategy works.
+
+```sh
+dotnet "$quality_dll" \
+  fixtures/synthetic-quality-study-v1.json \
+  3a813e1f2353591a8b1a320774abadd11357ef082df8451210d7dc822cff89b6 \
+  fixtures/synthetic-quality-plan-v1.json \
+  4c77fa562b0d851d93787fdc6848c6731d79520e60bb589c40a9e74912917a55 \
+  fixtures/synthetic-quality-captures-v1.json \
+  b050d034077be7351e2b6ca590ca27db26e02142b06255badb0cabd8050500a9
+```
+
+This research executable links the same built Replay assembly for native quote intake and barrier labeling, without a Replay-to-research dependency. It is not included in either portable Omarchy demo and does not change their artifact format or bounds.
+
+## Separate clocks and evidence
+
+The frozen forecast contract is `authored-executable-barrier-vector-v1`, synthetic-strategy / DEMO / long. It is not the original 20-tick probability-receipt or the paper playback contract. The plan supplies ordered unique case and request identities, chronological nonoverlapping 15-second windows, exact 100 ns UTC start/availability clocks, a reference freeze time, and independently scheduled local input cut, request, deadline, observer cut, and completeness offset. The roster has exactly one entry per scheduled case, including explicit null receipt and payload for no captured response. The plan and roster do not supply outcomes. The old probability decoder checks strict three integer millionths summing to one million. A malformed payload, wrong identity, clock, missing response or unusable prefix abstains. Malformed outside the opaque payload, inconsistent or unpinned source files, and invalid late study rows refuse the entire command with no report.
+
+Only the physical native quote records received at or before the independently fixed input cut enter the request prefix. The cutoff includes the entire equal-receipt bucket in recorded file order. Native Ready is required from the last effective row; duplicate and old sequence records cannot refresh it even when their raw bytes bind. The original event (source) and receipt (locally available) offsets remain distinct, both with the native 250 ms quote gate; at actual response receipt the original source's age must be at most a fixed synthetic 250 ms. Availability ≤ cut ≤ request ≤ observed receipt < deadline, and the observed receipt must equal the declared cut. Input age values are teaching constants, not measured or proposed operating limits.
+
+The prefix digest is SHA-256 of ASCII `egm:quality-quote-prefix:v1`, one NUL, and each exact raw UTF-8 JSON quote token preceded by its four-byte big-endian byte length. The request digest hashes these NUL-separated ASCII fields in order: `egm:quality-request:v1`, dossier protocol, response contract, barrier protocol, source, instrument, side, seven-second horizon in ticks, run, case, split, exact UTC session-start ticks since 0001-01-01, request ID, cutoff, request, exclusive deadline, observer cut, effective source, effective receipt, lowercase prefix digest. All offsets are canonical integers. The inner packet binds that digest and declared contract. The full study hash, future quote bytes, and later availability never enter it. No payload, digest per request, quote path, or case row is in the aggregate output.
+
+## Native outcomes and reference
+
+The existing [barrier labeler](synthetic-barrier-labels.md) finds the first coherent strictly later, executable ask within one second of the observer cut, then audits the seven-second executable bid path. A same-receipt opposing touch cannot be resolved by array order; an exact-horizon bid is the timeout exit reference, even when hitting a barrier; later values cannot stand in. These are quote-path labels, not executions. Development uses an independently declared label-assay cut, not proof any candidate response was recorded. An evaluation case has no response-linked label when the actual receipt is missing or differs from the frozen cut. A malformed response at the actual frozen cut may still have a native label and remains abstained. An evaluation label lacking availability attestation is likewise unresolved.
+
+The development baseline is the class frequency vector over **all** native resolved development opportunities with separately attested availability strictly before the reference freeze, whether or not a response was recorded or eligible. An attestation cannot precede its quoted coverage/terminal evidence. Equality with the freeze is too late. Evaluation starts at or after the freeze; it cannot add counts to the reference. These independently pinned timestamps are authored fixture evidence, not proof of a future live clock or externally enforced freeze. No fallback reference or fitting occurs when no earlier label was available.
+
+Both forecast and earlier-reference losses and reliability use the exact same later eligible, resolved rows, and only if the earlier reference exists. A null score for an empty population is not zero. Multiclass Brier is the mean **sum** of three squared differences, with an exact rational denominator; the earlier frequency vector is used as a rational, not rounded to millionths. Log loss uses natural logarithms, printing the finite mean to nine decimal places. A zero probability of the actually observed class makes the aggregate `unbounded` with null numeric value and explicit count; zeros on other classes do not. Empty/finite/unbounded are distinct. Reliability has exact [0,.25), [.25,.5), [.5,.75), [.75,1] classes of probabilities for each named outcome and arm. Counts, means and observed rates are descriptive only; empty bins have null values.
+
+The fixture has reference counts [2,1,0] and seven evaluation cases (4 paired, 1 eligible unresolved, 1 abstained resolved, 1 abstained unresolved). Forecast Brier is 11/16 and baseline 13/18; both log losses are unbounded for different observed events. These are intentionally authored correctness checks, not evidence of any advantage. The original detailed barrier, Brier, receipt and sealed strategy evidence paths are unchanged.

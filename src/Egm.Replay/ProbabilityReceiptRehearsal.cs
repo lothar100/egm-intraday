@@ -201,7 +201,7 @@ internal static class ProbabilityReceiptRehearsal
     private static bool Matches(string id, Payload p) => p.SchemaVersion == 1 && p.RequestId == id &&
         UsesFixtureContract(p.Artifact, p.Prompt, p.InputSha256, p.Task, p.Basis, p.Origin, p.Instrument, p.Side, p.HorizonTicks);
 
-    private static Probability? Decode(JsonElement e)
+    internal static Probability? Decode(JsonElement e)
     {
         if (e.ValueKind != JsonValueKind.Object || e.EnumerateObject().Count() != 3) return null;
         int Ppm(string key)

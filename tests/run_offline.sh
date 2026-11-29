@@ -36,10 +36,11 @@ python3 --version > "$dest/python-version.txt"
 
 d="$dest/reports"
 exe=src/Egm.Replay/Egm.Replay.csproj
+quality_project=src/Egm.ForecastQuality/Egm.ForecastQuality.csproj
 preview_project=src/Egm.Omarchy.Preview/Egm.Omarchy.Preview.csproj
 suite=(
     verify_quotes verify_replay_technical verify_paper verify_cash_report verify_ledger verify_execution_amendments verify_protective_exit verify_linked_exit_history verify_replacement_history verify_submission_history verify_risk_rehearsal verify_risk_exposure_audit verify_account_reservation verify_account_equity verify_account_continuity verify_reservation_preflight verify_marked_opening verify_portfolio_exposure verify_portfolio_scenario_cap
-    verify_quote_tokens verify_risk_restart verify_drain verify_strategy_study verify_strategy_cost_sensitivity verify_strategy_entry_latency verify_strategy_exit_audit verify_strategy_matched verify_block_omission verify_strategy_selector verify_probability_receipt verify_fixture_lookup verify_advisory_observation verify_event_window verify_synthetic_bar_availability verify_synthetic_benchmark_context verify_synthetic_advisory_budget verify_synthetic_paper_cost_basis verify_synthetic_paper_campaign verify_trading_status verify_command_evidence verify_command_loss verify_split_audit verify_context_paper verify_research_look verify_matched_quantity verify_adaptive_envelope verify_barrier_labels verify_synthetic_brier
+    verify_quote_tokens verify_risk_restart verify_drain verify_strategy_study verify_strategy_cost_sensitivity verify_strategy_entry_latency verify_strategy_exit_audit verify_strategy_matched verify_block_omission verify_strategy_selector verify_probability_receipt verify_fixture_lookup verify_advisory_observation verify_event_window verify_synthetic_bar_availability verify_synthetic_benchmark_context verify_synthetic_advisory_budget verify_synthetic_paper_cost_basis verify_synthetic_paper_campaign verify_trading_status verify_command_evidence verify_command_loss verify_split_audit verify_context_paper verify_research_look verify_matched_quantity verify_adaptive_envelope verify_barrier_labels verify_synthetic_brier verify_synthetic_forecast_quality
     verify_evaluation_packet verify_strategy_batch verify_strategy_lifecycle verify_paper_strategy_browser verify_paper_evaluation_queue verify_synthetic_release verify_sealed_strategy_holdout
     verify_capture_readiness verify_reconnect
     verify_snapshot_bridge
@@ -97,6 +98,13 @@ dotnet restore "$exe" --artifacts-path "$dest/build" --configfile "$dest/NuGet.C
 dotnet build "$exe" --configuration Release --no-restore --artifacts-path "$dest/build" \
     --warnaserror -p:UseSharedCompilation=false | tee "$dest/build.log"
 dll="$dest/build/bin/Egm.Replay/release/Egm.Replay.dll"
+# Research is a separate executable/output directory. Reuse the exact build, not a second Replay implementation.
+dotnet restore "$quality_project" --artifacts-path "$dest/build" --configfile "$dest/NuGet.Config" \
+    --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/quality-restore.log"
+dotnet build "$quality_project" --configuration Release --no-restore --artifacts-path "$dest/build" \
+    --warnaserror -m:1 -nr:false -p:UseSharedCompilation=false -p:BuildProjectReferences=false | tee "$dest/quality-build.log"
+quality="$dest/build/bin/Egm.ForecastQuality/release/Egm.ForecastQuality.dll"
+cmp -- "$dll" "$(dirname -- "$quality")/Egm.Replay.dll"
 dotnet restore "$preview_project" --artifacts-path "$dest/preview-build" --configfile "$dest/NuGet.Config" \
     --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/preview-restore.log"
 dotnet build "$preview_project" --configuration Release --no-restore --artifacts-path "$dest/preview-build" \
@@ -142,6 +150,7 @@ for tester in "${suite[@]}"; do
         verify_replay_technical) python3 "tests/$tester.py" "$dll" "$d";;
         verify_paper) python3 "tests/$tester.py" "$dll" "$d/paper.jsonl";;
         verify_execution_amendments|verify_protective_exit|verify_linked_exit_history|verify_replacement_history|verify_submission_history|verify_risk_exposure_audit|verify_account_reservation|verify_account_equity|verify_account_continuity|verify_reservation_preflight|verify_strategy_exit_audit|verify_strategy_matched|verify_strategy_selector|verify_probability_receipt|verify_fixture_lookup|verify_event_window|verify_trading_status|verify_command_evidence|verify_split_audit|verify_context_paper|verify_research_look|verify_matched_quantity|verify_adaptive_envelope|verify_barrier_labels|verify_synthetic_brier|verify_evaluation_packet|verify_strategy_batch|verify_strategy_lifecycle) python3 "tests/$tester.py" "$dll" "$d";;
+        verify_synthetic_forecast_quality) python3 "tests/$tester.py" "$quality" "$dll" "$d/synthetic-forecast-quality.json";;
         verify_command_loss) python3 "tests/$tester.py" "$dll" "$d";;
         verify_strategy_cost_sensitivity) python3 "tests/$tester.py" "$dll" "$d/strategy-cost-sensitivity.json";;
         verify_strategy_entry_latency) python3 "tests/$tester.py" "$dll" "$d/strategy-entry-latency.json";;

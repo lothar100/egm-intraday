@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "protocol": "synthetic-chronological-forecast-quality-v1",
+  "runId": "quality-fixture-v1",
+  "referenceFrozenAtUtc": "2026-01-06T15:04:00.0000000Z",
+  "cases": [
+    {
+      "id": "case-01",
+      "split": "dev",
+      "startAtUtc": "2026-01-06T15:00:00.0000000Z",
+      "requestId": "request-01",
+      "inputCutoffOffsetTicks": 20000000,
+      "requestOffsetTicks": 20250000,
+      "deadlineOffsetTicks": 21000000,
+      "observerCutOffsetTicks": 20500000,
+      "captureCompleteThroughOffsetTicks": 149999999,
+      "labelAvailableAtUtc": "2026-01-06T15:00:15.0000000Z"
+    },
+    {
+      "id": "case-02",
+      "split": "dev",
+      "startAtUtc": "2026-01-06T15:01:00.0000000Z",
+      "requestId": "request-02",
+      "inputCutoffOffsetTicks": 20000000,
+      "requestOffsetTicks": 20250000,
+      "deadlineOffsetTicks": 21000000,
+      "observerCutOffsetTicks": 20500000,
+      "captureCompleteThroughOffsetTicks": 149999999,
+      "labelAvailableAtUtc": "2026-01-06T15:01:15.0000000Z"
+    },
+    {
+      "id": "case-03",
+      "split": "dev",
+      "startAtUtc": "2026-01-06T15:02:00.0000000Z",
+      "requestId": "request-03",
+      "inputCutoffOffsetTicks": 20000000,
+      "requestOffsetTicks": 20250000,
+      "deadlineOffsetTicks": 21000000,
+      "observerCutOffsetTicks": 20500000,
+      "captureCompleteThroughOffsetTicks": 149999999,
+      "labelAvailableAtUtc": "2026-01-06T15:02:15.0000000Z"
+    },
+    {
+      "id": "case-04",
+      "split": "dev",
+      "startAtUtc": "2026-01-06T15:03:00.0000000Z",
+      "requestId": "request-04",
+      "inputCutoffOffsetTicks": 20000000,
+      "requestOffsetTicks": 20250000,
+      "deadlineOffsetTicks": 21000000,
+      "observerCutOffsetTicks": 20500000,
+      "captureCompleteThroughOffsetTicks": 149999999,
+      "labelAvailableAtUtc": "2026-01-06T15:04:00.0000000Z"
+    },
+    {
+      "id": "case-05",
+      "split": "eval",
+      "startAtUtc": "2026-01-06T15:04:00.0000000Z",
+      "requestId": "request-05",
+      "inputCutoffOffsetTicks": 20000000,
+      "requestOffsetTicks": 20250000,
+      "deadlineOffsetTicks": 21000000,
+      "observerCutOffsetTicks": 20500000,
+      "captureCompleteThroughOffsetTicks": 149999999,
+      "labelAvailableAtUtc": "2026-01-06T15:04:15.0000000Z"
+    },
+    {
+      "id": "case-06",
+      "split": "eval",
+      "startAtUtc": "2026-01-06T15:05:00.0000000Z",
+      "requestId": "request-06",
+      "inputCutoffOffsetTicks": 20000000,
+      "requestOffsetTicks": 20250000,
+      "deadlineOffsetTicks": 21000000,
+      "observerCutOffsetTicks": 20500000,
+      "captureCompleteThroughOffsetTicks": 149999999,
+      "labelAvailableAtUtc": "2026-01-06T15:05:15.0000000Z"
+    },
+    {
+      "id": "case-07",
+      "split": "eval",
+      "startAtUtc": "2026-01-06T15:06:00.0000000Z",
+      "requestId": "request-07",
+      "inputCutoffOffsetTicks": 20000000,
+      "requestOffsetTicks": 20250000,
+      "deadlineOffsetTicks": 21000000,
+      "observerCutOffsetTicks": 20500000,
+      "captureCompleteThroughOffsetTicks": 149999999,
+      "labelAvailableAtUtc": "2026-01-06T15:06:15.0000000Z"
+    },
+    {
+      "id": "case-08",
+      "split": "eval",
+      "startAtUtc": "2026-01-06T15:07:00.0000000Z",
+      "requestId": "request-08",
+      "inputCutoffOffsetTicks": 20000000,
+      "requestOffsetTicks": 20250000,
+      "deadlineOffsetTicks": 21000000,
+      "observerCutOffsetTicks": 20500000,
+      "captureCompleteThroughOffsetTicks": 149999999,
+      "labelAvailableAtUtc": "2026-01-06T15:07:15.0000000Z"
+    },
+    {
+      "id": "case-09",
+      "split": "eval",
+      "startAtUtc": "2026-01-06T15:08:00.0000000Z",
+      "requestId": "request-09",
+      "inputCutoffOffsetTicks": 20000000,
+      "requestOffsetTicks": 20250000,
+      "deadlineOffsetTicks": 21000000,
+      "observerCutOffsetTicks": 20500000,
+      "captureCompleteThroughOffsetTicks": 149999999,
+      "labelAvailableAtUtc": "2026-01-06T15:08:15.0000000Z"
+    },
+    {
+      "id": "case-10",
+      "split": "eval",
+      "startAtUtc": "2026-01-06T15:09:00.0000000Z",
+      "requestId": "request-10",
+      "inputCutoffOffsetTicks": 20000000,
+      "requestOffsetTicks": 20250000,
+      "deadlineOffsetTicks": 21000000,
+      "observerCutOffsetTicks": 20500000,
+      "captureCompleteThroughOffsetTicks": 149999999,
+      "labelAvailableAtUtc": "2026-01-06T15:09:15.0000000Z"
+    },
+    {
+      "id": "case-11",
+      "split": "eval",
+      "startAtUtc": "2026-01-06T15:10:00.0000000Z",
+      "requestId": "request-11",
+      "inputCutoffOffsetTicks": 20000000,
+      "requestOffsetTicks": 20250000,
+      "deadlineOffsetTicks": 21000000,
+      "observerCutOffsetTicks": 20500000,
+      "captureCompleteThroughOffsetTicks": 149999999,
+      "labelAvailableAtUtc": "2026-01-06T15:10:15.0000000Z"
+    }
+  ]
+}

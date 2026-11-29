@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "protocol": "synthetic-chronological-forecast-quality-v1",
+  "runId": "quality-fixture-v1",
+  "cases": [
+    {
+      "id": "case-01",
+      "requestId": "request-01",
+      "observerReceivedOffsetTicks": null,
+      "rawPayload": null
+    },
+    {
+      "id": "case-02",
+      "requestId": "request-02",
+      "observerReceivedOffsetTicks": null,
+      "rawPayload": null
+    },
+    {
+      "id": "case-03",
+      "requestId": "request-03",
+      "observerReceivedOffsetTicks": null,
+      "rawPayload": null
+    },
+    {
+      "id": "case-04",
+      "requestId": "request-04",
+      "observerReceivedOffsetTicks": null,
+      "rawPayload": null
+    },
+    {
+      "id": "case-05",
+      "requestId": "request-05",
+      "observerReceivedOffsetTicks": 20500000,
+      "rawPayload": "{\"schemaVersion\":1,\"contract\":\"authored-executable-barrier-vector-v1\",\"requestSha256\":\"020cad49d5e24a274b5164428398aef499cc44c15d24effa1c3d769ed7fb8028\",\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":250000,\"timeout\":250000}}"
+    },
+    {
+      "id": "case-06",
+      "requestId": "request-06",
+      "observerReceivedOffsetTicks": 20500000,
+      "rawPayload": "{\"schemaVersion\":1,\"contract\":\"authored-executable-barrier-vector-v1\",\"requestSha256\":\"b14965e8129218fd26253c84ff7fa68198d2cce1c46ad695ea0fbbe42719ed8d\",\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":0,\"timeout\":500000}}"
+    },
+    {
+      "id": "case-07",
+      "requestId": "request-07",
+      "observerReceivedOffsetTicks": 20500000,
+      "rawPayload": "{\"schemaVersion\":1,\"contract\":\"authored-executable-barrier-vector-v1\",\"requestSha256\":\"75f053c1a7deece3bdc8eba427fe8cb8f713b3f38cd8be476c585db38b8a442d\",\"distributionPpm\":{\"targetFirst\":0,\"stopFirst\":0,\"timeout\":1000000}}"
+    },
+    {
+      "id": "case-08",
+      "requestId": "request-08",
+      "observerReceivedOffsetTicks": 20500000,
+      "rawPayload": "{\"schemaVersion\":1,\"contract\":\"authored-executable-barrier-vector-v1\",\"requestSha256\":\"a8a87025f733d1e9d76cf21719933b0d3def57d961938aee86d014012485d78c\",\"distributionPpm\":{\"targetFirst\":250000,\"stopFirst\":500000,\"timeout\":250000}}"
+    },
+    {
+      "id": "case-09",
+      "requestId": "request-09",
+      "observerReceivedOffsetTicks": 20500000,
+      "rawPayload": "{authored-malformed-fixture}"
+    },
+    {
+      "id": "case-10",
+      "requestId": "request-10",
+      "observerReceivedOffsetTicks": 20500000,
+      "rawPayload": "{\"schemaVersion\":1,\"contract\":\"authored-executable-barrier-vector-v1\",\"requestSha256\":\"b31eabc7e76eb33f7eb9a83b7774d69d7e7790f5d78e6b58048bfb7bc3f0aa40\",\"distributionPpm\":{\"targetFirst\":750000,\"stopFirst\":125000,\"timeout\":125000}}"
+    },
+    {
+      "id": "case-11",
+      "requestId": "request-11",
+      "observerReceivedOffsetTicks": null,
+      "rawPayload": null
+    }
+  ]
+}

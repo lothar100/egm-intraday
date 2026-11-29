@@ -212,6 +212,8 @@ The [synthetic executable-side barrier labeler](egm/synthetic-barrier-labels.md)
 
 The [matched synthetic Brier assay](egm/synthetic-brier.md) checks exact forecast-score arithmetic against the fixed barrier evidence and makes all abstention and unresolved coverage explicit.
 
+The [chronological synthetic forecast-quality dossier](egm/synthetic-forecast-quality.md) binds authored responses to native quote prefixes and compares later matched outcomes to an earlier-only reference with exact Brier, log loss and reliability diagnostics. It does not evaluate a real model or strategy.
+
 ### Check a local quote capture for replay readiness
 
 ```sh
