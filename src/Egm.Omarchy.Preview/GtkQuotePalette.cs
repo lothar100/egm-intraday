@@ -31,7 +31,36 @@ internal sealed record GtkQuotePalette(GtkQuoteColor Background, GtkQuoteColor A
     private static readonly GtkQuoteColor Bright = new(1, 1, 1);
     private static bool styleUnavailable;
 
-    internal static GtkQuotePalette Read(nint widget)
+    internal static bool? EffectiveDark(nint widget)
+    {
+        var (fg, bg, _, _, _) = GtkColors(widget);
+        if (bg is { } background)
+            return Bright.Contrast(background) > Pitch.Contrast(background);
+        // A lone foreground is not reliable enough to reject a desktop palette.
+        _ = fg;
+        return null;
+    }
+
+    internal static GtkQuotePalette Read(nint widget, OmarchyPalette? theme)
+    {
+        var (foreground, background, accent, warning, selected) = theme is { } desktop
+            ? ((GtkQuoteColor?)desktop.Foreground, (GtkQuoteColor?)desktop.Background, (GtkQuoteColor?)desktop.Accent, desktop.Warning, desktop.Marker)
+            : GtkColors(widget);
+        GtkQuoteColor bg = background ?? (foreground is { } fg && fg.Contrast(Black) > fg.Contrast(Light) ? Black : Light);
+        bool dark = Bright.Contrast(bg) > Pitch.Contrast(bg);
+        GtkQuoteColor neutral = dark ? Bright : Pitch;
+        GtkQuoteColor axis = Choose(foreground, dark ? new(.75, .78, .82) : new(.31, .33, .37), 4.5);
+        return new(bg, axis, Choose(accent, dark ? new(.49, .72, 1) : new(.07, .28, .68), 3),
+            Choose(warning, dark ? new(1, .69, .39) : new(.73, .25, .07), 3),
+            Choose(selected, dark ? new(.91, .64, 1) : new(.49, .10, .45), 3));
+
+        GtkQuoteColor Choose(GtkQuoteColor? themed, GtkQuoteColor fallback, double minimum) =>
+            themed is { } c && c.Contrast(bg) >= minimum ? c :
+            fallback.Contrast(bg) >= minimum ? fallback : neutral;
+    }
+
+    private static (GtkQuoteColor? Foreground, GtkQuoteColor? Background, GtkQuoteColor? Accent,
+        GtkQuoteColor? Warning, GtkQuoteColor? Selected) GtkColors(nint widget)
     {
         GtkQuoteColor? foreground = null, background = null, accent = null, warning = null, selected = null;
         if (!styleUnavailable)
@@ -56,17 +85,7 @@ internal sealed record GtkQuotePalette(GtkQuoteColor Background, GtkQuoteColor A
             catch (EntryPointNotFoundException) { styleUnavailable = true; }
         }
 
-        GtkQuoteColor bg = background ?? (foreground is { } fg && fg.Contrast(Black) > fg.Contrast(Light) ? Black : Light);
-        bool dark = Bright.Contrast(bg) > Pitch.Contrast(bg);
-        GtkQuoteColor neutral = dark ? Bright : Pitch;
-        GtkQuoteColor axis = Choose(foreground, dark ? new(.75, .78, .82) : new(.31, .33, .37), 4.5);
-        return new(bg, axis, Choose(accent, dark ? new(.49, .72, 1) : new(.07, .28, .68), 3),
-            Choose(warning, dark ? new(1, .69, .39) : new(.73, .25, .07), 3),
-            Choose(selected, dark ? new(.91, .64, 1) : new(.49, .10, .45), 3));
-
-        GtkQuoteColor Choose(GtkQuoteColor? themed, GtkQuoteColor fallback, double minimum) =>
-            themed is { } c && c.Contrast(bg) >= minimum ? c :
-            fallback.Contrast(bg) >= minimum ? fallback : neutral;
+        return (foreground, background, accent, warning, selected);
     }
 
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)]

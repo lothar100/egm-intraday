@@ -115,3 +115,37 @@ transcript, replay code and evidence contracts are unchanged. Automated
 tests draw through the native GTK/Cairo call sites using controlled light,
 dark and contrast-edge cases. Those checks are not a local compositor,
 visual, accessibility or actual Omarchy re-test.
+
+### Match the active Omarchy colors when they are available
+
+On Omarchy v4.5, the visible preview additionally samples the staged
+`~/.local/state/omarchy/current/theme/colors.toml` once at launch. It uses
+that palette for the chart and for its own percentage bar trough and
+fill. GTK still draws and themes the menus, labels, native text and window
+chrome. This works with either the normal checkout launcher or a matching
+portable capsule opened on the receiving system. The capsule contains no
+theme file, and a headless run does not read the theme path.
+
+EGM accepts a small, single-link regular file at that fixed path, without
+following any linked components. It reads ordinary top-level declarations
+only, including a declared light/dark mode and literal six-digit
+`background`, `foreground` and `accent` colors, with optional literal
+`orange` and `magenta`. Other ordinary single values and comments are
+inert. Links, missing or partial required colors, duplicate palette keys,
+parse errors or a reliable GTK mode disagreement leave the normal GTK
+appearance unchanged. A palette also falls back when the foreground and
+accent do not contrast sufficiently with the background. Strokes that
+cannot be distinguished use contrast-checked alternatives. Labels and
+line/marker shapes retain their meaning without color.
+
+No CSS from the file is executed. EGM generates only fixed GTK styles with
+the validated colors and attaches them to its own progress widgets, not
+to your screen or system. It never writes the staged theme, changes a GTK
+preference, runs theme scripts or forces dark mode. Relaunch after a theme
+switch. Upstream references: [Omarchy v4.5 staging](https://github.com/omacom/omarchy/blob/v4.5.0/bin/omarchy-theme-set)
+and tagged [Tokyo Night](https://github.com/omacom/omarchy/blob/v4.5.0/themes/tokyo-night/colors.toml),
+[Catppuccin](https://github.com/omacom/omarchy/blob/v4.5.0/themes/catppuccin/colors.toml)
+and [Flexoki Light](https://github.com/omacom/omarchy/blob/v4.5.0/themes/flexoki-light/colors.toml).
+The cloud checks cover the actual native chart paint calls, GTK CSS parser
+when present, widget-local attachment and unchanged percentages. They do
+not verify displayed native bar pixels or your compositor.

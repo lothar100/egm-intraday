@@ -430,3 +430,5 @@ The [short clocked paper observer](egm/paper-clocked-pilot.md) runs three verifi
 On Omarchy, optionally add the same preview to your application menu with the [per-user EGM Paper Review launcher](egm/omarchy-paper-launcher.md).
 
 In manual review, start with the [plain recorded paper decision and system-themed chart](egm/omarchy-joint-paper.md#read-the-decision-before-looking-at-the-percentages).
+
+When present, the preview also [matches the staged Omarchy chart and bar palette](egm/omarchy-joint-paper.md#match-the-active-omarchy-colors-when-they-are-available), without changing your theme.

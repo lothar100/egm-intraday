@@ -26,19 +26,19 @@ internal static class GtkRecordedQuotes
             throw new InvalidOperationException("The current Explorer Cairo context reported a drawing failure.");
     }
 
-    internal static void Clear(nint widget, nint cairo)
+    internal static void Clear(nint widget, nint cairo, OmarchyPalette? theme)
     {
         if (cairo == 0) return;
         cairo_save(cairo);
         try
         {
-            Paint(cairo, GtkQuotePalette.Read(widget).Background);
+            Paint(cairo, GtkQuotePalette.Read(widget, theme).Background);
             cairo_paint(cairo);
         }
         finally { cairo_restore(cairo); }
     }
 
-    internal static void Render(nint widget, nint cairo, RecordedQuotePlot plot, bool clearIfTooSmall = false)
+    internal static void Render(nint widget, nint cairo, RecordedQuotePlot plot, OmarchyPalette? theme, bool clearIfTooSmall = false)
     {
         int width = gtk_widget_get_allocated_width(widget), height = gtk_widget_get_allocated_height(widget);
         const double margin = 12;
@@ -46,7 +46,7 @@ internal static class GtkRecordedQuotes
         if (width <= 2 * margin || height <= 2 * margin)
         {
             // Do not leave marks from an earlier draw on a surface too small for this plot.
-            if (clearIfTooSmall) Clear(widget, cairo);
+            if (clearIfTooSmall) Clear(widget, cairo, theme);
             return;
         }
         double innerWidth = width - 2 * margin, innerHeight = height - 2 * margin;
@@ -56,7 +56,7 @@ internal static class GtkRecordedQuotes
         cairo_save(cairo);
         try
         {
-            var colors = GtkQuotePalette.Read(widget);
+            var colors = GtkQuotePalette.Read(widget, theme);
             Paint(cairo, colors.Background);
             cairo_paint(cairo);
             Paint(cairo, colors.Axis);

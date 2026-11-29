@@ -143,6 +143,9 @@ internal static partial class GtkDesktop
             return 3;
         }
 
+        // Only a successfully initialized visible process samples theme data.
+        var omarchyTheme = OmarchyPalette.Sample();
+        bool paletteChecked = false;
         var windows = new Dictionary<string, NativeSlot>(StringComparer.Ordinal);
         var playback = JevPlayback.Initial;
         var baseline = specs;
@@ -298,6 +301,12 @@ internal static partial class GtkDesktop
                 throw new InvalidOperationException("Missing the current Detail projection.") : null;
             nint window = gtk_window_new(0); // GTK_WINDOW_TOPLEVEL, not transient or user-positioned.
             if (window == 0) throw new InvalidOperationException("GTK failed to create the requested top-level.");
+            if (!paletteChecked)
+            {
+                paletteChecked = true;
+                if (omarchyTheme is { } requested && GtkQuotePalette.EffectiveDark(window) is bool knownDark && requested.Dark != knownDark)
+                    omarchyTheme = null;
+            }
             nint label = spec.Scrollable ? 0 : gtk_label_new(streamDetail?.Summary ?? spec.Body); // Plain UTF-8 text, not markup.
             if ((spec.RecordedForecast is not null || streamDetail is not null || streamChart || paperTelemetry is not null) && label == 0)
                 throw new InvalidOperationException("GTK could not create the forecast explanation or status.");
@@ -365,7 +374,7 @@ internal static partial class GtkDesktop
                 gtk_label_set_xalign(label, 0);
                 gtk_label_set_line_wrap(label, 1);
                 gtk_box_pack_start(box, label, 0, 1, 0);
-                slot.CurrentAdvisories = Enumerable.Range(0, 4).Select(_ => AddCurrentAdvisory(box)).ToArray();
+                slot.CurrentAdvisories = Enumerable.Range(0, 4).Select(_ => AddCurrentAdvisory(box, omarchyTheme)).ToArray();
 
                 nint scroller = gtk_scrolled_window_new(0, 0);
                 nint view = gtk_text_view_new();
@@ -405,12 +414,12 @@ internal static partial class GtkDesktop
                     spec.RecordedForecast is { Rows.Length: > 0 } || spec.RecordedNativeRule is not null;
                 gtk_box_pack_start(box, label, compact ? 0 : 1, 1, 0);
                 if (spec.RecordedForecast is { } forecast)
-                    foreach (var row in forecast.Rows) AddRecordedBar(box, row.Label, row.BarText, row.BarFraction);
+                    foreach (var row in forecast.Rows) AddRecordedBar(box, row.Label, row.BarText, row.BarFraction, omarchyTheme);
                 if (spec.RecordedNativeRule is { } rule)
                 {
                     string detail = rule.Heading + "\n" + rule.Disposition + ": " + rule.Explanation;
                     if (rule.Percent is int percent)
-                        AddRecordedBar(box, detail, FormattableString.Invariant($"{percent}%"), percent / 100.0);
+                        AddRecordedBar(box, detail, FormattableString.Invariant($"{percent}%"), percent / 100.0, omarchyTheme);
                     else
                     {
                         nint caption = gtk_label_new(detail);
@@ -423,8 +432,8 @@ internal static partial class GtkDesktop
                 if (spec.Jev is { } data)
                 {
                     slot.Jev = new(
-                        AddJevGroup(box, data.OptionHeading, data.OptionWeights),
-                        AddJevGroup(box, data.RuleHeading, data.DemoHardRules));
+                        AddJevGroup(box, data.OptionHeading, data.OptionWeights, omarchyTheme),
+                        AddJevGroup(box, data.RuleHeading, data.DemoHardRules, omarchyTheme));
                     if (data.RecordedPaperRule is { } historicalRule)
                     {
                         // This receipt is immutable across Jev ticks. Build its independent group only when opening.
@@ -435,7 +444,7 @@ internal static partial class GtkDesktop
                         gtk_scrolled_window_set_policy(scroller, 2, 1);
                         gtk_container_add(scroller, historicalBox);
                         gtk_box_pack_start(box, scroller, 1, 1, 0);
-                        var section = AddJevGroup(historicalBox, historicalRule.Heading, historicalRule.Rows, historicalRule.Context);
+                        var section = AddJevGroup(historicalBox, historicalRule.Heading, historicalRule.Rows, omarchyTheme, historicalRule.Context);
                         PaintRows(section.Rows, historicalRule.Rows);
                     }
                     RenderJev(slot, spec);
@@ -459,8 +468,8 @@ internal static partial class GtkDesktop
                         }
                         var plot = streamChart ? slot.StreamChart!.Plot : spec.RecordedQuotes;
                         if (plot is not null && !renderFailed)
-                            GtkRecordedQuotes.Render(widget, cairo, plot, clearIfTooSmall: streamChart);
-                        else if (streamChart) GtkRecordedQuotes.Clear(widget, cairo);
+                            GtkRecordedQuotes.Render(widget, cairo, plot, omarchyTheme, clearIfTooSmall: streamChart);
+                        else if (streamChart) GtkRecordedQuotes.Clear(widget, cairo, omarchyTheme);
                         if (streamChart) GtkRecordedQuotes.RequireHealthyContext(cairo);
                     }
                     catch (Exception)
@@ -496,12 +505,13 @@ internal static partial class GtkDesktop
         }
     }
 
-    private static CurrentAdvisoryWidget AddCurrentAdvisory(nint box)
+    private static CurrentAdvisoryWidget AddCurrentAdvisory(nint box, OmarchyPalette? theme)
     {
         nint line = gtk_box_new(0, 6);
         nint label = gtk_label_new("");
         nint bar = gtk_progress_bar_new();
         if (line == 0 || label == 0 || bar == 0) throw new InvalidOperationException("Could not create the current advisory row.");
+        theme?.StyleProgress(bar);
         gtk_label_set_xalign(label, 0);
         gtk_label_set_line_wrap(label, 1);
         gtk_widget_set_no_show_all(line, 1);
@@ -551,11 +561,12 @@ internal static partial class GtkDesktop
         }
     }
 
-    private static void AddRecordedBar(nint box, string label, string text, double fraction)
+    private static void AddRecordedBar(nint box, string label, string text, double fraction, OmarchyPalette? theme)
     {
         nint caption = gtk_label_new(label);
         nint bar = gtk_progress_bar_new();
         if (caption == 0 || bar == 0) throw new InvalidOperationException("GTK could not create a recorded percentage row.");
+        theme?.StyleProgress(bar);
         gtk_label_set_xalign(caption, 0);
         gtk_box_pack_start(box, caption, 0, 1, 0);
         gtk_progress_bar_set_fraction(bar, fraction);
@@ -564,7 +575,7 @@ internal static partial class GtkDesktop
         gtk_box_pack_start(box, bar, 0, 1, 0);
     }
 
-    private static JevGroup AddJevGroup(nint box, string heading, JevRow[] rows, string? context = null)
+    private static JevGroup AddJevGroup(nint box, string heading, JevRow[] rows, OmarchyPalette? theme, string? context = null)
     {
         nint section = gtk_label_new(heading);
         if (section == 0) throw new InvalidOperationException("GTK could not create a Jev section.");
@@ -583,6 +594,7 @@ internal static partial class GtkDesktop
             nint text = gtk_label_new("");
             nint bar = gtk_progress_bar_new();
             if (text == 0 || bar == 0) throw new InvalidOperationException("GTK could not create a Jev row.");
+            theme?.StyleProgress(bar);
             gtk_label_set_xalign(text, 0);
             gtk_label_set_line_wrap(text, 1);
             gtk_widget_set_no_show_all(bar, 1);

@@ -422,7 +422,17 @@ void cairo_restore(void *c) { if (--cairo(c)->depth) abort(); }
 struct fake_rgba { double r,g,b,a; };
 static const char *palette_mode(void) { const char *m=getenv("EGM_CAIRO_THEME_CASE"); return m?m:"light"; }
 static int dark_palette(void) { return !strcmp(palette_mode(),"dark") || !strcmp(palette_mode(),"missing"); }
-void *gtk_widget_get_style_context(void *w) { return plot_area(w); }
+void *gtk_widget_get_style_context(void *w)
+{
+#ifdef OMARCHY_FILE_PROBE
+    for (unsigned i=0;i<window_count;++i) {
+        struct window *q=&windows[i];
+        if (q->widget==w) return w;
+        for(unsigned j=0;j<q->bars;++j) if(q->advisory[j].bar==w) return w;
+    }
+#endif
+    return plot_area(w);
+}
 unsigned gtk_style_context_get_state(void *w) { if (!w) abort();return 0; }
 void gtk_style_context_get_color(void *w, unsigned state, struct fake_rgba *c)
 {
@@ -446,6 +456,31 @@ int gtk_style_context_lookup_color(void *w,const char *name,struct fake_rgba *c)
     else return 0;
     return 1;
 }
+#ifdef OMARCHY_FILE_PROBE
+void *gtk_css_provider_new(void) { return calloc(1, 512); }
+int gtk_css_provider_load_from_data(void *p,const char *css,long size,void **error)
+{
+    if (!p || size!=-1 || !error || *error || !css || strlen(css)>=512) abort();
+    strcpy(p,css);
+    return 1;
+}
+void g_object_unref(void *p) { if (!p) abort();free(p); }
+void g_error_free(void *p) { if (!p) abort();free(p); }
+void gtk_style_context_add_provider(void *target,void *p,unsigned prio)
+{
+    if (!target || !p || prio!=600) abort();
+    int bar=0;
+    for (unsigned i=0;i<window_count;i++)
+        for (unsigned j=0;j<windows[i].bars;j++)
+            if (windows[i].advisory[j].bar==target) ++bar;
+    if (bar!=1) abort(); // Provider must touch one actual progress widget, never a screen or window.
+    const char *path=getenv("EGM_TEST_OMARCHY_PROVIDER_TRACE");
+    FILE *out=path?fopen(path,"a"):NULL;
+    if (!out) abort();
+    fprintf(out,"%s\n",(const char *)p);fclose(out);
+}
+#endif
+
 #endif
 void cairo_set_source_rgb(void *c, double r, double g, double b)
 {

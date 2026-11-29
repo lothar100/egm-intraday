@@ -72,7 +72,7 @@ suite=(
     verify_native_projection
     verify_jev_playback
     verify_recorded_forecast verify_same_run_paper verify_same_run_paper_playback verify_ordered_advisory_view
-    verify_omarchy_demo verify_omarchy_paced_stream verify_portable_omarchy_demo verify_portable_omarchy_suite verify_explorer_history verify_joint_paper_operator verify_joint_manual_review verify_omarchy_readable_joint verify_portable_omarchy_joint
+    verify_omarchy_demo verify_omarchy_paced_stream verify_portable_omarchy_demo verify_portable_omarchy_suite verify_explorer_history verify_joint_paper_operator verify_joint_manual_review verify_omarchy_readable_joint verify_omarchy_palette_file verify_portable_omarchy_joint
     verify_quote_recording_preparation
     verify_quote_recording_observations
     verify_recorded_preflight
@@ -310,6 +310,7 @@ for tester in "${suite[@]}"; do
         verify_omarchy_paced_stream|verify_portable_omarchy_demo|verify_portable_omarchy_suite|verify_explorer_history) python3 "tests/$tester.py" "$dest";;
         verify_joint_manual_review) python3 "tests/$tester.py" "$dest" "$d/omarchy-joint-review.json";;
         verify_omarchy_readable_joint) python3 "tests/$tester.py" "$dest" "$d/omarchy-readable-joint.json";;
+        verify_omarchy_palette_file) python3 "tests/$tester.py" "$dest" "$d/omarchy-palette-file.json";;
         verify_joint_paper_operator) python3 "tests/$tester.py" "$dest" "$d/omarchy-joint-paper.jsonl";;
         verify_portable_omarchy_joint) python3 "tests/$tester.py" "$dest" "$d/omarchy-portable-joint.jsonl";;
         verify_quote_recording_preparation|verify_quote_recording_observations) python3 "tests/$tester.py";;
