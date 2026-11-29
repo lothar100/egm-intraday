@@ -34,3 +34,61 @@ The three independently expected hashes bind the bytes, not the truth of a sourc
 | Lines 8–11 | Native reducing sell fills in two parts at 92 and 90; stale fill attempt leaves state unchanged. The fixture ends with no holding or working order and gross trading result −34. |
 
 The case loses more than 21: a stop is not an absolute maximum loss. The guarded suite compares the separate untouched native path, checks exact cash/marks with rational arithmetic, exercises a fill-time and same-row boundary, equal receipts, unavailable marks, pending buy/working sell branches, and runs a test-only observer proving a malformed late record cannot reach native Drain. No provider behavior, account policy, recovery across restarts, production controls, or actual trading is established.
+
+### Checkpoint and continue in a new process
+
+The same executable can stop at a historical physical cut and reconstruct that
+cut in a new process. It does not read a stored portfolio or alter the normal
+Replay engine's action-only checkpoint format. Use the same independently
+retained fixture pins as above:
+
+```bash
+inputs=(
+  fixtures/synthetic-paper-marked-loss-plan-v1.json 27a10ba3563dce63b45e60430a545d45c018716109b8420e10bce86ab1c0ceae
+  fixtures/synthetic-paper-marked-loss-quotes-v1.jsonl 16642d1cd6b3d3ffed054b6690298306bbe4da59048f035a270543088782fee2
+  fixtures/synthetic-paper-marked-loss-scenario-v1.json 80ef7ff7eeb6dee4deba122e1bad139c7585bc7ab2b82f038e98eb4ec9c0ab1c
+)
+work=$(mktemp -d)
+(
+  umask 077
+  set -C
+  dotnet "$loss" checkpoint "${inputs[@]}" beforeActionsAtQuote 3 2 > "$work/quote-3.json"
+)
+dotnet "$loss" resume "${inputs[@]}" beforeActionsAtQuote 3 2 "$work/quote-3.json" \
+  066942f63974566c6eda83a274612d1f6352136f719432ad52a80cdaefd0cb32
+```
+
+The last two numbers are the **physical quote line** and the count of actions
+finished. Keep the exact intended phase, line, action count and whole receipt
+SHA-256 independently of the receipt file. Do not learn the expected hash by
+hashing a file you do not trust. `beforeActionsAtQuote` is after the current
+quote and any loss stop it triggers, before the first action on that row.
+`afterNativeAction` includes the actual selected action, any fill and resulting
+stop, but not the next action even if it shares the row. It includes rejected
+and duplicate native actions; neither can book a fill. For the worked example
+both `afterNativeAction 2 2` and `beforeActionsAtQuote 3 2` have two actions,
+holding 3, working buy leaves 2 and booked gross cash −303. Only the latter
+has the stop latched, the bid marked −21, and the buy cancellation pending.
+
+Both commands capture pinned inputs and structurally check the entire tape
+and scenario, including the suffix. That preflight does not apply an action
+or give a future observation to the loss stop. A checkpoint then runs the
+native walk only through the selected cut and emits no terminal state.
+The `nativePrefixSha256` commits to compact native prefix observations and
+actions, the independent input pins, the exact boundary, and the resulting
+current quote, state and first trigger; it is distinct from the whole receipt
+hash. Resume reconstructs the same native quote, ID-deduplication, order,
+cash and stop state from the immutable prefix. It compares the complete
+canonical receipt, including its final newline, **before** any later
+observation, action or completion in that walk. It never hydrates the state
+from the receipt or reuses a past price as a current mark.
+
+The continuation report separates native work done to reconstruct history
+from new observations and actions. When resuming after the stop, Drain is
+reproduced in history and is not called again in the continuation; a
+checkpoint before the stop can still trip it once in the continuation.
+Existing buy leaves stay pending until a native fill or confirmation, the
+later fresh buy still gets `entriesDraining`, and reducing sells still use
+the native quote gate. This is local reconstruction of a synthetic fixture,
+not an automatic restart, durable state, active ownership, authorization,
+external deduplication or exactly-once execution claim.

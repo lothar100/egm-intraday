@@ -47,7 +47,7 @@ suite=(
     verify_capture_readiness verify_reconnect
     verify_snapshot_bridge
     verify_incremental_engine verify_retained_handoff verify_retained_artifact
-    verify_engine_checkpoint verify_exact_age_restart verify_checkpoint_timing verify_partial_fill_loss verify_synthetic_fenced_paper verify_synthetic_paper_controls verify_synthetic_flatten_evidence verify_synthetic_paper_marked_loss verify_synthetic_paper_match verify_synthetic_shared_budget verify_paper_operational_envelope
+    verify_engine_checkpoint verify_exact_age_restart verify_checkpoint_timing verify_partial_fill_loss verify_synthetic_fenced_paper verify_synthetic_paper_controls verify_synthetic_flatten_evidence verify_synthetic_paper_marked_loss verify_synthetic_paper_marked_loss_restart verify_synthetic_paper_match verify_synthetic_shared_budget verify_paper_operational_envelope
     verify_dot_publication_crash
     verify_portable_checkpoint
     verify_omarchy_preview
@@ -187,6 +187,7 @@ for tester in "${suite[@]}"; do
         verify_synthetic_paper_controls) python3 "tests/$tester.py" "$dll" "$d/synthetic-paper-controls.json";;
         verify_synthetic_flatten_evidence) python3 "tests/$tester.py" "$flatten" "$dll" "$d/synthetic-flatten-evidence.json";;
         verify_synthetic_paper_marked_loss) python3 "tests/$tester.py" "$loss" "$dll" "$d/synthetic-paper-marked-loss.json";;
+        verify_synthetic_paper_marked_loss_restart) python3 "tests/$tester.py" "$loss" "$d/synthetic-paper-marked-loss-continuation.json";;
         verify_synthetic_paper_match) python3 "tests/$tester.py" "$dll" "$d/synthetic-paper-match.json";;
         verify_synthetic_shared_budget) python3 "tests/$tester.py" "$dll" "$d/synthetic-shared-budget.json";;
         verify_paper_operational_envelope) python3 "tests/$tester.py" "$(dirname -- "$dll")" "$d/paper-operational-envelope.json";;
