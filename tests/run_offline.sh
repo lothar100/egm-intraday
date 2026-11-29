@@ -83,7 +83,7 @@ suite=(
     verify_archived_quote_chart
     verify_native_stream
     verify_native_reattach
-    verify_native_reattach_gtk verify_current_stream_advisory verify_paper_order_telemetry
+    verify_native_reattach_gtk verify_current_stream_advisory verify_paper_order_telemetry verify_sequenced_paper_control
     verify_native_restart
     verify_latest_snapshot
     verify_persisted_transition
@@ -319,6 +319,7 @@ for tester in "${suite[@]}"; do
         verify_native_reattach) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-reattach.json";;
         verify_current_stream_advisory) python3 "tests/$tester.py" "$dll" "$preview" "$d/synthetic-same-run-paper.json";;
         verify_paper_order_telemetry) python3 "tests/$tester.py" "$paper_telemetry" "$dll" "$preview" "$d/paper-order-telemetry.json";;
+        verify_sequenced_paper_control) python3 "tests/$tester.py" "$paper_telemetry" "$dll" "$d/paper-control-observations.json";;
         verify_native_reattach_gtk) python3 "tests/$tester.py" "$dll" "$preview";;
         verify_native_restart) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-restart.json";;
         verify_latest_snapshot) python3 "tests/$tester.py" "$dll" "$preview" "$d/latest-snapshot.json";;

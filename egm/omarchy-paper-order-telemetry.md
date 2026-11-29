@@ -72,3 +72,5 @@ describes only the specifically sealed no-control fixture recording that
 matches that cursor; it is not a reading of such another branch. The
 tests demonstrate the real byte-identical control change. Existing native
 wire, other window roles, commands and portable profiles are unchanged.
+
+For a separate headless proof that distinguishes actual Pause and Drain at the same v1 cursor, see [sequenced paper control observations](sequenced-paper-control-observations.md). It does not change this recorded view.

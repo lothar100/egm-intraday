@@ -95,7 +95,7 @@ The separate [synthetic session close versus hold](egm/synthetic-paper-session-b
 
 The [ordered synthetic advisory comparison](egm/synthetic-paper-ordered-entry.md) shows when authored evidence and a fixed payoff screen withhold a candidate before the actual native paper cap. The [paired read-only view](egm/omarchy-ordered-advisory.md) shows these stages and the actual 0%/100% native verdicts when evaluated. It is separate from the observer-only Joint UI demo.
 
-The optional [sealed Paper order telemetry](egm/omarchy-paper-order-telemetry.md) distinguishes recorded working buy/sell leaves and cancel state at a matching local cursor from unavailable or stale details.
+The optional [sealed Paper order telemetry](egm/omarchy-paper-order-telemetry.md) distinguishes recorded working buy/sell leaves and cancel state at a matching local cursor from unavailable or stale details. The separate [sequenced control transcript](egm/sequenced-paper-control-observations.md) verifies actual same-cursor Pause and Drain evidence without making the recorded Paper view current.
 
 ### Rehearse a paper exposure limit
 

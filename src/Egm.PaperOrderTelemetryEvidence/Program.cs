@@ -2,6 +2,27 @@ using System.Text.Json;
 using Egm.Replay;
 using Egm.Snapshot;
 
+if (args is ["capture-sequenced-control", ..])
+{
+    if (args is not [_, "pause" or "drain", _, _, _])
+    {
+        Console.Error.WriteLine("Usage: Egm.PaperOrderTelemetryEvidence capture-sequenced-control <pause|drain> <sealed-quotes> <sealed-scenario> <sealed-policy>");
+        return 2;
+    }
+    try
+    {
+        using var sink = Console.OpenStandardOutput();
+        SequencedControlObservation.Write(args[1], args[2..], sink);
+        return 0;
+    }
+    catch (Exception failure) when (failure is JsonException or IOException or InvalidDataException or UnauthorizedAccessException
+        or ArgumentException or InvalidOperationException or ArithmeticException or EntryPointNotFoundException or DllNotFoundException)
+    {
+        Console.Error.WriteLine("Sequenced synthetic control observation refused: exact fixture evidence not available.");
+        return 1;
+    }
+}
+
 if (args is not ["capture", _, _, _])
 {
     Console.Error.WriteLine("Usage: Egm.PaperOrderTelemetryEvidence capture <sealed-quotes> <sealed-scenario> <sealed-policy>");
