@@ -28,6 +28,15 @@ The windows keep their meanings separate:
 
 The launcher never builds or restores. It validates the eight build files against the identity manifest from that trusted offline runner directory, copies the same captured bytes into a private temporary directory, and runs four finite producers from frozen repo fixtures. All four exact outputs must verify before the presenter process starts. The presenter validates the captured inputs and constructs one GTK window plan before display initialization; this is not an OS-level atomic rendering guarantee. The manifest detects substitution relative to the saved evidence, not executable authenticity. Do not use evidence or a checkout from an untrusted source.
 
+The static launcher uses bounded local producer captures and leaves the
+presenter's output and diagnostics on the original streams. Ctrl-C or
+SIGTERM stops and reaps the direct child it launched before discarding
+the staged files. The first signal determines exit status (130 or 143).
+It does not signal other processes or an entire process group. There is
+no time limit on keeping the GTK windows open. If output is stalled,
+interruption does not wait for the reader; a refusal diagnostic may not
+be delivered to a closed or blocked stderr.
+
 The offline tests exercise both headless examples, unsuccessful preparation, and refusal to initialize GTK without an eligible Wayland environment. On Linux with a local C compiler, fake-ABI process tests verify native entry, the existing role's menu action, close/reopen and last-close behavior, exactly one local Jev timer, static receipt bars, and interruption that leaves unrelated processes untouched. The fakes do not establish real Omarchy graphics, device usage, tiling, or interaction. See the [Wayland runbook](omarchy-native-projection.md) for what to check in an actual local trial.
 
 ## Watch the same-run native advisory stream

@@ -1,4 +1,6 @@
 """Run the one-command synthetic demo and check complete validation precedes native launch."""
+from contextlib import contextmanager
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -178,37 +180,298 @@ def native_case(text, withheld):
     assert "Target first" not in text.split("tick\n")[-1], "Static forecast repainted with illustrative Jev timer."
 
 
-def interrupt(evidence, folder, env):
-    ready = folder / "owned-presenter-pid"
-    scratch = folder / "disposable-demo"
-    scratch.mkdir()
-    run_env = dict(env, EGM_DEMO_HOLD_FILE=str(ready), TMPDIR=str(scratch))
-    unrelated = subprocess.Popen(["sleep", "20"])
-    p = subprocess.Popen(command(evidence, "--gtk"), cwd=ROOT, env=run_env, stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+@contextmanager
+def subreaper():
+    # Test process may observe an omitted wait rather than letting PID 1 hide
+    # a killed child between the launcher exit and our procfs inspection.
+    libc = ctypes.CDLL(None, use_errno=True)
+    prior = ctypes.c_int()
+    assert libc.prctl(37, ctypes.byref(prior), 0, 0, 0) == 0, ctypes.get_errno()
+    assert libc.prctl(36, 1, 0, 0, 0) == 0, ctypes.get_errno()
     try:
-        end = time.monotonic() + 15
-        while not ready.exists() or not ready.stat().st_size:
-            assert p.poll() is None and time.monotonic() < end, "Fake managed presenter never reached its loop."
-            time.sleep(0.02)
-        child = int(ready.read_text())
-        assert child != p.pid
-        p.send_signal(signal.SIGINT)
-        assert p.wait(timeout=8) == 130 and not p.stderr.read()
-        assert unrelated.poll() is None and not list(scratch.iterdir())
-        try:
-            os.kill(child, 0)
-        except ProcessLookupError:
-            pass
-        else:
-            raise AssertionError("Demo did not reap its owned presenter.")
+        yield
     finally:
-        if p.poll() is None:
-            p.kill()
-            p.wait(timeout=5)
-        p.stderr.close()
-        unrelated.terminate()
-        unrelated.wait(timeout=5)
+        assert libc.prctl(36, prior.value, 0, 0, 0) == 0, ctypes.get_errno()
+
+
+def assert_reaped(pid):
+    try:
+        abandoned, status = os.waitpid(pid, os.WNOHANG)
+    except ChildProcessError:
+        assert not Path(f"/proc/{pid}/status").exists(), f"Owned process {pid} still present"
+        return
+    if abandoned == 0:
+        # Only an actual child adopted by this test can enter this branch.
+        os.kill(pid, signal.SIGKILL)
+        abandoned, status = os.waitpid(pid, 0)
+    raise AssertionError(f"Static demo abandoned child {abandoned}, status {status}, instead of reaping it")
+
+
+def ready_pid(path, proc, required_live=True):
+    end = time.monotonic() + 12
+    while True:
+        try:
+            text = path.read_text()
+        except FileNotFoundError:
+            text = ""
+        if text.endswith("\n"):
+            pid = int(text)
+            assert pid != proc.pid
+            if required_live:
+                status = Path(f"/proc/{pid}/status").read_text()
+                assert f"PPid:\t{proc.pid}\n" in status, status
+            return pid
+        assert proc.poll() is None and time.monotonic() < end, "Owned process never reached the test barrier"
+        time.sleep(0.01)
+
+
+def lifecycle_shim(folder, env):
+    d = folder / "lifecycle-shim"
+    d.mkdir()
+    real = str(Path(shutil.which("dotnet")).resolve())
+    shim = d / "dotnet"
+    shim.write_text(r"""#!/usr/bin/env python3
+import os
+from pathlib import Path
+import signal
+import sys
+mode = sys.argv[2]
+with open(os.environ["DEMO_LIFECYCLE_LOG"], "a") as w:
+    w.write(mode + "\n")
+if mode == os.environ.get("DEMO_LIFECYCLE_MODE"):
+    Path(os.environ["DEMO_LIFECYCLE_READY"]).write_text(str(os.getpid()) + "\n")
+    action = os.environ["DEMO_LIFECYCLE_ACTION"]
+    if action == "flood-stdout":
+        sys.stdout.buffer.write(b"x" * 65537)
+        sys.stdout.buffer.flush()
+    elif action == "flood-stderr":
+        sys.stderr.buffer.write(b"x" * 8193)
+        sys.stderr.buffer.flush()
+    elif action == "exit-seven":
+        print("ordinary child stdout")
+        print("ordinary child diagnostic", file=sys.stderr)
+        sys.exit(7)
+    elif action == "close":
+        os.close(1)
+        os.close(2)
+    if action != "forward":
+        while True:
+            signal.pause()
+real = os.environ["DEMO_LIFECYCLE_DOTNET"]
+os.execv(real, [real, *sys.argv[1:]])
+""")
+    shim.chmod(0o700)
+    return dict(env, PATH=f"{d}{os.pathsep}{os.environ['PATH']}", DEMO_LIFECYCLE_DOTNET=real)
+
+
+def signal_wrapper(folder):
+    # Force actual control delivery after the kernel child exists but before
+    # Popen hands ownership to the launcher. No production hook or fake PID.
+    wrapper = folder / "test-spawn-registration.py"
+    wrapper.write_text("""import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import time
+sys.dont_write_bytecode = True
+script = Path(sys.argv[1])
+sys.path.insert(0, str(script.parent))
+import omarchy_demo
+sys.argv = [str(script), *sys.argv[2:]]
+original = subprocess.Popen
+def producing(*args, **kwargs):
+    child = original(*args, **kwargs)
+    if args[0][2] == os.environ["DEMO_LIFECYCLE_MODE"]:
+        ready = Path(os.environ["DEMO_LIFECYCLE_READY"])
+        end = time.monotonic() + 8
+        while not ready.exists() or not ready.stat().st_size:
+            assert child.poll() is None and time.monotonic() < end
+            time.sleep(.01)
+        burst = os.environ.get("DEMO_TEST_BEFORE_REGISTRATION_RETURNS")
+        if burst:
+            for name in burst.split(","):
+                os.kill(os.getpid(), getattr(signal, name))
+        else:
+            original_kill = child.kill
+            def kill_with_second_signal():
+                Path(os.environ["DEMO_TEST_DURING_STOP_MARKER"]).write_text(str(child.pid))
+                os.kill(os.getpid(), signal.SIGTERM)
+                original_kill()
+            child.kill = kill_with_second_signal
+    return child
+subprocess.Popen = producing
+sys.exit(omarchy_demo.main())
+""")
+    return wrapper
+
+
+def interrupt(evidence, folder, env):
+    base = lifecycle_shim(folder, env)
+    registration = signal_wrapper(folder)
+    first, last, headless = "snapshot-pipe", "probability-receipt-rehearsal", "--native-synthetic-demo-plan"
+    producers = [first, "paper-unit-cap-receipt", "paper-unit-cap-receipt", last]
+    with subreaper():
+        unrelated = subprocess.Popen(["sleep", "90"])
+        try:
+            for tag, beat, sig, burst, stages in (
+                ("real-gtk-int", None, signal.SIGINT, None, None),
+                ("real-gtk-term", None, signal.SIGTERM, None, None),
+                ("first-producer-int", first, signal.SIGINT, None, producers[:1]),
+                ("last-producer-term", last, signal.SIGTERM, None, producers),
+                ("headless-int", headless, signal.SIGINT, None, producers + [headless]),
+                ("during-registration-int", first, signal.SIGINT, "SIGINT,SIGTERM", producers[:1]),
+                ("during-registration-term", last, signal.SIGTERM, "SIGTERM,SIGINT", producers),
+                ("second-signal-during-stop", first, signal.SIGINT, "during-stop", producers[:1]),
+            ):
+                attempt = folder / tag
+                attempt.mkdir()
+                scratch = attempt / "staged"
+                scratch.mkdir()
+                ready, log = attempt / "owned.pid", attempt / "starts"
+                command_line = command(evidence, *(("--gtk",) if beat is None else ()))
+                if beat is None:
+                    run_env = dict(env, EGM_DEMO_HOLD_FILE=str(ready), TMPDIR=str(scratch))
+                else:
+                    run_env = dict(base, DEMO_LIFECYCLE_MODE=beat, DEMO_LIFECYCLE_ACTION="hold",
+                                   DEMO_LIFECYCLE_READY=str(ready), DEMO_LIFECYCLE_LOG=str(log), TMPDIR=str(scratch))
+                stop_marker = attempt / "second-signal"
+                during_stop = burst == "during-stop"
+                if burst:
+                    command_line.insert(1, str(registration))
+                    if during_stop:
+                        run_env["DEMO_TEST_DURING_STOP_MARKER"] = str(stop_marker)
+                    else:
+                        run_env["DEMO_TEST_BEFORE_REGISTRATION_RETURNS"] = burst
+                p = subprocess.Popen(command_line, cwd=ROOT, env=run_env, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                try:
+                    owned = ready_pid(ready, p, required_live=burst is None or during_stop)
+                    if burst is None or during_stop:
+                        p.send_signal(sig)
+                    assert p.wait(timeout=8) == 128 + sig and not p.stderr.read(), tag
+                    assert unrelated.poll() is None and not list(scratch.iterdir())
+                    assert_reaped(owned)
+                    if during_stop:
+                        assert stop_marker.read_text() == str(owned)
+                    if stages is not None:
+                        assert log.read_text().splitlines() == stages, tag
+                finally:
+                    if p.poll() is None:
+                        p.kill()
+                        p.wait(timeout=5)
+                    p.stderr.close()
+
+            for action in ("flood-stdout", "flood-stderr", "close", "exit-seven"):
+                phase = headless if action == "exit-seven" else first
+                attempt = folder / action
+                attempt.mkdir()
+                scratch = attempt / "staged"
+                scratch.mkdir()
+                ready, log = attempt / "owned.pid", attempt / "starts"
+                run_env = dict(base, DEMO_LIFECYCLE_MODE=phase, DEMO_LIFECYCLE_ACTION=action,
+                               DEMO_LIFECYCLE_READY=str(ready), DEMO_LIFECYCLE_LOG=str(log), TMPDIR=str(scratch))
+                started = time.monotonic()
+                r = invoke(*command(evidence), env=run_env)
+                if action == "exit-seven":
+                    assert (r.returncode, r.stdout, r.stderr) == (7, b"ordinary child stdout\n", b"ordinary child diagnostic\n")
+                    assert log.read_text().splitlines() == [*producers, headless]
+                else:
+                    bad(r, 1, b"timed out" if action == "close" else b"exceeded its output bound")
+                    assert log.read_text().splitlines() == producers[:1]
+                    if action == "close":
+                        assert 14.9 <= time.monotonic() - started < 22
+                assert not list(scratch.iterdir()) and unrelated.poll() is None
+                assert_reaped(int(ready.read_text()))
+        finally:
+            unrelated.terminate()
+            unrelated.wait(timeout=5)
+
+
+def output_pressure(evidence, folder, env):
+    import fcntl
+
+    area = folder / "backpressure"
+    area.mkdir()
+    shim = lifecycle_shim(area, env)
+    native_mode = "--native-synthetic-demo-plan"
+
+    def pipe_full():
+        r, w = os.pipe()
+        capacity = fcntl.fcntl(w, fcntl.F_GETPIPE_SZ)
+        filler = b"q" * capacity
+        assert os.write(w, filler) == capacity
+        return r, w, filler
+
+    with subreaper():
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            for stream in ("stderr", "stdout"):
+                here = area / f"{stream}-{sig}"
+                here.mkdir()
+                staged = here / "private-work"
+                staged.mkdir()
+                r, w, filler = pipe_full()
+                if stream == "stderr":
+                    # Actual preflight refusal, no native process involved.
+                    args = command(here / "missing-evidence")
+                    ready = None
+                    run_env = dict(env, TMPDIR=str(staged))
+                else:
+                    # Record the direct child's PID, then exec the real native
+                    # deterministic headless presenter into the already full pipe.
+                    args = command(evidence)
+                    ready = here / "presenter.pid"
+                    run_env = dict(shim, TMPDIR=str(staged), DEMO_LIFECYCLE_MODE=native_mode,
+                                   DEMO_LIFECYCLE_ACTION="forward", DEMO_LIFECYCLE_READY=str(ready),
+                                   DEMO_LIFECYCLE_LOG=str(here / "starts"))
+                p = subprocess.Popen(args, cwd=ROOT, env=run_env, stdin=subprocess.DEVNULL,
+                    stdout=w if stream == "stdout" else subprocess.DEVNULL,
+                    stderr=w if stream == "stderr" else subprocess.DEVNULL)
+                try:
+                    owned = ready_pid(ready, p) if ready is not None else None
+                    blocked_pid = owned or p.pid
+                    end = time.monotonic() + 7
+                    while p.poll() is None:
+                        chance = Path(f"/proc/{blocked_pid}/wchan").read_text().strip()
+                        # Old blocking print, new nonblocking writer, or native
+                        # child actually blocked on its inherited stdout.
+                        if chance in ("pipe_write", "anon_pipe_write") or (owned is None and not os.get_blocking(w)):
+                            break
+                        assert time.monotonic() < end, f"Never reached {stream} output pressure: {chance}"
+                        time.sleep(.01)
+                    else:
+                        raise AssertionError(f"Exited before hitting full {stream}")
+                    p.send_signal(sig)
+                    assert p.wait(timeout=3) == 128 + sig
+                    assert not list(staged.iterdir()) and os.get_blocking(w)
+                    if owned is not None:
+                        assert_reaped(owned)
+                    os.close(w)
+                    w = None
+                    result = b""
+                    while True:
+                        part = os.read(r, 8192)
+                        if not part:
+                            break
+                        result += part
+                    assert result == filler, f"Unexpected partial output on entirely full {stream}"
+                finally:
+                    if p.poll() is None:
+                        p.kill()
+                        p.wait(timeout=5)
+                    os.close(r)
+                    if w is not None:
+                        os.close(w)
+
+    # Broken diagnostic sink still yields the normal failure code, not a traceback.
+    r, w = os.pipe()
+    os.close(r)
+    try:
+        broken = subprocess.run(command(area / "unavailable"), cwd=ROOT, env=env,
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=w, timeout=5)
+        assert broken.returncode == 1 and not broken.stdout
+    finally:
+        os.close(w)
 
 
 def main(evidence, out):
@@ -243,8 +506,9 @@ def main(evidence, out):
                 bad(invoke(*launch, *mutated, "equal-tops", env=env), 1, b"Headless preview failed")
             bad(invoke(*launch, *captured, "bad-sum", env=env), 1, b"fixed synthetic demo forecast")
             interrupt(evidence, folder, env)
+            output_pressure(evidence, folder, env)
             print("PASS: composed fake GTK process: preflight before paint, six independent roles, active/reopen, "
-                  "Jev-only timer, last close and owned-child interrupt; not visual acceptance.")
+                  "Jev-only timer, last close and reaped owned processes on interrupt/error; not visual acceptance.")
         else:
             print("SKIP: composed fake GTK process ABI gate needs a local Linux C compiler.")
     print("PASS: one-command synthetic demo, fixed build and four complete artifact identities, independent evidence.")

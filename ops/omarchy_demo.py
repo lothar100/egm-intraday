@@ -1,14 +1,16 @@
 """Prepare and open the fixed local read-only Omarchy demo from an existing offline build."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import os
 from pathlib import Path
 import re
-import signal
+import selectors
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 REPLAY = "Egm.Replay"
@@ -85,31 +87,75 @@ def stage_tested_build(evidence, work):
     return {app: work / app / f"{app}.dll" for app in BUILD_ROOTS}
 
 
-def stage_fixture_artifacts(replay, work, env):
+@contextmanager
+def static_child(args, env, check, capture=False):
+    check()
+    stream = subprocess.PIPE if capture else None
+    # Signal handlers latch rather than raise, including while Popen registers
+    # ownership. Only this invocation's direct child can be stopped here.
+    child = subprocess.Popen(args, cwd=ROOT, env=env, start_new_session=True, stdin=subprocess.DEVNULL,
+                             stdout=stream, stderr=stream, close_fds=True)
+    try:
+        check()
+        yield child
+    finally:
+        try:
+            try:
+                if child.poll() is None:
+                    child.kill()
+            finally:
+                # Unlike subprocess.run's KeyboardInterrupt path, always reap
+                # before releasing staged artifacts or exiting the launcher.
+                child.wait()
+        finally:
+            if capture:
+                child.stdout.close()
+                child.stderr.close()
+
+
+def stage_fixture_artifacts(replay, work, env, check, child_io):
     paths = []
     for name, expected, args, diagnostic in ARTIFACTS:
         # These are finite authored producers, not a provider, listener, or engine host.
-        result = subprocess.run(["dotnet", str(replay), *args], cwd=ROOT, env=env, start_new_session=True,
-                                stdin=subprocess.DEVNULL, capture_output=True, timeout=15, check=False)
-        if result.returncode != 0 or result.stderr != diagnostic or sha(result.stdout) != expected:
-            raise ValueError(f"Fixed synthetic demo artifact did not verify: {name}")
+        command = ["dotnet", str(replay), *args]
+        with static_child(command, env, check, capture=True) as child, selectors.DefaultSelector() as selector:
+            io = child_io(child, selector, 64 << 10, check)
+            deadline = time.monotonic() + 15
+            while not io.done():
+                if time.monotonic() >= deadline:
+                    raise subprocess.TimeoutExpired(command, 15)
+                io.pump(deadline)
+            check()
+            if child.returncode != 0 or io.errors != diagnostic or sha(io.output) != expected:
+                raise ValueError(f"Fixed synthetic demo artifact did not verify: {name}")
+            data = bytes(io.output)
+        check()
         path = work / name
-        path.write_bytes(result.stdout)
+        path.write_bytes(data)
         paths.append(path)
     return paths
 
 
-class Terminated(Exception):
-    pass
-
-
-def on_term(*_):
-    raise Terminated()
+def present_static(args, env, check, timeout):
+    # The presenter retains the original inherited stdout/stderr behavior.
+    with static_child(args, env, check) as child:
+        deadline = time.monotonic() + timeout if timeout is not None else None
+        while True:
+            check()
+            delay = 0.05 if deadline is None else min(0.05, deadline - time.monotonic())
+            if delay <= 0:
+                raise subprocess.TimeoutExpired(args, timeout)
+            try:
+                code = child.wait(timeout=delay)
+                break
+            except subprocess.TimeoutExpired:
+                continue
+    check()
+    return code if code >= 0 else 128 - code
 
 
 def paced(args, env):
-    # Keep the original demo path and its imports unchanged. The opt-in runs read-only
-    # from the checkout, including importing this local helper without creating a cache.
+    # Run read-only from the checkout, including imports without creating a cache.
     sys.dont_write_bytecode = True
     from omarchy_paced_stream import Cancelled, cancellation, emit, run
 
@@ -157,26 +203,35 @@ def main():
         if args.withheld:
             parser.error("--withheld is not available with --paced-stream")
         return paced(args, env)
-    signal.signal(signal.SIGTERM, on_term)
+    sys.dont_write_bytecode = True
+    from omarchy_paced_stream import Cancelled, ChildIO, cancellation, emit
+
     try:
-        # subprocess.run reaps each owned child even on exceptions; no shell or process-wide kill.
-        with tempfile.TemporaryDirectory(prefix="egm-omarchy-demo-") as temp:
-            work = Path(temp).resolve()
-            build = stage_tested_build(args.evidence.resolve(strict=True), work)
-            paths = stage_fixture_artifacts(build[REPLAY], work, env)
-            flag = "--gtk-synthetic-demo" if args.gtk else "--native-synthetic-demo-plan"
-            case = "late-at" if args.withheld else "equal-tops"
-            result = subprocess.run(["dotnet", str(build[PREVIEW]), flag, *map(str, paths), case],
-                                    cwd=ROOT, env=env, start_new_session=True, stdin=subprocess.DEVNULL,
-                                    timeout=None if args.gtk else 15, check=False)
-            return result.returncode if result.returncode >= 0 else 128 - result.returncode
-    except KeyboardInterrupt:
-        return 130
-    except Terminated:
-        return 143
-    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
-        print(f"Offline Omarchy demo refused: {error}", file=sys.stderr)
-        return 1
+        with cancellation() as check:
+            try:
+                check()
+                with tempfile.TemporaryDirectory(prefix="egm-omarchy-demo-") as temp:
+                    work = Path(temp).resolve()
+                    build = stage_tested_build(args.evidence.resolve(strict=True), work)
+                    paths = stage_fixture_artifacts(build[REPLAY], work, env, check, ChildIO)
+                    flag = "--gtk-synthetic-demo" if args.gtk else "--native-synthetic-demo-plan"
+                    case = "late-at" if args.withheld else "equal-tops"
+                    code = present_static(["dotnet", str(build[PREVIEW]), flag, *map(str, paths), case],
+                                          env, check, None if args.gtk else 15)
+                check()
+                return code
+            except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                check()
+                message = f"Offline Omarchy demo refused: {error}\n".encode(
+                    sys.stderr.encoding or "utf-8", errors=sys.stderr.errors or "backslashreplace")
+                try:
+                    emit(sys.stderr.fileno(), message, check)
+                except (OSError, ValueError):
+                    pass  # Refusal remains a refusal if the diagnostic sink is closed or stalled.
+                check()
+                return 1
+    except Cancelled as error:
+        return error.args[0]
 
 
 if __name__ == "__main__":
