@@ -623,6 +623,28 @@ if (args.FirstOrDefault() == "synthetic-paper-controls" && args is not [_, "--ma
     }
 }
 
+if (args.FirstOrDefault() == "synthetic-paper-match" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args.Length != 9 || !PinnedSyntheticInput.IsPin(args[2]) || !PinnedSyntheticInput.IsPin(args[4]) ||
+        !PinnedSyntheticInput.IsPin(args[6]) || !PinnedSyntheticInput.IsPin(args[8]))
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-paper-match <quotes> <quotes-sha256> <allowances> <allowances-sha256> <opening> <opening-sha256> <plan> <plan-sha256>");
+        return 2;
+    }
+    try
+    {
+        SyntheticPaperMatch.Write(args[1..], Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or InvalidOperationException or OverflowException
+        or KeyNotFoundException or EntryPointNotFoundException or DllNotFoundException)
+    {
+        Console.Error.WriteLine("Synthetic paper match refused: invalid or unavailable fixture evidence.");
+        return 1;
+    }
+}
+
 const string eventWindowUsage = "Usage: Egm.Replay synthetic-event-window-review <event-window-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-event-window-review" && args is not [_, "--max-quote-age-ms", _])

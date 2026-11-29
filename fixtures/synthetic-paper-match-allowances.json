@@ -1,0 +1,17 @@
+{"schemaVersion":1,"domain":"egm-synthetic-paper-match-v1/allowances","quoteSha256":"d4c2bff77238a16fb7d1610b44dbf9642f36570e96d629a78e5601d57878c87e","rows":[
+  {"line":1,"rawQuoteSha256":"9da7b732e4afe71507d80eb1d0370ee43fe2b7e41a0d65c70c7b1627313bcb32","buyUnits":16,"sellUnits":16},
+  {"line":2,"rawQuoteSha256":"e94392df2ff13b1d8c711441518258bfe0fde34977e848f2fcf3a93088ecd72c","buyUnits":16,"sellUnits":16},
+  {"line":3,"rawQuoteSha256":"9bccca27e490ee7e1463e37d2e8b0037522c5568c713318bfa7c808861538f65","buyUnits":2,"sellUnits":2},
+  {"line":4,"rawQuoteSha256":"69df54432f5275b0ae1ff23ab8504be44546ca1a1f0ed9c9b0e936e628055e61","buyUnits":0,"sellUnits":0},
+  {"line":5,"rawQuoteSha256":"6139f8cefb56b921dccda211f7eca34fb5a7b65a994d947083b3c937ab8f755e","buyUnits":null,"sellUnits":null},
+  {"line":6,"rawQuoteSha256":"218372b729762925fb659029ce2a34f60134de9620822ca3716319be00b5a2e7","buyUnits":1,"sellUnits":1},
+  {"line":7,"rawQuoteSha256":"f97fd0c2ec7b1c58eab591075b00d0d6cc581420bce45c3240474645b91d8e19","buyUnits":16,"sellUnits":16},
+  {"line":8,"rawQuoteSha256":"dc029645e92edca1ff1c919e4fcf9278d503afc8c9ff727d702681a3a7d7ef95","buyUnits":16,"sellUnits":16},
+  {"line":9,"rawQuoteSha256":"62412116167c839e62d68c34e1c8fa1f668ca5bdda5b0e780c5e6a0858428355","buyUnits":16,"sellUnits":16},
+  {"line":10,"rawQuoteSha256":"c19c5d2d4889d854f95ea20765c5779349ad2c526a1a6186449b700357150d50","buyUnits":4,"sellUnits":4},
+  {"line":11,"rawQuoteSha256":"3c9e42e7d22c0fbcc45f252404293cbea518552cb9c0f3fc363d885ed07e5265","buyUnits":0,"sellUnits":0},
+  {"line":12,"rawQuoteSha256":"29300919fd87d51818b69d5532b8d510db316d1b6c526f0a8dbd66d60d215457","buyUnits":0,"sellUnits":0},
+  {"line":13,"rawQuoteSha256":"cca52ca9cac8af456978c0194d03ba55df1dc0b307ae94e4d01c57ba0895cc26","buyUnits":16,"sellUnits":16},
+  {"line":14,"rawQuoteSha256":"be8dd71a8b0ab60539793074da8b33d9442d60bf1c23c9f555999d5fea3781bf","buyUnits":16,"sellUnits":16},
+  {"line":15,"rawQuoteSha256":"6f029f5b151c95ffaf7e9505cb4882256b64df9653f0505975aae8d854c2abef","buyUnits":0,"sellUnits":0}
+]}

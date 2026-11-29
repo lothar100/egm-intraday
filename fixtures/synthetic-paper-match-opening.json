@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "domain": "egm-synthetic-paper-match-v1/opening",
+  "quoteSha256": "d4c2bff77238a16fb7d1610b44dbf9642f36570e96d629a78e5601d57878c87e",
+  "nativeScenario": {
+    "schemaVersion": 1,
+    "quoteSha256": "d4c2bff77238a16fb7d1610b44dbf9642f36570e96d629a78e5601d57878c87e",
+    "actions": [
+      {
+        "line": 1,
+        "type": "submit",
+        "id": "opening-submit",
+        "orderId": "opening-buy",
+        "side": "buy",
+        "units": 3
+      },
+      {
+        "line": 2,
+        "type": "fill",
+        "id": "opening-fill",
+        "orderId": "opening-buy",
+        "units": 3
+      }
+    ]
+  },
+  "nativeLedgerSha256": "c4396fecb07171376becae62d29d71e75a7e30bbb6bae543c978611058a2b571"
+}

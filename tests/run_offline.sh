@@ -44,7 +44,7 @@ suite=(
     verify_capture_readiness verify_reconnect
     verify_snapshot_bridge
     verify_incremental_engine verify_retained_handoff verify_retained_artifact
-    verify_engine_checkpoint verify_exact_age_restart verify_checkpoint_timing verify_partial_fill_loss verify_synthetic_fenced_paper verify_synthetic_paper_controls
+    verify_engine_checkpoint verify_exact_age_restart verify_checkpoint_timing verify_partial_fill_loss verify_synthetic_fenced_paper verify_synthetic_paper_controls verify_synthetic_paper_match
     verify_dot_publication_crash
     verify_portable_checkpoint
     verify_omarchy_preview
@@ -158,6 +158,7 @@ for tester in "${suite[@]}"; do
         verify_partial_fill_loss) python3 "tests/$tester.py" "$dll" "$d";;
         verify_synthetic_fenced_paper) python3 "tests/$tester.py" "$dll" "$d/synthetic-fenced-paper.jsonl";;
         verify_synthetic_paper_controls) python3 "tests/$tester.py" "$dll" "$d/synthetic-paper-controls.json";;
+        verify_synthetic_paper_match) python3 "tests/$tester.py" "$dll" "$d/synthetic-paper-match.json";;
         verify_synthetic_release) python3 "tests/$tester.py" "$d";;
         verify_dot_publication_crash|verify_portable_checkpoint) python3 "tests/$tester.py" "$dll" "$d";;
         verify_omarchy_preview) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-preview.json";;

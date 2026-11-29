@@ -263,6 +263,8 @@ The [source-free retained artifact proof](egm/synthetic-retained-artifact.md) ch
 
 See the [engine restart contract](egm/incremental-engine-restart.md) for `engine-checkpoint`, `engine-inspect-checkpoint`, and `engine-resume`. A receipt pins the exact processed prefix of the frozen paper run. Inspect it to view historical simulated exposure without advancing; restart instead advances under a new snapshot epoch after rebuilding the prefix. Neither trusts saved holdings or establishes operational recovery. The [Dot host rehearsal](egm/dot-host-rehearsal.md#inspect-without-resuming) shows how to inspect a retained handoff using its independently saved pin.
 
+The [synthetic paper allowance rehearsal](egm/synthetic-paper-match.md) drives actual native partial fills with fixed synthetic allowances, limits and deadlines. A deadline alone never releases the working order. It does not estimate market liquidity.
+
 The [native synthetic Pause and Drain rehearsal](egm/synthetic-paper-controls.md) shows how the actual paper simulator blocks entries, keeps reservations until cancellation is confirmed, and still permits reducing sells. It exposes no real controls.
 
 The [synthetic paper fence](egm/synthetic-fenced-paper.md) checks the exact committed generation and native predecessor before one real paper resume step, leaving an indeterminate record on interruption rather than automatically retrying. It is a cooperative local fixture, not distributed or live recovery.

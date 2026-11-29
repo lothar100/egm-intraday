@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "domain": "egm-synthetic-paper-match-v1/plan",
+  "quoteSha256": "d4c2bff77238a16fb7d1610b44dbf9642f36570e96d629a78e5601d57878c87e",
+  "allowancesSha256": "d90b07dbf2d39f73e9a4514ca2f7c09c4419a39a23b121aed4b1ecf3ab49e947",
+  "openingSha256": "ff8c3e3d9dc41857ccd0c003aa18c81b9c2a576f2c5a6e2a7fbf3e4d341bf086",
+  "arms": [
+    {
+      "id": "buy-touch",
+      "side": "buy",
+      "units": 3,
+      "limitCents": 101,
+      "submitLine": 2,
+      "deadlineAtUtc": "2026-01-05T14:30:00.5000000Z",
+      "cancelRequestLine": 7,
+      "cancelConfirmLine": null
+    },
+    {
+      "id": "buy-one-tick-short",
+      "side": "buy",
+      "units": 3,
+      "limitCents": 101,
+      "submitLine": 2,
+      "deadlineAtUtc": "2026-01-05T14:30:00.4999999Z",
+      "cancelRequestLine": 7,
+      "cancelConfirmLine": null
+    },
+    {
+      "id": "buy-short-confirm",
+      "side": "buy",
+      "units": 3,
+      "limitCents": 101,
+      "submitLine": 2,
+      "deadlineAtUtc": "2026-01-05T14:30:00.4999999Z",
+      "cancelRequestLine": 7,
+      "cancelConfirmLine": 14
+    },
+    {
+      "id": "buy-between-sides",
+      "side": "buy",
+      "units": 3,
+      "limitCents": 100,
+      "submitLine": 2,
+      "deadlineAtUtc": "2026-01-05T14:30:00.5000000Z",
+      "cancelRequestLine": 7,
+      "cancelConfirmLine": null
+    },
+    {
+      "id": "buy-limited-leaves",
+      "side": "buy",
+      "units": 2,
+      "limitCents": 101,
+      "submitLine": 2,
+      "deadlineAtUtc": "2026-01-05T14:30:00.5000000Z",
+      "cancelRequestLine": 7,
+      "cancelConfirmLine": null
+    },
+    {
+      "id": "sell-touch",
+      "side": "sell",
+      "units": 3,
+      "limitCents": 99,
+      "submitLine": 3,
+      "deadlineAtUtc": "2026-01-05T14:30:00.5000000Z",
+      "cancelRequestLine": 7,
+      "cancelConfirmLine": null
+    },
+    {
+      "id": "sell-between-sides",
+      "side": "sell",
+      "units": 3,
+      "limitCents": 100,
+      "submitLine": 3,
+      "deadlineAtUtc": "2026-01-05T14:30:00.5000000Z",
+      "cancelRequestLine": 7,
+      "cancelConfirmLine": null
+    },
+    {
+      "id": "sell-one-tick-short",
+      "side": "sell",
+      "units": 3,
+      "limitCents": 99,
+      "submitLine": 3,
+      "deadlineAtUtc": "2026-01-05T14:30:00.4999999Z",
+      "cancelRequestLine": 7,
+      "cancelConfirmLine": null
+    },
+    {
+      "id": "buy-long-native-check",
+      "side": "buy",
+      "units": 8,
+      "limitCents": 101,
+      "submitLine": 2,
+      "deadlineAtUtc": "2026-01-05T14:30:00.650Z",
+      "cancelRequestLine": 7,
+      "cancelConfirmLine": null
+    }
+  ]
+}
