@@ -309,6 +309,8 @@ The [one-command offline Omarchy demo](egm/omarchy-offline-demo.md) assembles th
 
 The separate [cut-bounded Explorer demo](egm/omarchy-explorer-history.md) plots verified synthetic bid and ask through each completed native action cut. It does not alter the advisory demo or its original paced-only capsule.
 
+The separate [recorded Watchlist](egm/omarchy-recorded-watchlist.md) compares two synthetic native symbol recordings at one explicit cut and hides prices for missing, blocked or stale data.
+
 The [portable Omarchy suite](egm/portable-omarchy-suite.md) carries both the advisory bars and Explorer chart in one opt-in capsule. Choose a mode with the trusted standalone helper and an installed .NET runtime, without a checkout or SDK.
 
 The [finite paper operational envelope](egm/paper-operational-envelope.md) measures actual owned native child processes, enforces explicit per-stage limits, and verifies a complete or incomplete receipt without claiming a day-long run.

@@ -3,6 +3,9 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
+if (RecordedWatchlistPresentation.IsMode(args.FirstOrDefault()))
+    return RecordedWatchlistPresentation.Run(args);
+
 if (PaperOrderTelemetry.IsMode(args.FirstOrDefault()))
     return PaperOrderTelemetry.Run(args);
 

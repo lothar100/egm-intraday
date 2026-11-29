@@ -1,0 +1,6 @@
+{"schemaVersion":1,"source":"quote-b","instrument":"DEMO_B","sequence":1,"kind":"snapshot","eventAtUtc":"2026-02-03T12:00:00.0000092Z","receivedAtUtc":"2026-02-03T12:00:00.0000100Z","bid":199,"ask":200,"marketStatus":"open"}
+{"schemaVersion":1,"source":"quote-b","instrument":"DEMO_B","sequence":2,"kind":"update","eventAtUtc":"2026-02-03T12:00:00.0000094Z","receivedAtUtc":"2026-02-03T12:00:00.0000100Z","bid":198,"ask":200,"marketStatus":"halted"}
+{"schemaVersion":1,"source":"quote-b","instrument":"DEMO_B","sequence":3,"kind":"snapshot","eventAtUtc":"2026-02-03T12:00:00.0000115Z","receivedAtUtc":"2026-02-03T12:00:00.0000130Z","bid":204,"ask":205,"marketStatus":"open"}
+{"schemaVersion":1,"source":"quote-b","instrument":"DEMO_B","sequence":3,"kind":"snapshot","eventAtUtc":"2026-02-03T12:00:00.0000115Z","receivedAtUtc":"2026-02-03T12:00:00.0000150Z","bid":204,"ask":205,"marketStatus":"open"}
+{"schemaVersion":1,"source":"quote-b","instrument":"DEMO_B","sequence":4,"kind":"update","eventAtUtc":"2026-02-03T12:00:00.0000159Z","receivedAtUtc":"2026-02-03T12:00:00.0000160Z","bid":205,"ask":206,"marketStatus":"open"}
+{"schemaVersion":1,"source":"quote-b","instrument":"DEMO_B","sequence":5,"kind":"update","eventAtUtc":"2026-02-03T12:00:00.0000172Z","receivedAtUtc":"2026-02-03T12:00:00.0000171Z","bid":289,"ask":290,"marketStatus":"open"}
