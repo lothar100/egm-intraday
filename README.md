@@ -158,6 +158,8 @@ Use the [synthetic account reservation rehearsal](egm/account-reservation.md) to
 
 The [synthetic account equity rehearsal](egm/account-equity.md) checks projected equity against fixture claims while keeping deposits, withdrawals, realized trading P&L and unrealized marks separate.
 
+The [native synthetic FIFO review](egm/synthetic-paper-cost-basis.md) verifies a complete ledger against the actual paper replay before separating realized net, fees, retained acquisition basis, unresolved exposure and booked cash. It does not value open units.
+
 The [synthetic execution amendments rehearsal](egm/synthetic-execution-amendments.md) folds exact corrections, busts and retries over verified original fills without reopening orders or inferring account state.
 
 The [synthetic protective-exit inspector](egm/synthetic-protective-exit.md) separates an observed stop crossing from working, fill and cancellation receipts. It reports residual and uncovered units without assuming a flat account.

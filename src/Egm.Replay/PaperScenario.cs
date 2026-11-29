@@ -22,6 +22,11 @@ internal sealed record PaperScenario(string QuoteSha256, string[] Quotes, PaperA
     {
         var quoteBytes = ReadBounded(quotePath, "quoteByteLimit");
         var scenarioBytes = ReadBounded(scenarioPath, "scenarioByteLimit");
+        return DecodeCaptured(quoteBytes, scenarioBytes);
+    }
+
+    internal static PaperScenario DecodeCaptured(byte[] quoteBytes, byte[] scenarioBytes)
+    {
         using var document = JsonDocument.Parse(scenarioBytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
         var root = document.RootElement;
         RequireKeys(root, "schemaVersion", "quoteSha256", "actions");

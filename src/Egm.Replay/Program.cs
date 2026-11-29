@@ -501,6 +501,31 @@ if (args.FirstOrDefault() == "synthetic-advisory-budget" && args is not [_, "--m
     }
 }
 
+if (args.FirstOrDefault() == "synthetic-paper-cost-basis" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var costBasisPlan, var costBasisPlanPin, var costBasisQuotes, var costBasisQuotePin,
+        var costBasisScenario, var costBasisScenarioPin, var costBasisLedger, var costBasisLedgerPin])
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-paper-cost-basis <plan.json> <plan-sha256> <quotes.jsonl> <quote-sha256> <scenario.json> <scenario-sha256> <ledger.jsonl> <ledger-sha256>");
+        return 2;
+    }
+    try
+    {
+        SyntheticPaperCostBasis.Write(costBasisPlan, costBasisPlanPin, costBasisQuotes, costBasisQuotePin,
+            costBasisScenario, costBasisScenarioPin, costBasisLedger, costBasisLedgerPin, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException or KeyNotFoundException
+        or EntryPointNotFoundException or DllNotFoundException)
+    {
+        Console.Error.WriteLine(error is SyntheticPaperCostBasisRefusal or CostStudyRefusal
+            ? $"Synthetic paper cost basis failed: {error.Message}"
+            : "Synthetic paper cost basis failed: invalid fixture, ledger mismatch, or local I/O failure.");
+        return 1;
+    }
+}
+
 const string eventWindowUsage = "Usage: Egm.Replay synthetic-event-window-review <event-window-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-event-window-review" && args is not [_, "--max-quote-age-ms", _])
