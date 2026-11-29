@@ -89,6 +89,9 @@ internal static partial class GtkDesktop
         return Run(Project(feed.Latest).InitialWindows, feed, currentAdvisory: advisory, explorerHistory: history, joint: Project);
     }
 
+    internal static int RunPaperOrderTelemetry(PaperOrderTelemetry telemetry, INativeFeed feed) =>
+        Run(telemetry.Build(feed.Latest).InitialWindows, feed, paperTelemetry: telemetry);
+
     internal static int Run(NativeWindow[] specs) => Run(specs, null);
 
     internal static int RunJev(NativeWindow[] specs, RecordedUnitCapSection? recordedRule) =>
@@ -97,7 +100,7 @@ internal static partial class GtkDesktop
     private static int Run(NativeWindow[] specs, INativeFeed? feed, bool syntheticJev = false,
         RecordedUnitCapSection? recordedRule = null, CurrentStreamAdvisory? currentAdvisory = null,
         CurrentExplorerHistory? explorerHistory = null,
-        Func<NativeFeedUpdate, NativeWindowPlan>? joint = null)
+        Func<NativeFeedUpdate, NativeWindowPlan>? joint = null, PaperOrderTelemetry? paperTelemetry = null)
     {
         if (!HasDisplayEnvironment())
         {
@@ -109,7 +112,7 @@ internal static partial class GtkDesktop
         bool chart = explorerHistory is not null || specs.Any(x => x.RecordedQuotes is not null);
         bool recordedBars = specs.Any(x => x.RecordedForecast is { Rows.Length: > 0 } ||
             x.RecordedNativeRule?.Percent is not null);
-        bool latestOnMenu = currentAdvisory is not null || explorerHistory is not null;
+        bool latestOnMenu = currentAdvisory is not null || explorerHistory is not null || paperTelemetry is not null;
         if (latestOnMenu && feed is null || (currentAdvisory is not null && explorerHistory is not null) != (joint is not null))
             throw new InvalidOperationException("A current projection requires an exact verified paper feed and mode.");
         if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, recordedBars || currentAdvisory is not null,
@@ -186,7 +189,7 @@ internal static partial class GtkDesktop
         {
             var next = feed!.Latest; // Capture exactly one immutable mailbox value per paint.
             if (!force && next.Version == renderedVersion) return;
-            var projected = joint?.Invoke(next) ?? currentAdvisory?.Build(next) ?? explorerHistory?.Build(next) ??
+            var projected = paperTelemetry?.Build(next) ?? joint?.Invoke(next) ?? currentAdvisory?.Build(next) ?? explorerHistory?.Build(next) ??
                 NativePresentation.Build(next.Projection, next.EndReason);
             foreach (var spec in projected.InitialWindows)
             {
@@ -268,7 +271,7 @@ internal static partial class GtkDesktop
             nint window = gtk_window_new(0); // GTK_WINDOW_TOPLEVEL, not transient or user-positioned.
             if (window == 0) throw new InvalidOperationException("GTK failed to create the requested top-level.");
             nint label = spec.Scrollable ? 0 : gtk_label_new(streamDetail?.Summary ?? spec.Body); // Plain UTF-8 text, not markup.
-            if ((spec.RecordedForecast is not null || streamDetail is not null || streamChart) && label == 0)
+            if ((spec.RecordedForecast is not null || streamDetail is not null || streamChart || paperTelemetry is not null) && label == 0)
                 throw new InvalidOperationException("GTK could not create the forecast explanation or status.");
             var slot = new NativeSlot(window, label, []);
             windows.Add(spec.Role, slot);

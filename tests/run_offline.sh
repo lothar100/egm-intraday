@@ -42,6 +42,7 @@ loss_project=src/Egm.PaperLossStopEvidence/Egm.PaperLossStopEvidence.csproj
 time_project=src/Egm.PaperTimeStopEvidence/Egm.PaperTimeStopEvidence.csproj
 session_project=src/Egm.PaperSessionBoundaryEvidence/Egm.PaperSessionBoundaryEvidence.csproj
 portfolio_project=src/Egm.PortfolioCohortEvidence/Egm.PortfolioCohortEvidence.csproj
+telemetry_project=src/Egm.PaperOrderTelemetryEvidence/Egm.PaperOrderTelemetryEvidence.csproj
 entry_project=src/Egm.PaperAdvisoryEntryEvidence/Egm.PaperAdvisoryEntryEvidence.csproj
 preview_project=src/Egm.Omarchy.Preview/Egm.Omarchy.Preview.csproj
 suite=(
@@ -77,7 +78,7 @@ suite=(
     verify_archived_quote_chart
     verify_native_stream
     verify_native_reattach
-    verify_native_reattach_gtk verify_current_stream_advisory
+    verify_native_reattach_gtk verify_current_stream_advisory verify_paper_order_telemetry
     verify_native_restart
     verify_latest_snapshot
     verify_persisted_transition
@@ -147,6 +148,13 @@ dotnet build "$portfolio_project" --configuration Release --no-restore --artifac
     --warnaserror -m:1 -nr:false -p:UseSharedCompilation=false -p:BuildProjectReferences=false | tee "$dest/portfolio-cohorts-build.log"
 portfolio_cohorts="$dest/build/bin/Egm.PortfolioCohortEvidence/release/Egm.PortfolioCohortEvidence.dll"
 cmp -- "$dll" "$(dirname -- "$portfolio_cohorts")/Egm.Replay.dll"
+# Sealed telemetry binds the same native authority without changing the old wire.
+dotnet restore "$telemetry_project" --artifacts-path "$dest/build" --configfile "$dest/NuGet.Config" \
+    --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/order-telemetry-restore.log"
+dotnet build "$telemetry_project" --configuration Release --no-restore --artifacts-path "$dest/build" \
+    --warnaserror -m:1 -nr:false -p:UseSharedCompilation=false -p:BuildProjectReferences=false | tee "$dest/order-telemetry-build.log"
+paper_telemetry="$dest/build/bin/Egm.PaperOrderTelemetryEvidence/release/Egm.PaperOrderTelemetryEvidence.dll"
+cmp -- "$dll" "$(dirname -- "$paper_telemetry")/Egm.Replay.dll"
 # Ordered decisions are an opt-in assay, outside the ordinary Replay or demos.
 dotnet restore "$entry_project" --artifacts-path "$dest/build" --configfile "$dest/NuGet.Config" \
     --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/ordered-entry-restore.log"
@@ -258,6 +266,7 @@ for tester in "${suite[@]}"; do
         verify_native_stream) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-stream.json";;
         verify_native_reattach) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-reattach.json";;
         verify_current_stream_advisory) python3 "tests/$tester.py" "$dll" "$preview" "$d/synthetic-same-run-paper.json";;
+        verify_paper_order_telemetry) python3 "tests/$tester.py" "$paper_telemetry" "$dll" "$preview" "$d/paper-order-telemetry.json";;
         verify_native_reattach_gtk) python3 "tests/$tester.py" "$dll" "$preview";;
         verify_native_restart) python3 "tests/$tester.py" "$dll" "$preview" "$d/native-restart.json";;
         verify_latest_snapshot) python3 "tests/$tester.py" "$dll" "$preview" "$d/latest-snapshot.json";;

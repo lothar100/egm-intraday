@@ -3,6 +3,9 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
+if (PaperOrderTelemetry.IsMode(args.FirstOrDefault()))
+    return PaperOrderTelemetry.Run(args);
+
 if (OrderedAdvisoryPresentation.IsMode(args.FirstOrDefault()))
     return OrderedAdvisoryPresentation.Run(args);
 

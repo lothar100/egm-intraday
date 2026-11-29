@@ -89,6 +89,8 @@ The separate [synthetic session close versus hold](egm/synthetic-paper-session-b
 
 The [ordered synthetic advisory comparison](egm/synthetic-paper-ordered-entry.md) shows when authored evidence and a fixed payoff screen withhold a candidate before the actual native paper cap. The [paired read-only view](egm/omarchy-ordered-advisory.md) shows these stages and the actual 0%/100% native verdicts when evaluated. It is separate from the observer-only Joint UI demo.
 
+The optional [sealed Paper order telemetry](egm/omarchy-paper-order-telemetry.md) distinguishes recorded working buy/sell leaves and cancel state at a matching local cursor from unavailable or stale details.
+
 ### Rehearse a paper exposure limit
 
 The synthetic policy caps holdings plus the outstanding buy quantity at four units. Run the frozen example with the .NET 10 SDK:
