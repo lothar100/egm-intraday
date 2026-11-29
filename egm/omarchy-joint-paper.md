@@ -84,3 +84,5 @@ before presentation; a late rejected proof cannot open a partial view.
 Navigation only switches among in-memory cuts. It does not run the engine
 again, send controls, refresh data, or use a playback timer. The same mode
 is also available from a matching [portable Joint build](portable-omarchy-joint.md).
+
+For an optional per-user application menu entry, see the [EGM Paper Review launcher](omarchy-paper-launcher.md).

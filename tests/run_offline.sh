@@ -92,6 +92,7 @@ suite=(
     verify_robinhood_quote_fixture
     verify_robinhood_quote_probe
     verify_robinhood_quote_pilot
+    verify_omarchy_paper_launcher
     verify_offline_focus
 )
 for source in tests/verify_*.py; do
@@ -332,6 +333,7 @@ for tester in "${suite[@]}"; do
         verify_robinhood_quote_fixture) python3 "tests/$tester.py" "$d";;
         verify_robinhood_quote_probe) python3 "tests/$tester.py" "$d";;
         verify_robinhood_quote_pilot) python3 "tests/$tester.py" "$d";;
+        verify_omarchy_paper_launcher) python3 "tests/$tester.py" "$dest" "$d/omarchy-paper-launcher.json";;
         verify_offline_focus) python3 "tests/$tester.py" "$dest";;
         *) python3 "tests/$tester.py" "$dll";;
     esac

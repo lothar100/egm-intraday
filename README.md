@@ -426,3 +426,5 @@ a latency target, or evidence of filesystem durability.
 The [sealed paper entry sizing exercise](egm/synthetic-entry-sizing.md) sizes a single fictional buy before the original unit cap, distinguishing unavailable evidence, whole-lot rounding, native rejection and reservation.
 
 The [short clocked paper observer](egm/paper-clocked-pilot.md) runs three verified synthetic slots on one actual Linux clock grid, with no claim of full-day uptime.
+
+On Omarchy, optionally add the same preview to your application menu with the [per-user EGM Paper Review launcher](egm/omarchy-paper-launcher.md).
