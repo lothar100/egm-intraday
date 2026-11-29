@@ -63,7 +63,7 @@ suite=(
     verify_dot_restart_view
     verify_native_projection
     verify_jev_playback
-    verify_recorded_forecast verify_same_run_paper verify_same_run_paper_playback
+    verify_recorded_forecast verify_same_run_paper verify_same_run_paper_playback verify_ordered_advisory_view
     verify_omarchy_demo verify_omarchy_paced_stream verify_portable_omarchy_demo verify_portable_omarchy_suite verify_explorer_history verify_joint_paper_operator verify_portable_omarchy_joint
     verify_quote_recording_preparation
     verify_quote_recording_observations
@@ -226,6 +226,7 @@ for tester in "${suite[@]}"; do
         verify_jev_playback) python3 "tests/$tester.py" "$preview" "$d/omarchy-trace.json" "$d/jev-playback.json";;
         verify_same_run_paper) python3 "tests/$tester.py" "$dll" "$preview" "$d";;
         verify_same_run_paper_playback) python3 "tests/$tester.py" "$preview" "$d";;
+        verify_ordered_advisory_view) python3 "tests/$tester.py" "$preview" "$d/synthetic-paper-ordered-advisory.json" "$d/ordered-advisory-view.json";;
         verify_recorded_forecast|verify_recorded_preflight|verify_recorded_protection) python3 "tests/$tester.py" "$dll" "$preview" "$d";;
         verify_omarchy_demo) python3 "tests/$tester.py" "$dest" "$d";;
         verify_omarchy_paced_stream|verify_portable_omarchy_demo|verify_portable_omarchy_suite|verify_explorer_history) python3 "tests/$tester.py" "$dest";;

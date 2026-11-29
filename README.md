@@ -85,7 +85,7 @@ The separate [synthetic marked-loss stop rehearsal](egm/synthetic-paper-marked-l
 
 The separate [synthetic holding-time stop](egm/synthetic-paper-holding-time.md) starts at the first native fill and demonstrates an observed deadline, pending cancellation and a later reducing order without relying on a wall clock.
 
-The [ordered synthetic advisory comparison](egm/synthetic-paper-ordered-entry.md) shows when authored evidence and a fixed payoff screen withhold a candidate before the actual native paper cap. It is separate from the observer-only Joint UI demo.
+The [ordered synthetic advisory comparison](egm/synthetic-paper-ordered-entry.md) shows when authored evidence and a fixed payoff screen withhold a candidate before the actual native paper cap. The [paired read-only view](egm/omarchy-ordered-advisory.md) shows these stages and the actual 0%/100% native verdicts when evaluated. It is separate from the observer-only Joint UI demo.
 
 ### Rehearse a paper exposure limit
 

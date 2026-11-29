@@ -3,6 +3,9 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
+if (OrderedAdvisoryPresentation.IsMode(args.FirstOrDefault()))
+    return OrderedAdvisoryPresentation.Run(args);
+
 if (JointOperatorMode.IsMode(args.FirstOrDefault()))
     return JointOperatorMode.Run(args);
 
