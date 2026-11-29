@@ -302,6 +302,8 @@ For an authorized **local historical file** handoff, the [MBP-1 sample protocol]
 For a separate vendor-neutral workflow, [prepare a pinned local quote recording](egm/local-quote-recording-preparation.md). It keeps all supplied rows, exact units and separate clocks in a private evidence packet, without turning them into native replay input.
 After preparation, [inspect the observed window and clock gaps](egm/recorded-quote-observations.md) without converting the packet to replay input or claiming capture completeness.
 
+The separate [synthetic bar-availability check](egm/synthetic-bar-availability.md) demonstrates historical receipt cuts through partial, corrected and retracted bars. Its adjacent close change never uses a missing slot, an incomplete bar or an intrabar fill assumption.
+
 Robinhood is the current preferred provider for a future quote-only feasibility check. The [Robinhood Crypto API fixture contract and single-attempt rehearsal](egm/robinhood-crypto-quote-fixture.md) test both documented best-price shapes and the fake request, timeout and redirect boundaries. There is no network, signing with live credentials, credential handling, account access or order path. The narrower Crypto API quote scope is distinct from Trading MCP.
 
 The [protected quote relay fixture](egm/protected-quote-relay-fixture.md) separately tests a single-use trigger shared by competing callers and sanitized results from a fixed signed mock quote. Its local SQLite rehearsal also verifies that a committed one-use claim survives a process interruption before signing. These tests use only a public test vector and do not establish a real signer host, cloud-wide claim or provider connection.

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticBarAvailabilityTape",
+  "source": "synthetic-bar-fixture",
+  "instrument": "BAR-DEMO",
+  "priceDenominator": 100,
+  "calendar": {
+    "slotWidthTicks": 10,
+    "lastCutTick": 120,
+    "sessions": [
+      {
+        "id": "morning",
+        "startTick": 10,
+        "slotCount": 4
+      },
+      {
+        "id": "afternoon",
+        "startTick": 60,
+        "slotCount": 2
+      },
+      {
+        "id": "adjacent",
+        "startTick": 80,
+        "slotCount": 2
+      }
+    ]
+  },
+  "observations": [
+    {"physicalOrdinal":1,"localReceiptTick":17,"version":{"sessionId":"morning","barStartTick":10,"versionId":"opening-partial","priorVersionId":null,"sourcePublicationTick":16,"state":"partial","prices":{"openRaw":888887,"highRaw":888888,"lowRaw":888886,"closeRaw":888887}}},
+    {"physicalOrdinal":2,"localReceiptTick":20,"version":{"sessionId":"morning","barStartTick":10,"versionId":"opening-final","priorVersionId":"opening-partial","sourcePublicationTick":20,"state":"closed","prices":{"openRaw":98,"highRaw":101,"lowRaw":97,"closeRaw":100}}},
+    {"physicalOrdinal":3,"localReceiptTick":24,"version":{"sessionId":"morning","barStartTick":20,"versionId":"second-partial","priorVersionId":null,"sourcePublicationTick":23,"state":"partial","prices":{"openRaw":777775,"highRaw":777776,"lowRaw":777774,"closeRaw":777775}}},
+    {"physicalOrdinal":4,"localReceiptTick":33,"version":{"sessionId":"morning","barStartTick":20,"versionId":"second-final","priorVersionId":"second-partial","sourcePublicationTick":30,"state":"closed","prices":{"openRaw":101,"highRaw":106,"lowRaw":100,"closeRaw":105}}},
+    {"physicalOrdinal":5,"localReceiptTick":33,"version":{"sessionId":"morning","barStartTick":20,"versionId":"second-correction","priorVersionId":"second-final","sourcePublicationTick":32,"state":"closed","prices":{"openRaw":101,"highRaw":103,"lowRaw":100,"closeRaw":102}}},
+    {"physicalOrdinal":6,"localReceiptTick":34,"version":{"sessionId":"morning","barStartTick":20,"versionId":"second-final","priorVersionId":"second-partial","sourcePublicationTick":30,"state":"closed","prices":{"openRaw":101,"highRaw":106,"lowRaw":100,"closeRaw":105}}},
+    {"physicalOrdinal":7,"localReceiptTick":35,"version":{"sessionId":"morning","barStartTick":20,"versionId":"second-flat-change","priorVersionId":"second-correction","sourcePublicationTick":35,"state":"closed","prices":{"openRaw":101,"highRaw":102,"lowRaw":99,"closeRaw":100}}},
+    {"physicalOrdinal":8,"localReceiptTick":36,"version":{"sessionId":"morning","barStartTick":10,"versionId":"opening-correction","priorVersionId":"opening-final","sourcePublicationTick":34,"state":"closed","prices":{"openRaw":98,"highRaw":105,"lowRaw":97,"closeRaw":104}}},
+    {"physicalOrdinal":9,"localReceiptTick":38,"version":{"sessionId":"morning","barStartTick":20,"versionId":"second-retraction","priorVersionId":"second-flat-change","sourcePublicationTick":37,"state":"retracted","prices":null}},
+    {"physicalOrdinal":10,"localReceiptTick":39,"version":{"sessionId":"morning","barStartTick":20,"versionId":"second-final","priorVersionId":"second-partial","sourcePublicationTick":30,"state":"closed","prices":{"openRaw":101,"highRaw":106,"lowRaw":100,"closeRaw":105}}},
+    {"physicalOrdinal":11,"localReceiptTick":40,"version":{"sessionId":"morning","barStartTick":20,"versionId":"second-correction","priorVersionId":"second-final","sourcePublicationTick":32,"state":"closed","prices":{"openRaw":101,"highRaw":103,"lowRaw":100,"closeRaw":102}}},
+    {"physicalOrdinal":12,"localReceiptTick":50,"version":{"sessionId":"morning","barStartTick":40,"versionId":"fourth-final","priorVersionId":null,"sourcePublicationTick":50,"state":"closed","prices":{"openRaw":207,"highRaw":211,"lowRaw":206,"closeRaw":210}}},
+    {"physicalOrdinal":13,"localReceiptTick":70,"version":{"sessionId":"afternoon","barStartTick":60,"versionId":"afternoon-first","priorVersionId":null,"sourcePublicationTick":70,"state":"closed","prices":{"openRaw":303,"highRaw":304,"lowRaw":299,"closeRaw":300}}},
+    {"physicalOrdinal":14,"localReceiptTick":80,"version":{"sessionId":"afternoon","barStartTick":70,"versionId":"afternoon-second","priorVersionId":null,"sourcePublicationTick":80,"state":"closed","prices":{"openRaw":310,"highRaw":321,"lowRaw":309,"closeRaw":320}}},
+    {"physicalOrdinal":15,"localReceiptTick":90,"version":{"sessionId":"adjacent","barStartTick":80,"versionId":"adjacent-first","priorVersionId":null,"sourcePublicationTick":90,"state":"closed","prices":{"openRaw":390,"highRaw":401,"lowRaw":389,"closeRaw":400}}},
+    {"physicalOrdinal":16,"localReceiptTick":100,"version":{"sessionId":"adjacent","barStartTick":90,"versionId":"adjacent-second","priorVersionId":null,"sourcePublicationTick":100,"state":"closed","prices":{"openRaw":430,"highRaw":451,"lowRaw":429,"closeRaw":450}}}
+  ]
+}

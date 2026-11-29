@@ -429,6 +429,29 @@ if (args.FirstOrDefault() == "synthetic-trading-status-review" && args is not [_
     }
 }
 
+if (args.FirstOrDefault() == "synthetic-bar-availability" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var barTape, var barTapeSha256, var cutTick, var throughOrdinal])
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-bar-availability <tape.json> <tape-sha256> <cut-tick> <through-physical-ordinal-at-tick>");
+        return 2;
+    }
+    try
+    {
+        SyntheticBarAvailability.Write(barTape, barTapeSha256, cutTick, throughOrdinal, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException
+        or EntryPointNotFoundException or DllNotFoundException)
+    {
+        Console.Error.WriteLine(error is SyntheticBarRefusal or CostStudyRefusal
+            ? $"Synthetic bar availability failed: {error.Message}"
+            : "Synthetic bar availability failed: invalid bar tape or local I/O failure.");
+        return 1;
+    }
+}
+
 const string eventWindowUsage = "Usage: Egm.Replay synthetic-event-window-review <event-window-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-event-window-review" && args is not [_, "--max-quote-age-ms", _])
