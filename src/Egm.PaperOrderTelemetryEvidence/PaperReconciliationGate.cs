@@ -4,7 +4,7 @@ using Egm.Snapshot;
 using Egm.Replay;
 
 // This fixture cannot route a paper action outside its compiled native scenario, quote clock and account bindings.
-internal static class PaperReconciliationGate
+internal static partial class PaperReconciliationGate
 {
     private const string QuoteSha = "4de38f3d6b514920ac9db453c1fd8bad07fdeb7b717b4dd6b3d4707551187d4e";
     private const string ScenarioSha = "c7af1284e516f2f2034d3dd433faf7f238ba1ffe4f8b8dd99417df831d66b36c";
@@ -69,6 +69,12 @@ internal static class PaperReconciliationGate
     internal static void WriteCaptured(byte[] quotes, byte[] scenarioBytes, byte[] policyBytes, byte[] observations,
         Stream output, Action<string, string, string>? enteringNative)
     {
+        Emit(quotes, scenarioBytes, policyBytes, observations, output, enteringNative, null);
+    }
+
+    private static void Emit(byte[] quotes, byte[] scenarioBytes, byte[] policyBytes, byte[] observations,
+        Stream output, Action<string, string, string>? enteringNative, SizingRow[]? sizingRows)
+    {
         Require(quotes.Length <= (16 << 10) && PinnedSyntheticInput.Hash(quotes) == QuoteSha &&
             scenarioBytes.Length <= 4096 && PinnedSyntheticInput.Hash(scenarioBytes) == ScenarioSha &&
             policyBytes.Length <= 4096 && PinnedSyntheticInput.Hash(policyBytes) == PolicySha &&
@@ -95,6 +101,29 @@ internal static class PaperReconciliationGate
         var evidence = Early.Select(anchor => Bound(observerBytes, anchor, EarlyCut, 3000)).ToArray();
         var after = Bound(observerBytes, Later, EntryCut, Tick(audits[EntryLine - 2].Quote.ReceivedAtUtc));
 
+        if (sizingRows is not null)
+        {
+            var rows = sizingRows.Select(row =>
+            {
+                int earlyIndex = Array.FindIndex(Early, a => a.Case == row.Policy.Early);
+                Require(earlyIndex >= 0);
+                SizedDecision? size = null;
+                var run = Run(row.Policy.Id, evidence[earlyIndex], after, scenario, audits, policy.MaxPotentialUnits,
+                    enteringNative, row.Policy.Early, (quote, frozen) => size = Decide(row, quote, frozen));
+                var candidate = run.Actions.Single(a => a.Id == "C4");
+                var fill = run.Actions.Single(a => a.Id == "F4");
+                return new { id = row.Policy.Id, comparisons = run.Comparisons, size, candidate,
+                    candidateManagement = run.Actions.Where(a => a.Id is "C7" or "A7"), reduceFill = fill,
+                    nativeActions = run.NativeActions, nativeFills = run.NativeFills, terminal = run.Terminal };
+            }).ToArray();
+            var report = JsonSerializer.SerializeToUtf8Bytes(new { schemaVersion = 1, kind = "sealedFictionalEntrySizing",
+                scope = Account, instrument = Instrument, epoch = AccountEpoch, currency = "FIC", entryCut = EntryCut,
+                quoteSha256 = QuoteSha, scenarioSha256 = ScenarioSha, capSha256 = PolicySha, accountSha256 = ObservationsSha,
+                sizingPolicySha256 = SizingPolicySha, buyingPowerSha256 = PowerSha, participationSha256 = ParticipationSha,
+                realBuyingPowerVerified = false, liquidityMeasured = false, realAccountAuthority = false, rows }, QuoteReplayReader.Json);
+            Require(report.Length < (512 << 10));
+            output.Write(report); output.WriteByte((byte)'\n'); return;
+        }
         var arms = evidence.Select((early, i) => Run(Early[i].Case, early, after, scenario, audits,
             policy.MaxPotentialUnits, enteringNative)).ToArray();
         var result = JsonSerializer.SerializeToUtf8Bytes(new
@@ -136,7 +165,8 @@ internal static class PaperReconciliationGate
 
     private static Arm Run(string name, AccountContinuityRehearsal.PreflightEvidence early,
         AccountContinuityRehearsal.PreflightEvidence later, PaperScenario scenario, QuoteAudit[] audits, int cap,
-        Action<string, string, string>? enteringNative)
+        Action<string, string, string>? enteringNative, string? historicalCase = null,
+        Func<QuoteAudit, bool, SizedDecision>? sizeCandidate = null)
     {
         var ledger = new FillEvidence();
         var native = new PaperOrderProcessor(ledger, cap);
@@ -189,6 +219,13 @@ internal static class PaperReconciliationGate
                 string? withheld =
                     action.Id == "C4" ? firstFreeze is null ? null : "fixtureEntryFrozen" :
                     action.Id is "C7" or "A7" && !candidateAccepted ? "candidateOrderNeverAdmitted" : null;
+                if (action.Id == "C4" && sizeCandidate is not null)
+                {
+                    Require(action is { OrderId: "Z", Type: "submit", Side: "buy", Units: 1, Line: EntryLine });
+                    var selection = sizeCandidate(audit, firstFreeze is not null);
+                    if (selection.Units is { } units) { Require(withheld is null); action = action with { Units = units }; }
+                    else withheld = selection.Status;
+                }
                 if (withheld is not null)
                 {
                     actions.Add(new(i, null, action.Line, action.Id, action.OrderId, action.Type, "notDispatched",
@@ -204,7 +241,7 @@ internal static class PaperReconciliationGate
                     result.Reason, result.UnitCap, ledger.Latest, before, native.ReadControlState()));
             }
             if (line == EarlyLine)
-                Observe(name, EarlyCut, line, "afterActionsBeforeNextPhysicalQuote", early);
+                Observe(historicalCase ?? name, EarlyCut, line, "afterActionsBeforeNextPhysicalQuote", early);
         }
         Require(i == scenario.Actions.Length && comparisons.Count == 2);
         enteringNative?.Invoke(name, "complete", "physicalEOF");

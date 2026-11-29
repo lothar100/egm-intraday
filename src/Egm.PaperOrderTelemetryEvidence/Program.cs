@@ -23,6 +23,15 @@ if (args is ["capture-sequenced-control", ..])
     }
 }
 
+if (args is ["rehearse-entry-sizing", ..])
+{
+    if (args.Length != 8) { Console.Error.WriteLine("Usage: rehearse-entry-sizing <quotes> <scenario> <cap> <observations> <sizing-policy> <buying-power> <participation>"); return 2; }
+    try { using var output = Console.OpenStandardOutput(); PaperReconciliationGate.Size(args[1..], output); return 0; }
+    catch (Exception error) when (error is JsonException or IOException or InvalidDataException or UnauthorizedAccessException
+        or ArgumentException or InvalidOperationException or ArithmeticException or EntryPointNotFoundException or DllNotFoundException)
+    { Console.Error.WriteLine("Synthetic entry sizing refused: exact fixture evidence not available."); return 1; }
+}
+
 if (args is ["rehearse-account-reconciliation", ..])
 {
     if (args is not [_, _, _, _, _])

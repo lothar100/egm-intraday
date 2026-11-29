@@ -422,3 +422,5 @@ uninterrupted paths; the frames must match after normalizing just the epoch.
 A terminal cut has no first-action samples. A failed verification produces
 no timing report. Stopwatch ticks are not fixture event time, a forecast,
 a latency target, or evidence of filesystem durability.
+
+The [sealed paper entry sizing exercise](egm/synthetic-entry-sizing.md) sizes a single fictional buy before the original unit cap, distinguishing unavailable evidence, whole-lot rounding, native rejection and reservation.
