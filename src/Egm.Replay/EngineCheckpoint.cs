@@ -56,13 +56,8 @@ internal static class EngineCheckpoint
         var beforeBytes = engine.Read()!;
         var before = SnapshotCodec.Decode(beforeBytes);
         long quoteLine = engine.LastQuoteLine;
-        var receipt = new
-        {
-            schemaVersion = 1, kind = "incrementalEngineCheckpoint", engine.Current.RunId, afterActions = cut,
-            quoteLineRead = quoteLine, verificationEpoch = engine.Current.Epoch, before.SnapshotSha256
-        };
         if (saved is null) phase = timing?.Start() ?? 0;
-        var canonical = JsonSerializer.SerializeToUtf8Bytes(receipt, QuoteReplayReader.Json);
+        var canonical = EncodeReceipt(engine.Current.RunId, cut, quoteLine, engine.Current.Epoch, before.SnapshotSha256);
         if (saved is null)
         {
             Write(output, canonical);
@@ -147,6 +142,13 @@ internal static class EngineCheckpoint
         Write(output, JsonSerializer.SerializeToUtf8Bytes(resultReport, QuoteReplayReader.Json));
         return completed;
     }
+
+    internal static byte[] EncodeReceipt(string runId, int afterActions, long quoteLineRead, string verificationEpoch,
+        string snapshotSha256) => JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            schemaVersion = 1, kind = "incrementalEngineCheckpoint", runId, afterActions, quoteLineRead,
+            verificationEpoch, snapshotSha256
+        }, QuoteReplayReader.Json);
 
     private static void Write(Stream output, byte[] bytes)
     {

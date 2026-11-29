@@ -572,6 +572,36 @@ if (args.FirstOrDefault() == "synthetic-paper-campaign" && args is not [_, "--ma
     }
 }
 
+if (args.FirstOrDefault() == "synthetic-fenced-paper" && args is not [_, "--max-quote-age-ms", _])
+{
+    int count = args.ElementAtOrDefault(1) switch
+    {
+        "seed" => 8,
+        "inspect" or "step" => 13,
+        "claim" => 14,
+        _ => -1
+    };
+    if (args.Length != count)
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-fenced-paper seed|inspect|claim|step <private-store> <quotes> <scenario> <policy> <checkpoint> <checkpoint-sha256> [<generation> <run> <epoch> <revision> <snapshot-sha256>] [<successor-epoch>]");
+        return 2;
+    }
+    try
+    {
+        SyntheticFencedPaper.Execute(args[1], args[2..], Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException or KeyNotFoundException
+        or EntryPointNotFoundException or DllNotFoundException)
+    {
+        Console.Error.WriteLine(error is SyntheticFencedPaperRefusal or CostStudyRefusal
+            ? $"Synthetic paper fence refused: {error.Message}"
+            : "Synthetic paper fence refused: invalid or unavailable local fixture evidence.");
+        return 1;
+    }
+}
+
 const string eventWindowUsage = "Usage: Egm.Replay synthetic-event-window-review <event-window-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-event-window-review" && args is not [_, "--max-quote-age-ms", _])
