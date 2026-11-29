@@ -4,8 +4,10 @@ The joint demo uses four independent native window roles and **one** finite
 synthetic paper run. Explorer’s bid/ask chart and Detail’s authored forecast
 bars and binary paper rule show the exact same native action, not two
 examples aligned by symbol or time. Paper shows the native held and reserved
-state; Live remains unavailable. This is a new checkout-only opt-in. The
-existing demos and portable capsules do not change.
+state; Live remains unavailable. This page describes the checkout route.
+The [portable Joint capsule](portable-omarchy-joint.md) shows the same demo
+with no checkout, build directory or .NET SDK needed to open it. The
+existing paced-only capsule and two-demo suite do not change.
 
 Use a trusted checkout, an installed .NET 10 runtime and Python 3.11+, and
 a matching completed local offline build. Keep the tested

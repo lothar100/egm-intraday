@@ -3,6 +3,7 @@ import argparse
 import base64
 import binascii
 from contextlib import ExitStack, contextmanager
+from enum import Enum
 import hashlib
 import json
 import os
@@ -32,6 +33,19 @@ EXPLORER_FIXTURES = (
 EXPLORER_PIPE_DIAGNOSTIC = (b"Snapshot pipe completed at revision 12; risk SHA-256 "
                             b"86a17d217579f82bc9f19022a251d1443aca6244cc310a201f797c2d2a30c025.\n")
 SUITE_FIXTURES = FIXTURES + EXPLORER_FIXTURES[1:]
+JOINT_RUN = "5d4ada4faa64891fffa54e8caecb80ed29bb5f181f6e7c9778066a24ecba9204"
+JOINT_RISK = "66712625b03c1d060b0bf83fa1d3194b7a7bc1d5cc53a6c7d5a9a9d14f6ce4f8"
+JOINT_FIXTURES = (
+    FIXTURES[0],
+    ("synthetic-joint-paper-v1.json", 569, "421b4c80eb1708213b6bad0e34a4322842baaef8c16c9e9cb96102b6597c166c"),
+    ("synthetic-joint-policy-v1.json", 224, "ec215b80f280ac1cb6e2656176cc8eab5bd09d9cc5f31b5b3fab97bc38cb7a7f"),
+    ("synthetic-joint-receipts-v1.json", 2739, "affee5e9f6861c5bf3cdbaac06f110397154b69785dc00f58d58cd84b54b9186"),
+)
+JOINT_WIRE = (3175, "5c61047ae1141ad8280def9555ff251b95a6e42578ba7da2291caafd71159b31")
+JOINT_REPORT = (11432, "3532c4a0d8a2b8002da309daa4c57be4547fe8d4aa87d095b719cda61bbaf3f8")
+JOINT_LINES = (2, 3, 7)
+JOINT_PIPE_DIAGNOSTIC = f"Snapshot pipe completed at revision 4; risk SHA-256 {JOINT_RISK}.\n".encode("ascii")
+
 REPORT_LENGTH = 11441
 REPORT_SHA = "31251cfbc37b20ac2bd8b380b16427a8f5fc246eec4169540d4065e18a7a8619"
 STREAM_LENGTH = 3175
@@ -46,6 +60,7 @@ INTERVAL = 1.5  # Presentation delivery, not an engine, market-data, or model cl
 ROLES = ("explorer", "paper", "detail", "liveDisabled")
 CAPSULE_KIND = "egmOfflineOmarchyPacedDemo"
 SUITE_CAPSULE_KIND = "egmOfflineOmarchyDemoSuite"
+JOINT_CAPSULE_KIND = "egmOfflineOmarchyJointPaper"
 CAPSULE_LIMIT = 5 * 1024 * 1024
 DECODED_LIMIT = 3 * 1024 * 1024
 # Slot name, old guarded-run manifest path, private runtime basename, byte ceiling.
@@ -66,6 +81,29 @@ BUILD_SLOTS = tuple(
 MEMBER_LIMITS = tuple((slot, limit) for slot, _, _, _, limit in BUILD_SLOTS) + tuple(
     (name, length) for name, length, _ in FIXTURES)
 SUITE_MEMBER_LIMITS = MEMBER_LIMITS + tuple((name, length) for name, length, _ in EXPLORER_FIXTURES[1:])
+JOINT_MEMBER_LIMITS = tuple((slot, limit) for slot, _, _, _, limit in BUILD_SLOTS) + tuple(
+    (name, length) for name, length, _ in JOINT_FIXTURES)
+
+
+class CapsuleProfile(Enum):
+    PACED = CAPSULE_KIND
+    SUITE = SUITE_CAPSULE_KIND
+    JOINT = JOINT_CAPSULE_KIND
+
+
+def capsule_layout(*, suite=False, profile=None):
+    # Legacy callers may still request the original two layouts using suite.
+    # An explicitly supplied profile must be one unambiguous closed layout.
+    if type(suite) is not bool or (profile is not None and (suite or type(profile) is not CapsuleProfile)):
+        raise ValueError("unexpected portable capsule profile")
+    if profile is None:
+        profile = CapsuleProfile.SUITE if suite else CapsuleProfile.PACED
+    layouts = {
+        CapsuleProfile.PACED: (FIXTURES, MEMBER_LIMITS),
+        CapsuleProfile.SUITE: (SUITE_FIXTURES, SUITE_MEMBER_LIMITS),
+        CapsuleProfile.JOINT: (JOINT_FIXTURES, JOINT_MEMBER_LIMITS),
+    }
+    return profile, *layouts[profile]
 
 
 
@@ -493,6 +531,159 @@ def run_explorer(gtk, build_paths, root, work, env, check):
     return present_explorer(build_paths["Egm.Omarchy.Preview"], paths, frames, gtk, work, env, check)
 
 
+def capture_joint(replay, root, work, env, check):
+    captures = []
+    raw_tape = None
+    for name, size, pin in JOINT_FIXTURES:
+        check()
+        data = read_bounded(root/"fixtures"/name, size)
+        if len(data) != size or sha256(data) != pin:
+            raise ValueError("independently pinned joint fixture did not match")
+        target = work/name
+        target.write_bytes(data)
+        captures.append(target)
+        if raw_tape is None:
+            raw_tape = data.splitlines()
+    q, s, p, r = captures
+    age = ["--max-quote-age-ms", "250"]
+    phases = (
+        ("native.frames", ["snapshot-pipe", q, "--scenario", s, "--policy", p, *age], *JOINT_WIRE, JOINT_PIPE_DIAGNOSTIC),
+        ("native-quotes.json", ["recorded-quote-receipt", q, *age], 2903,
+         "4a4419b47c39a326be597bc1549f073593812cdbbcb23dfe04888a22292e108c", b""),
+        ("native-quote-clock.json", ["recorded-quote-clock", q, *age], 3348,
+         "6f8b8c27ae81f288c491907b571e6e332631931f2ef53c7f1feb8cd2d3302e28", b""),
+        ("joint.json", ["synthetic-joint-same-run-paper", q, s, p, r], *JOINT_REPORT, b""),
+    )
+    paths, payloads = [], []
+    for name, args, size, pin, diag in phases:
+        data = fixed_capture("dotnet", replay, args, work, env, check, size, pin, diag, sha256)
+        dest = work/name
+        dest.write_bytes(data)
+        paths.append(dest)
+        payloads.append(data)
+
+    stream, qproof, clock, advisory = payloads
+    frames = []
+    for revision in range(5):
+        n = int.from_bytes(stream[:4], "big")
+        if not 0 < n <= 2048 or len(stream) < n+4:
+            raise ValueError("bounded joint native framing did not match")
+        body, stream = stream[:n+4], stream[n+4:]
+        frame = json.loads(body[4:])
+        v = frame["snapshot"]
+        if (v["runId"], v["epoch"], v["revision"], v["state"]["complete"]) != (JOINT_RUN, EPOCH, revision, revision == 4):
+            raise ValueError("different joint native identity")
+        frames.append((body, frame))
+    artifact = json.loads(advisory)
+    quote_rows, clock_rows = (json.loads(doc)["rows"] for doc in (qproof, clock))
+    if stream or artifact["final"] != frames[4][1] or len(artifact["candidates"]) != len(JOINT_LINES):
+        raise ValueError("joint proof did not use the exact complete native stream")
+    for i, (row, line) in enumerate(zip(artifact["candidates"], JOINT_LINES, strict=True)):
+        quote = row["input"]["quote"]
+        if (row["prior"] != frames[i][1] or row["after"] != frames[i+1][1] or
+                frames[i+1][1]["snapshot"]["state"]["lastAction"]["line"] != line or
+                quote_rows[line-1]["result"] != "ready" or clock_rows[line-1]["line"] != line or
+                quote["line"] != line or quote["lineSha256"] != sha256(raw_tape[line-1])):
+            raise ValueError("joint quote and forecast evidence do not bind this exact native action")
+    return paths, frames
+
+
+def observe_joint(io, first, spare, frames):
+    deadline, offset, version = time.monotonic()+PHASE_LIMIT, 0, 0
+
+    def verify(stage, frame, count, status, end=None):
+        nonlocal offset, version
+        limit = 20*1024
+
+        def ready():
+            newline = io.output.find(b"\n", offset)
+            if newline >= offset+limit or len(io.output)-offset > limit and newline < 0:
+                raise ValueError("joint observation exceeds the bounded row size")
+            return newline >= 0 or io.done()
+
+        io.wait_until(ready, deadline)
+        stop = io.output.find(b"\n", offset)
+        if stop < 0:
+            raise ValueError("joint observer stopped before the expected acknowledgment")
+        row = json.loads(io.output[offset:stop])
+        value, plan = row["value"], row["plan"]
+        cursor = dict(status=status, runId=None, epoch=None, revision=None, snapshotSha256=None)
+        state = None
+        if frame is not None:
+            revision = frame["snapshot"]["revision"]
+            cursor.update(runId=JOINT_RUN, epoch=EPOCH, revision=revision, snapshotSha256=frame["snapshotSha256"])
+            state = frame["snapshot"]["state"]
+        v = value["projection"]
+        if (row["stage"] != stage or value["version"] != version or value["frames"] != count or
+                value.get("endReason") != end or v.get("state") != state or
+                any(x["selectedRunId"] != JOINT_RUN or x["cursor"] != cursor for x in (v, plan)) or
+                plan["schemaVersion"] != 1 or plan["kind"] != "omarchyNativeWindowPlan" or
+                plan["controlsAvailable"] is not False or tuple(w["role"] for w in plan["initialWindows"]) != ROLES):
+            raise ValueError("joint observer did not confirm the exact read-only cursor")
+        explorer, paper, detail, live = plan["initialWindows"]
+        if (any("recordedQuotes" in w for w in (paper,detail,live)) or
+            any("recordedForecast" in w or "recordedNativeRule" in w for w in (explorer,paper,live))):
+            raise ValueError("joint observer exposed evidence in the wrong role")
+        if stage == "update" and cursor["revision"] in (1,2,3):
+            cut = JOINT_LINES[cursor["revision"]-1]
+            plot = explorer["recordedQuotes"]
+            bars = detail["recordedForecast"]["rows"]
+            rule = detail["recordedNativeRule"].get("percent")
+            if (plot["lastLine"] != cut or len(plot["rows"]) != cut or len(plot["quoteClock"]["rows"]) != cut or
+                    rule != {2:0,3:100,7:None}[cut] or len(bars) != (0 if cut == 3 else 3)):
+                raise ValueError("joint observer projected mismatched chart or advisory evidence")
+        elif "recordedQuotes" in explorer or "recordedForecast" in detail or "recordedNativeRule" in detail:
+            raise ValueError("stale or terminal joint evidence was not cleared")
+        offset, version = stop+1, version+1
+
+    verify("initial", None, 0, "noSnapshot")
+    for count,(wire,frame) in enumerate(frames,1):
+        if not send(io,first,wire,deadline):
+            raise ValueError("joint observer did not receive the pinned frame")
+        verify("update",frame,count,"validatedSnapshot")
+    first.close()
+    spare.close()
+    verify("end",frame,len(frames),"staleLastKnown","endOfStream")
+    verify("armed",frame,0,"staleLastKnown")
+    verify("end",frame,0,"staleLastKnown","endOfStream")
+    io.wait_until(io.done,deadline)
+    if io.child.returncode or io.errors or offset != len(io.output):
+        raise ValueError("joint observer did not complete cleanly")
+    return bytes(io.output)
+
+
+def present_joint(preview, work, env, check, paths, frames, gui):
+    with ExitStack() as owned:
+        def pipe():
+            r,w = os.pipe()
+            rp = owned.enter_context(os.fdopen(r,"rb",buffering=0))
+            wp = owned.enter_context(os.fdopen(w,"wb",buffering=0))
+            if min(r,w) < 3:
+                raise ValueError("the launcher needs ordinary stdin, stdout and stderr descriptors")
+            os.set_blocking(w,False)
+            return rp,wp
+        a,first = pipe()
+        b,spare = pipe()
+        descriptors = (a.fileno(),b.fileno())
+        mode = "--gtk-joint-paper" if gui else "--native-joint-paper-plan"
+        argv = ["dotnet",preview,mode,*map(str,descriptors),*paths]
+        with owned_child(argv,work,env,check,8192 if gui else 144*1024,descriptors) as io:
+            a.close()
+            b.close()
+            if gui:
+                code, diagnostic = play(io,first,spare,frames)
+                return code if code >= 0 else 128-code,b"",diagnostic
+            return 0,observe_joint(io,first,spare,frames),b""
+
+
+
+def run_joint(gtk, build_paths, root, work, env, check):
+    if not sys.platform.startswith("linux"):
+        raise ValueError("joint preview requires local Linux")
+    paths, frames = capture_joint(build_paths["Egm.Replay"], root, work, env, check)
+    return present_joint(build_paths["Egm.Omarchy.Preview"], work, env, check, paths, frames, gtk)
+
+
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -546,10 +737,9 @@ def unique_object(pairs):
     return row
 
 
-def read_capsule(path, expected_capsule, expected_build, check, *, suite=False):
-    kind = SUITE_CAPSULE_KIND if suite else CAPSULE_KIND
-    limits = SUITE_MEMBER_LIMITS if suite else MEMBER_LIMITS
-    fixtures = SUITE_FIXTURES if suite else FIXTURES
+def read_capsule(path, expected_capsule, expected_build, check, *, suite=False, profile=None):
+    profile, fixtures, limits = capsule_layout(suite=suite, profile=profile)
+    kind = profile.value
     if not hex_pin(expected_capsule) or not hex_pin(expected_build):
         raise ValueError("supply the independently retained capsule and tested build SHA-256 values")
     raw = read_bounded(path, CAPSULE_LIMIT)
@@ -593,19 +783,24 @@ def read_capsule(path, expected_capsule, expected_build, check, *, suite=False):
     return contents
 
 
-def materialize_capsule(root, contents, *, suite=False):
+def materialize_capsule(root, contents, *, suite=False, profile=None):
+    _, fixtures, _ = capsule_layout(suite=suite, profile=profile)
     for _, _, app, _, _ in BUILD_SLOTS:
         (root / app).mkdir(mode=0o700, exist_ok=True)
     for slot, _, app, name, _ in BUILD_SLOTS:
         (root / app / name).write_bytes(contents[slot])
     (root / "fixtures").mkdir(mode=0o700)
-    for name, _, _ in (SUITE_FIXTURES if suite else FIXTURES):
+    for name, _, _ in fixtures:
         (root / "fixtures" / name).write_bytes(contents[name])
     return {app: root / app / f"{app}.dll" for _, _, app, _, _ in BUILD_SLOTS}
 
 
 def open_capsule(args):
-    suite = getattr(args, "operation", "open") == "open-suite"
+    profile, work_name = {
+        "open": (CapsuleProfile.PACED, "egm-omarchy-paced-capsule"),
+        "open-suite": (CapsuleProfile.SUITE, "egm-omarchy-suite-capsule"),
+        "open-joint": (CapsuleProfile.JOINT, "egm-omarchy-joint-capsule"),
+    }[args.operation]
     # The host and native library environment still belong to the trusted recipient.
     # Do not let ambient managed startup hooks/dependency overlays extend the pinned assemblies.
     inherited = {k: v for k, v in os.environ.items()
@@ -615,14 +810,16 @@ def open_capsule(args):
     try:
         with cancellation() as check:
             try:
-                contents = read_capsule(args.capsule, args.capsule_sha256, args.build_sha256, check, suite=suite)
+                contents = read_capsule(args.capsule, args.capsule_sha256, args.build_sha256, check, profile=profile)
                 with tempfile.TemporaryDirectory(prefix="egm-omarchy-capsule-") as private:
                     stage = Path(private)
-                    work = stage / ("egm-omarchy-suite-capsule" if suite else "egm-omarchy-paced-capsule")
+                    work = stage / work_name
                     work.mkdir(mode=0o700)
-                    build = materialize_capsule(work, contents, suite=suite)
-                    if suite and args.demo == "explorer":
+                    build = materialize_capsule(work, contents, profile=profile)
+                    if profile is CapsuleProfile.SUITE and args.demo == "explorer":
                         code, output, diagnostics = run_explorer(args.gtk, build, work, work, env, check)
+                    elif profile is CapsuleProfile.JOINT:
+                        code, output, diagnostics = run_joint(args.gtk, build, work, work, env, check)
                     else:
                         code, output, diagnostics = run(args.gtk, build, work, work, env, read_bounded, sha256, check)
                 check()
@@ -636,7 +833,9 @@ def open_capsule(args):
                 return code
             except (OSError, ValueError, KeyError, TypeError, RecursionError, subprocess.TimeoutExpired) as error:
                 try:
-                    message = f"Portable Omarchy demo refused: {error}\n".encode("utf-8", errors="replace")
+                    message = (b"Portable Omarchy joint demo refused: could not verify or present the sealed capsule.\n"
+                               if profile is CapsuleProfile.JOINT else
+                               f"Portable Omarchy demo refused: {error}\n".encode("utf-8", errors="replace"))
                     emit(sys.stderr.fileno(), message, check)
                 except (OSError, ValueError):
                     pass
@@ -652,7 +851,8 @@ def capsule_cli():
     view = sub.add_parser("open", help="verify and open a portable demo capsule")
     suite = sub.add_parser("open-suite", help="verify a complete portable suite and open one explicitly selected demo")
     suite.add_argument("demo", choices=("paced", "explorer"))
-    for command in (view, suite):
+    joint = sub.add_parser("open-joint", allow_abbrev=False, help="verify and open the combined Explorer and Detail paper demo")
+    for command in (view, suite, joint):
         command.add_argument("capsule", type=Path)
         command.add_argument("capsule_sha256", help="independently retained hash of the complete capsule")
         command.add_argument("build_sha256", help="independently retained hash of the exact tested build manifest")
