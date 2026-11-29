@@ -273,6 +273,8 @@ The [synthetic paper allowance rehearsal](egm/synthetic-paper-match.md) drives a
 
 The [native synthetic Pause and Drain rehearsal](egm/synthetic-paper-controls.md) shows how the actual paper simulator blocks entries, keeps reservations until cancellation is confirmed, and still permits reducing sells. It exposes no real controls.
 
+The [synthetic Flatten rehearsal](egm/synthetic-flatten-evidence.md) proves that a preview alone does not submit an exit and that exact fresh confirmation gates a separate native paper fixture. It is a separate offline executable, not a UI or brokerage control.
+
 The [synthetic paper fence](egm/synthetic-fenced-paper.md) checks the exact committed generation and native predecessor before one real paper resume step, leaving an indeterminate record on interruption rather than automatically retrying. It is a cooperative local fixture, not distributed or live recovery.
 
 ### Open a saved paper session

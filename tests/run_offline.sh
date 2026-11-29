@@ -37,6 +37,7 @@ python3 --version > "$dest/python-version.txt"
 d="$dest/reports"
 exe=src/Egm.Replay/Egm.Replay.csproj
 quality_project=src/Egm.ForecastQuality/Egm.ForecastQuality.csproj
+flatten_project=src/Egm.FlattenEvidence/Egm.FlattenEvidence.csproj
 preview_project=src/Egm.Omarchy.Preview/Egm.Omarchy.Preview.csproj
 suite=(
     verify_quotes verify_replay_technical verify_paper verify_cash_report verify_ledger verify_execution_amendments verify_protective_exit verify_linked_exit_history verify_replacement_history verify_submission_history verify_risk_rehearsal verify_risk_exposure_audit verify_account_reservation verify_account_equity verify_account_continuity verify_reservation_preflight verify_marked_opening verify_portfolio_exposure verify_portfolio_scenario_cap
@@ -45,7 +46,7 @@ suite=(
     verify_capture_readiness verify_reconnect
     verify_snapshot_bridge
     verify_incremental_engine verify_retained_handoff verify_retained_artifact
-    verify_engine_checkpoint verify_exact_age_restart verify_checkpoint_timing verify_partial_fill_loss verify_synthetic_fenced_paper verify_synthetic_paper_controls verify_synthetic_paper_match verify_synthetic_shared_budget verify_paper_operational_envelope
+    verify_engine_checkpoint verify_exact_age_restart verify_checkpoint_timing verify_partial_fill_loss verify_synthetic_fenced_paper verify_synthetic_paper_controls verify_synthetic_flatten_evidence verify_synthetic_paper_match verify_synthetic_shared_budget verify_paper_operational_envelope
     verify_dot_publication_crash
     verify_portable_checkpoint
     verify_omarchy_preview
@@ -105,6 +106,14 @@ dotnet build "$quality_project" --configuration Release --no-restore --artifacts
     --warnaserror -m:1 -nr:false -p:UseSharedCompilation=false -p:BuildProjectReferences=false | tee "$dest/quality-build.log"
 quality="$dest/build/bin/Egm.ForecastQuality/release/Egm.ForecastQuality.dll"
 cmp -- "$dll" "$(dirname -- "$quality")/Egm.Replay.dll"
+
+# The closed control rehearsal is not a normal Replay mode or a portable member.
+dotnet restore "$flatten_project" --artifacts-path "$dest/build" --configfile "$dest/NuGet.Config" \
+    --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/flatten-restore.log"
+dotnet build "$flatten_project" --configuration Release --no-restore --artifacts-path "$dest/build" \
+    --warnaserror -m:1 -nr:false -p:UseSharedCompilation=false -p:BuildProjectReferences=false | tee "$dest/flatten-build.log"
+flatten="$dest/build/bin/Egm.FlattenEvidence/release/Egm.FlattenEvidence.dll"
+cmp -- "$dll" "$(dirname -- "$flatten")/Egm.Replay.dll"
 dotnet restore "$preview_project" --artifacts-path "$dest/preview-build" --configfile "$dest/NuGet.Config" \
     --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/preview-restore.log"
 dotnet build "$preview_project" --configuration Release --no-restore --artifacts-path "$dest/preview-build" \
@@ -167,6 +176,7 @@ for tester in "${suite[@]}"; do
         verify_partial_fill_loss) python3 "tests/$tester.py" "$dll" "$d";;
         verify_synthetic_fenced_paper) python3 "tests/$tester.py" "$dll" "$d/synthetic-fenced-paper.jsonl";;
         verify_synthetic_paper_controls) python3 "tests/$tester.py" "$dll" "$d/synthetic-paper-controls.json";;
+        verify_synthetic_flatten_evidence) python3 "tests/$tester.py" "$flatten" "$dll" "$d/synthetic-flatten-evidence.json";;
         verify_synthetic_paper_match) python3 "tests/$tester.py" "$dll" "$d/synthetic-paper-match.json";;
         verify_synthetic_shared_budget) python3 "tests/$tester.py" "$dll" "$d/synthetic-shared-budget.json";;
         verify_paper_operational_envelope) python3 "tests/$tester.py" "$(dirname -- "$dll")" "$d/paper-operational-envelope.json";;
