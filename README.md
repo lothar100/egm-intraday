@@ -432,3 +432,5 @@ On Omarchy, optionally add the same preview to your application menu with the [p
 In manual review, start with the [plain recorded paper decision and system-themed chart](egm/omarchy-joint-paper.md#read-the-decision-before-looking-at-the-percentages).
 
 When present, the preview also [matches the staged Omarchy chart and bar palette](egm/omarchy-joint-paper.md#match-the-active-omarchy-colors-when-they-are-available), without changing your theme.
+
+[Watch an hour of synthetic paper playback](egm/omarchy-paper-hour.md) with Pause, Resume and Restart on Omarchy.

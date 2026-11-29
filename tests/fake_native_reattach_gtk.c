@@ -37,12 +37,12 @@ struct window {
     callback destroy;
     unsigned writes, presents, menus;
     int open;
-    struct menu menu[8];
+    struct menu menu[10];
 #ifdef EXPLORER_HISTORY
     void *area, *draw_context;
     draw_cb draw;
     unsigned area_packed, queued, dots, lines, cairo_paints;
-    double positions[64][2];
+    double positions[128][2];
 #ifdef THEME_PROBE
     double palette[8][3];
     unsigned colors;
@@ -247,8 +247,9 @@ static void verify_stream_layout(const struct window *x)
     }
     const char *review = "Recorded Joint review · read only";
     int historical = !strncmp(x->body,review,strlen(review));
+    int hourly = strstr(x->summary,"SYNTHETIC PAPER TEST")!=NULL;
     const char *heading = historical ? review : "Offline synthetic paper\n";
-    if (strncmp(x->summary, heading, strlen(heading)) || strlen(x->summary) > (historical ? 512u : 140u) ||
+    if (strncmp(x->summary, heading, strlen(heading)) || strlen(x->summary) > (historical || hourly ? 512u : 140u) ||
         strstr(x->summary, "Selected run:") || strstr(x->summary, "held ") ||
         !strstr(x->body, "Selected run:")) abort();
 }
@@ -515,7 +516,7 @@ void cairo_arc(void *c, double x, double y, double r, double first, double last)
 {
     struct window *s=cairo(c);
     (void)r; (void)first; (void)last;
-    if (s->dots >= 64 || x < 12 || x > 288 || y < 12 || y > 168) abort();
+    if (s->dots >= sizeof s->positions/sizeof *s->positions || x < 12 || x > 288 || y < 12 || y > 168) abort();
     s->positions[s->dots][0]=x;
     s->positions[s->dots++][1]=y;
 }

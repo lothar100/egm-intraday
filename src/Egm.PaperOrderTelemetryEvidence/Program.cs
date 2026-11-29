@@ -2,6 +2,13 @@ using System.Text.Json;
 using Egm.Replay;
 using Egm.Snapshot;
 
+if (args is ["capture-synthetic-paper-hour"])
+{
+    try { using var sink = Console.OpenStandardOutput(); PaperHour.Write(sink); return 0; }
+    catch (Exception e) when (e is InvalidDataException or JsonException or IOException or ArgumentException or OverflowException)
+    { Console.Error.WriteLine("Sealed synthetic paper hour could not verify complete native evidence."); return 1; }
+}
+
 if (args is ["capture-sequenced-control", ..])
 {
     if (args is not [_, "pause" or "drain", _, _, _])

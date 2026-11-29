@@ -33,21 +33,9 @@ internal sealed record OmarchyPalette(bool Dark, GtkQuoteColor Background, GtkQu
         if (string.IsNullOrEmpty(home) || !Path.IsPathFullyQualified(home) || home == "/" ||
             home.IndexOf('\0') >= 0 || home.Split('/').Any(p => p is "." or ".."))
             return null;
-        var path = home.Split('/', StringSplitOptions.RemoveEmptyEntries)
-            .Concat(new[] { ".local", "state", "omarchy", "current", "theme", "colors.toml" }).ToArray();
         try
         {
-            using var first = Anchor(path);
-            var a = Identity(first);
-            if ((a.Mode & 0xf000) != 0x8000 || a.Links != 1 || a.Length is < 1 or > Limit)
-                return null;
-            using var opened = Open(AtCwd, $"/proc/self/fd/{Number(first)}", Nonblock | CloseOnExec);
-            if (Identity(opened) != a) return null;
-            using var data = new FileStream(opened, FileAccess.Read);
-            var bytes = new byte[checked((int)a.Length)];
-            data.ReadExactly(bytes);
-            using var fresh = Anchor(path);
-            if (data.ReadByte() != -1 || Identity(opened) != a || Identity(fresh) != a) return null;
+            var bytes = ReadStableRegular(home.TrimEnd('/') + "/.local/state/omarchy/current/theme/colors.toml", Limit);
             return Parse(new UTF8Encoding(false, true).GetString(bytes));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or
@@ -55,6 +43,28 @@ internal sealed record OmarchyPalette(bool Dark, GtkQuoteColor Background, GtkQu
         {
             return null;
         }
+    }
+
+    internal static byte[] ReadStableRegular(string path, int limit)
+    {
+        if (!OperatingSystem.IsLinux() || RuntimeInformation.ProcessArchitecture != Architecture.X64 ||
+            !Path.IsPathFullyQualified(path) || path == "/" || path.IndexOf('\0') >= 0 ||
+            path.Split('/').Any(p => p is "." or ".."))
+            throw new IOException("Expected an ordinary local absolute file.");
+        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        using var first = Anchor(parts);
+        var a = Identity(first);
+        if ((a.Mode & 0xf000) != 0x8000 || a.Links != 1 || a.Length < 1 || a.Length > (ulong)limit)
+            throw new IOException("Not a bounded regular local file.");
+        using var opened = Open(AtCwd, $"/proc/self/fd/{Number(first)}", Nonblock | CloseOnExec);
+        if (Identity(opened) != a) throw new IOException("Local file changed before capture.");
+        using var data = new FileStream(opened, FileAccess.Read);
+        var bytes = new byte[checked((int)a.Length)];
+        data.ReadExactly(bytes);
+        using var fresh = Anchor(parts);
+        if (data.ReadByte() != -1 || Identity(opened) != a || Identity(fresh) != a)
+            throw new IOException("Local file changed during capture.");
+        return bytes;
     }
 
     private static OmarchyPalette? Parse(string raw)

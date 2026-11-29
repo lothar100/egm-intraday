@@ -13,11 +13,20 @@ import subprocess
 import sys
 
 ID="egm-paper-review"
+HOUR_ID="egm-paper-test-hour"
 THIS=Path(__file__).resolve()
 PIN=re.compile(r"[0-9a-f]{64}\n\Z")
 MARKER=re.compile(r"PASS: ([1-9][0-9]{0,2}) synthetic suites; no real-market, brokerage, service or desktop verification\.\n\Z")
 SECTION=re.compile(r"^== (verify_[a-z0-9_]+) ==$",re.M)
 TERMINAL="Focused native evidence: pinned exact recipes, true SDK-less reuse, scoped preflight, bounded delivery."
+# Complete manual-review roster pins from the actual four preceding published
+# offline generations. Nothing inferred from a supplied older manifest.
+MANUAL_ROSTERS={
+    140:"9f211ad97fd28ae6af33c1f131037994281035b4733e538ab64b45d829038772",
+    141:"b6a359dba443eaf50f1ebd29bfa84ba05fa5a1f2d779f82b1ef9c37b8699f5ae",
+    142:"03d6723372625935c63847c0831c8bda80600595de346acc301b61f98f745974",
+    143:"7fa62e8248424fa33f32c6dd72ac490b951d75cdd19bacf2f45e9dc9a5ac45e3",
+}
 ERROR="EGM paper launcher refused"
 UID=os.getuid()
 
@@ -52,10 +61,7 @@ def read(p,limit,private=False,*,dir_fd=None):
     return payload
 
 
-def require_tested(checkout,evidence,saved_pin):
-    raw=read(saved_pin,65).decode("ascii")
-    need(PIN.fullmatch(raw),"Saved build pin must contain a single lowercase SHA-256 and newline.")
-    pin=raw[:-1]
+def require_transcript(checkout,evidence,*,hour=False):
     complete=MARKER.fullmatch(read(evidence/"PASS",160).decode("ascii"))
     need(complete,"Evidence has no complete offline PASS marker.")
     runner=read(checkout/"tests/run_offline.sh",80<<10).decode("utf-8")
@@ -63,13 +69,20 @@ def require_tested(checkout,evidence,saved_pin):
     expected=match.group(1).split() if match else []
     names=read(evidence/"suites.log",512<<10).decode("utf-8")
     markers=list(SECTION.finditer(names)); listed=[m[1] for m in markers]
-    # Permit the previously tested checkout, before this launcher-specific suite was added.
-    prior=[n for n in expected if n!="verify_omarchy_paper_launcher"]
+    roster=hashlib.sha256(("\n".join(listed)+"\n").encode("ascii")).hexdigest()
+    old_manual=not hour and MANUAL_ROSTERS.get(len(listed))==roster
     need(expected and expected[-1]=="verify_offline_focus" and len(expected)==len(set(expected)) and
-         (listed==expected or listed==prior) and int(complete[1])==len(listed) and names[markers[-1].end():].strip()==TERMINAL and
+         (listed==expected or old_manual) and int(complete[1])==len(listed) and names[markers[-1].end():].strip()==TERMINAL and
          all(names[m.end():markers[i+1].start() if i+1<len(markers) else len(names)].strip()
              for i,m in enumerate(markers)),"Offline suite transcript is missing, truncated, duplicated, or from another guard.")
-    need(hashlib.sha256(read(evidence/"demo-build.sha256",4096)).hexdigest()==pin,
+
+
+def require_tested(checkout,evidence,saved_pin,*,hour=False):
+    raw=read(saved_pin,65).decode("ascii")
+    need(PIN.fullmatch(raw),"Saved build pin must contain a single lowercase SHA-256 and newline.")
+    pin=raw[:-1]
+    require_transcript(checkout,evidence,hour=hour)
+    need(hashlib.sha256(read(evidence/("paper-hour-build.sha256" if hour else "demo-build.sha256"),4096)).hexdigest()==pin,
          "The independently saved build pin does not match the offline build manifest.")
     return pin
 
@@ -140,11 +153,14 @@ def desktop_arg(path):
     return '"'+s.replace("\\","\\\\")+'"'
 
 
-def desktop(py,config):
-    return ("[Desktop Entry]\nType=Application\nName=EGM Paper Review\n"
-            "Comment=Open the four read-only synthetic paper review windows\n"
+def desktop(py,config,*,hour=False):
+    title="EGM Paper Test Hour" if hour else "EGM Paper Review"
+    comment="Watch a one-hour recorded synthetic paper session" if hour else "Open the four read-only synthetic paper review windows"
+    cmd=" launch-hour " if hour else " launch "
+    return ("[Desktop Entry]\nType=Application\nName="+title+"\n"
+            "Comment="+comment+"\n"
             "Terminal=false\nCategories=Utility;\nExec="+desktop_arg(py)+" -I -B "+desktop_arg(THIS)
-            +" launch "+desktop_arg(config)+"\n").encode("utf-8")
+            +cmd+desktop_arg(config)+"\n").encode("utf-8")
 
 
 def compatibility(where,name,expected,mode):
@@ -170,17 +186,19 @@ def publish(where,name,raw,mode):
     os.fsync(fd);stable(path,fd)
 
 
-def install(checkout,evidence,saved_pin,dotnet):
+def install(checkout,evidence,saved_pin,dotnet,*,hour=False):
     parts=valid_paths(checkout,evidence,saved_pin,dotnet)
-    require_tested(*parts[:3])
+    require_tested(*parts[:3],hour=hour)
+    if hour:canonical(parts[0]/"ops/omarchy_paper_hour.py","file")
     _,config,data,_=home_and_xdg()
-    cfg_folder=config/ID;desktop_folder=data/"applications"
+    name=HOUR_ID if hour else ID
+    cfg_folder=config/name;desktop_folder=data/"applications"
     clean_destinations(cfg_folder,desktop_folder)
-    cfg=cfg_folder/"launch.json";target=desktop_folder/(ID+".desktop")
+    cfg=cfg_folder/"launch.json";target=desktop_folder/(name+".desktop")
     py=Path(sys.executable).resolve(strict=True)
     conf=(json.dumps(dict(zip(("checkout","evidence","pin","dotnet"),map(str,parts))),
           ensure_ascii=True,separators=(",",":"))+"\n").encode("ascii")
-    blob=desktop(py,cfg)
+    blob=desktop(py,cfg,hour=hour)
     with tree_dir(cfg_folder,True) as c, tree_dir(desktop_folder,True) as t:
         need((os.fstat(c[1]).st_dev,os.fstat(c[1]).st_ino)!=(os.fstat(t[1]).st_dev,os.fstat(t[1]).st_ino),
              "Config and desktop directories must be separate.")
@@ -189,7 +207,8 @@ def install(checkout,evidence,saved_pin,dotnet):
         if not a:publish(c,cfg.name,conf,0o600)
         stable(*c);stable(*t)
         if not b:publish(t,target.name,blob,0o644)
-    print(f"EGM Paper Review is available in your launcher. Desktop entry: {target}")
+    title="EGM Paper Test Hour" if hour else "EGM Paper Review"
+    print(f"{title} is available in your launcher. Desktop entry: {target}")
     return 0
 
 
@@ -234,8 +253,8 @@ def session(dotnet,home,config_root):
     return env
 
 
-def log_stream(state):
-    p=state/ID
+def log_stream(state,*,hour=False):
+    p=state/(HOUR_ID if hour else ID)
     clean_destinations(p)
     with tree_dir(p,True) as where:
         path,parent=where
@@ -251,9 +270,9 @@ def log_stream(state):
             raise
 
 
-def launch(config):
+def launch(config,*,hour=False):
     home,config_root,_,state=home_and_xdg()
-    with log_stream(state) as log:
+    with log_stream(state,hour=hour) as log:
         child=None; first_signal=None
         def forward(sig,_):
             nonlocal first_signal
@@ -267,9 +286,13 @@ def launch(config):
             return rc
         try:
             c,e,s,d=config_args(config)
-            pin=require_tested(c,e,s)
+            pin=require_tested(c,e,s,hour=hour)
             env=session(d,home,config_root)
-            argv=[sys.executable,"-E","-s","-B",str(c/"ops/omarchy_joint_paper.py"),str(e),pin,"--review","--gtk"]
+            if hour:
+                route=canonical(c/"ops/omarchy_paper_hour.py","file")
+                argv=[sys.executable,"-E","-s","-B",str(route),str(e),pin,"--gtk"]
+            else:
+                argv=[sys.executable,"-E","-s","-B",str(c/"ops/omarchy_joint_paper.py"),str(e),pin,"--review","--gtk"]
             if first_signal:return status(128+first_signal)
             child=subprocess.Popen(argv,cwd=c,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=log)
             if first_signal:forward(first_signal,None)
@@ -289,13 +312,15 @@ def main():
     s=p.add_subparsers(dest="command",required=True)
     i=s.add_parser("install",allow_abbrev=False)
     for x in ("checkout","evidence","saved-pin","dotnet"):i.add_argument("--"+x,type=Path,required=True)
-    s.add_parser("launch",allow_abbrev=False).add_argument("config",type=Path)
+    i.add_argument("--hour",action="store_true",help="install separate EGM Paper Test Hour launcher; leave manual review unchanged")
+    for command in ("launch","launch-hour"):
+        s.add_parser(command,allow_abbrev=False).add_argument("config",type=Path)
     a=p.parse_args()
     try:
-        if a.command=="install":return install(a.checkout,a.evidence,a.saved_pin,a.dotnet)
-        return launch(a.config)
+        if a.command=="install":return install(a.checkout,a.evidence,a.saved_pin,a.dotnet,hour=a.hour)
+        return launch(a.config,hour=a.command=="launch-hour")
     except (OSError,ValueError,TypeError) as e:
-        print(f"{ERROR}: {e}",file=sys.stderr);return 2 if a.command=="launch" else 1
+        print(f"{ERROR}: {e}",file=sys.stderr);return 2 if a.command!="install" else 1
 
 
 if __name__=="__main__":

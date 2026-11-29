@@ -97,6 +97,9 @@ internal static partial class GtkDesktop
         return Run(archive[0].InitialWindows, null, historicalReview: archive);
     }
 
+    internal static int RunPaperHour(PaperHourMode hour) =>
+        Run(hour.View(new HourPlayback()).InitialWindows, null, hour: hour);
+
     internal static int RunPaperOrderTelemetry(PaperOrderTelemetry telemetry, INativeFeed feed) =>
         Run(telemetry.Build(feed.Latest).InitialWindows, feed, paperTelemetry: telemetry);
 
@@ -109,7 +112,7 @@ internal static partial class GtkDesktop
         RecordedUnitCapSection? recordedRule = null, CurrentStreamAdvisory? currentAdvisory = null,
         CurrentExplorerHistory? explorerHistory = null,
         Func<NativeFeedUpdate, NativeWindowPlan>? joint = null, PaperOrderTelemetry? paperTelemetry = null,
-        IReadOnlyList<NativeWindowPlan>? historicalReview = null)
+        IReadOnlyList<NativeWindowPlan>? historicalReview = null, PaperHourMode? hour = null)
     {
         if (!HasDisplayEnvironment())
         {
@@ -119,8 +122,8 @@ internal static partial class GtkDesktop
         bool scrollable = specs.Any(x => x.Scrollable);
         if (scrollable && feed is not null) throw new InvalidOperationException("Scrollable text is for static archives only.");
         bool review = historicalReview is not null;
-        bool changingChart = explorerHistory is not null || review;
-        bool changingAdvisory = currentAdvisory is not null || review;
+        bool changingChart = explorerHistory is not null || review || hour is not null;
+        bool changingAdvisory = currentAdvisory is not null || review || hour is not null;
         bool chart = changingChart || specs.Any(x => x.RecordedQuotes is not null);
         bool recordedBars = specs.Any(x => x.RecordedForecast is { Rows.Length: > 0 } ||
             x.RecordedNativeRule?.Percent is not null);
@@ -154,10 +157,27 @@ internal static partial class GtkDesktop
         long renderedVersion = 0;
         bool renderFailed = false;
         int chosenRevision = 0;
-        foreach (var spec in specs) Open(spec.Role);
+        var hourPlay = new HourPlayback();
         Timer? timer = null;
+        foreach (var spec in specs) Open(spec.Role);
         try
         {
+            if (hour is not null)
+            {
+                hourPlay.Restart(Stopwatch.GetTimestamp());
+                timer = _ =>
+                {
+                    try
+                    {
+                        if (hourPlay.Tick(Stopwatch.GetTimestamp()))
+                            PaintPlan(hour.View(hourPlay).InitialWindows);
+                    }
+                    catch (Exception) { FailProjection(); }
+                    if (renderFailed || hourPlay.Status=="Complete") { timerId=0;return 0; }
+                    return 1;
+                };
+                StartHourTimer();
+            }
             if (feed is not null || syntheticJev)
             {
                 var clock = Stopwatch.StartNew();
@@ -201,6 +221,35 @@ internal static partial class GtkDesktop
         if (!renderFailed) return 0;
         Console.Error.WriteLine("Native projection could not update safely; the local preview exited.");
         return 1;
+
+        void StartHourTimer()
+        {
+            if (timerId != 0) return;
+            timerId = g_timeout_add(100, timer!, 0);
+            if (timerId == 0) throw new InvalidOperationException("GTK could not start the synthetic playback timer.");
+        }
+
+        void HourControl(string command)
+        {
+            if (hour is null) return;
+            bool changed;
+            if (command == "Pause playback")
+            {
+                changed=hourPlay.Pause();
+                if (changed && timerId!=0) { g_source_remove(timerId);timerId=0; }
+            }
+            else if (command == "Resume playback")
+            {
+                changed=hourPlay.Resume(Stopwatch.GetTimestamp());
+                if (changed) StartHourTimer();
+            }
+            else
+            {
+                hourPlay.Restart(Stopwatch.GetTimestamp());
+                StartHourTimer();changed=true;
+            }
+            if(changed) PaintPlan(hour.View(hourPlay).InitialWindows);
+        }
 
         void RefreshFeed(bool force)
         {
@@ -345,6 +394,23 @@ internal static partial class GtkDesktop
                     if (latestOnMenu) RefreshFeed(force: true);
                 }));
             }
+            if (hour is not null)
+            {
+                nint controls = gtk_menu_item_new_with_label("Playback"), menuItems = gtk_menu_new();
+                if (controls==0 || menuItems==0) throw new InvalidOperationException("GTK could not create playback controls.");
+                gtk_menu_item_set_submenu(controls,menuItems);
+                gtk_menu_shell_append(bar,controls);
+                foreach (string command in new[] {"Pause playback","Resume playback","Restart session"})
+                {
+                    nint item=gtk_menu_item_new_with_label(command);
+                    if(item==0) throw new InvalidOperationException("GTK could not create a playback control.");
+                    gtk_menu_shell_append(menuItems,item);
+                    Bind(slot,item,"activate",()=>MenuOperation(()=>
+                    {
+                        if (windows.TryGetValue(role,out var current) && ReferenceEquals(current,slot)) HourControl(command);
+                    }));
+                }
+            }
             if (review)
             {
                 nint reviewRoot = gtk_menu_item_new_with_label("Recorded review");
@@ -463,7 +529,7 @@ internal static partial class GtkDesktop
                         {
                             if (renderFailed) return 0;
                             GtkRecordedQuotes.RequireHealthyContext(cairo);
-                            if (!review)
+                            if (!review && hour is null)
                                 RefreshFeed(force: false); // A live queued draw can precede the next periodic tick.
                         }
                         var plot = streamChart ? slot.StreamChart!.Plot : spec.RecordedQuotes;

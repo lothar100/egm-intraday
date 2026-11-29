@@ -93,6 +93,7 @@ suite=(
     verify_robinhood_quote_probe
     verify_robinhood_quote_pilot
     verify_omarchy_paper_launcher
+    verify_paper_hour
     verify_offline_focus
 )
 for source in tests/verify_*.py; do
@@ -215,6 +216,11 @@ preview="$dest/preview-build/bin/Egm.Omarchy.Preview/release/Egm.Omarchy.Preview
     sha256sum -- build/bin/Egm.Replay/release/{Egm.Replay.dll,Egm.Replay.deps.json,Egm.Replay.runtimeconfig.json,Egm.Snapshot.dll} \
         preview-build/bin/Egm.Omarchy.Preview/release/{Egm.Omarchy.Preview.dll,Egm.Omarchy.Preview.deps.json,Egm.Omarchy.Preview.runtimeconfig.json,Egm.Snapshot.dll}
 ) > "$dest/demo-build.sha256"
+(
+    cd -- "$dest"
+    sha256sum -- build/bin/Egm.PaperOrderTelemetryEvidence/release/{Egm.PaperOrderTelemetryEvidence.dll,Egm.PaperOrderTelemetryEvidence.deps.json,Egm.PaperOrderTelemetryEvidence.runtimeconfig.json,Egm.Replay.dll,Egm.Snapshot.dll} \
+        preview-build/bin/Egm.Omarchy.Preview/release/{Egm.Omarchy.Preview.dll,Egm.Omarchy.Preview.deps.json,Egm.Omarchy.Preview.runtimeconfig.json,Egm.Snapshot.dll}
+) > "$dest/paper-hour-build.sha256"
 python3 -I ops/offline_focus.py build-list "$dest/build" > "$dest/focus-build.sha256"
 quotes=fixtures/synthetic-quotes.jsonl
 paper=fixtures/synthetic-paper-scenario.json
@@ -336,6 +342,7 @@ for tester in "${suite[@]}"; do
         verify_robinhood_quote_probe) python3 "tests/$tester.py" "$d";;
         verify_robinhood_quote_pilot) python3 "tests/$tester.py" "$d";;
         verify_omarchy_paper_launcher) python3 "tests/$tester.py" "$dest" "$d/omarchy-paper-launcher.json";;
+        verify_paper_hour) python3 "tests/$tester.py" "$dest" "$d/paper-hour.json";;
         verify_offline_focus) python3 "tests/$tester.py" "$dest";;
         *) python3 "tests/$tester.py" "$dll";;
     esac

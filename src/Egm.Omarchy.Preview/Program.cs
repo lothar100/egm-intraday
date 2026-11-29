@@ -12,6 +12,9 @@ if (PaperOrderTelemetry.IsMode(args.FirstOrDefault()))
 if (OrderedAdvisoryPresentation.IsMode(args.FirstOrDefault()))
     return OrderedAdvisoryPresentation.Run(args);
 
+if (PaperHourMode.IsMode(args.FirstOrDefault()))
+    return PaperHourMode.Run(args);
+
 if (JointOperatorMode.IsMode(args.FirstOrDefault()))
     return JointOperatorMode.Run(args);
 
