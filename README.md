@@ -83,6 +83,8 @@ The [first milestone design](egm/offline-replay-and-access.md) covers quote repl
 
 The separate [synthetic marked-loss stop rehearsal](egm/synthetic-paper-marked-loss.md) shows the native entry stop at a quote or fill cut, even if quotes later recover. A pending buy can still fill before cancellation is confirmed, and reducing sells still use the native quote gate.
 
+The separate [synthetic holding-time stop](egm/synthetic-paper-holding-time.md) starts at the first native fill and demonstrates an observed deadline, pending cancellation and a later reducing order without relying on a wall clock.
+
 ### Rehearse a paper exposure limit
 
 The synthetic policy caps holdings plus the outstanding buy quantity at four units. Run the frozen example with the .NET 10 SDK:
