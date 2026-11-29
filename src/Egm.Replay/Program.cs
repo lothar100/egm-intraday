@@ -723,6 +723,30 @@ if (args.FirstOrDefault() == "synthetic-paired-block-omission" && args is not [_
     }
 }
 
+if (args.FirstOrDefault() == "strategy-cost-sensitivity" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var costStudy, var studySha256, var costPlan, var costPlanSha256])
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay strategy-cost-sensitivity <study.json> <study-sha256> <plan.json> <plan-sha256>");
+        return 2;
+    }
+    try
+    {
+        StrategyStudy.WriteCostSensitivity(costStudy, studySha256, costPlan, costPlanSha256, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException
+        or EntryPointNotFoundException or DllNotFoundException)
+    {
+        // Do not echo file paths or arbitrary fields from malformed input.
+        Console.Error.WriteLine(error is CostStudyRefusal
+            ? $"Synthetic cost sensitivity failed: {error.Message}"
+            : "Synthetic cost sensitivity failed: invalid study input or local I/O failure.");
+        return 1;
+    }
+}
+
 if (args is ["strategy-study", _] || args.FirstOrDefault() is "strategy-exit-audit" or "strategy-matched-report" or "strategy-selector-report")
 {
     var (projection, title, help) = args[0] switch

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "protocol": "synthetic-execution-cost-sensitivity-v1",
+  "studySha256": "37ced1429d668690857e8860eae6edba104c757155a92c98362e106ddef5fd55",
+  "referenceCaseId": "reference",
+  "cases": [
+    {
+      "id": "reference",
+      "feePerFillCents": 1,
+      "slippagePerFillCents": 1
+    },
+    {
+      "id": "fee-only",
+      "feePerFillCents": 2,
+      "slippagePerFillCents": 1
+    },
+    {
+      "id": "slipped",
+      "feePerFillCents": 1,
+      "slippagePerFillCents": 2
+    },
+    {
+      "id": "zero-cost",
+      "feePerFillCents": 0,
+      "slippagePerFillCents": 0
+    }
+  ]
+}

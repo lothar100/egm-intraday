@@ -6,7 +6,7 @@ namespace Egm.Replay;
 internal sealed record StudyInput(int SchemaVersion, StudySession?[] Sessions);
 internal sealed record StudySession(string Id, string Split, DateTimeOffset StartAtUtc, JsonElement[] Quotes);
 
-internal enum StrategyProjection { Study, ExitAudit, Matched, Selector, BarrierLabels, BlockOmission }
+internal enum StrategyProjection { Study, ExitAudit, Matched, Selector, BarrierLabels, BlockOmission, CostSensitivity }
 
 internal static partial class StrategyStudy
 {
@@ -15,17 +15,21 @@ internal static partial class StrategyStudy
     private const int QuoteAgeMs = 250;
     private const decimal Fee = 0.01m;
     private const decimal Slippage = 0.01m;
+    private static readonly ExecutionCosts LegacyCosts = new(Fee, Slippage);
     private const decimal TrailingThreshold = 0.04m;
     private const int ExitTargetDelaySeconds = 4;
     private const int ExitReceiptWindowSeconds = 3;
     private static readonly string[] Arms = ["noTrade", "fixedEntry", "trailingBid"];
 
     internal static void Write(string path, Stream output, StrategyProjection projection,
-        string? planPath = null, string? blockCase = null)
+        string? planPath = null, string? blockCase = null) =>
+        WriteCore(PaperScenario.ReadBounded(path, "studyByteLimit"), output, projection, planPath, blockCase);
+
+    private static void WriteCore(byte[] bytes, Stream output, StrategyProjection projection,
+        string? planPath = null, string? blockCase = null, CostPlan? costPlan = null)
     {
         bool matchPairs = projection is StrategyProjection.Matched or StrategyProjection.BlockOmission;
         bool explainExits = projection == StrategyProjection.ExitAudit || matchPairs;
-        var bytes = PaperScenario.ReadBounded(path, "studyByteLimit");
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
         var input = document.RootElement.Deserialize<StudyInput>(QuoteReplayReader.Json);
         if (input is not { SchemaVersion: 1, Sessions.Length: >= 2 and <= 32 })
@@ -34,6 +38,7 @@ internal static partial class StrategyStudy
             ? ReadBarrierPlan(planPath!, bytes, input.Sessions.Length) : null;
         var barrierSessions = barrierPlan is null ? null : new List<LabelResult>(input.Sessions.Length);
         var sessions = new List<SessionResult>(input.Sessions.Length);
+        var costSessions = costPlan is null ? null : new List<CostSession>(input.Sessions.Length);
         var exitSessions = projection == StrategyProjection.ExitAudit ? new List<ExitSession>(input.Sessions.Length) : null;
         var matchedSessions = matchPairs ? new List<MatchedSession>(input.Sessions.Length) : null;
         var selectorSessions = projection == StrategyProjection.Selector ? new List<SelectorSession>(input.Sessions.Length) : null;
@@ -61,6 +66,11 @@ internal static partial class StrategyStudy
             var end = session.StartAtUtc.AddSeconds(15);
             previousEnd = end;
             var audits = ReadSession(session, end);
+            if (costPlan is not null)
+            {
+                costSessions!.Add(CompareCosts(session, rawSessions[i].GetProperty("quotes"), audits, costPlan));
+                continue;
+            }
             if (barrierPlan is not null)
             {
                 if (!barrierPlan.Cases.TryGetValue(session.Id, out var labelingCase))
@@ -74,7 +84,7 @@ internal static partial class StrategyStudy
             for (int j = 0; j < Arms.Length; ++j)
             {
                 var rows = explainExits ? new List<ExitRow>() : null;
-                arms[j] = Simulate(Arms[j], session.StartAtUtc, audits, rows);
+                arms[j] = Simulate(Arms[j], session.StartAtUtc, audits, LegacyCosts, rows);
                 if (exitArms is not null)
                     exitArms.Add(Explain(arms[j], rows!));
             }
@@ -97,6 +107,7 @@ internal static partial class StrategyStudy
         var inputSha256 = Convert.ToHexStringLower(SHA256.HashData(bytes));
         object report = projection switch
         {
+            StrategyProjection.CostSensitivity => CostReport(inputSha256, costPlan!, costSessions!),
             StrategyProjection.BarrierLabels => Barriers(inputSha256, barrierPlan!, barrierSessions!),
             StrategyProjection.ExitAudit => new
             {
@@ -115,7 +126,10 @@ internal static partial class StrategyStudy
                 sessions, totals = totals.ToArray()
             }
         };
-        output.Write(JsonSerializer.SerializeToUtf8Bytes(report, QuoteReplayReader.Json));
+        var serialized = JsonSerializer.SerializeToUtf8Bytes(report, QuoteReplayReader.Json);
+        if (projection == StrategyProjection.CostSensitivity && serialized.Length >= CostReportByteLimit)
+            throw new CostStudyRefusal("cost sensitivity report exceeded its byte budget");
+        output.Write(serialized);
         output.WriteByte((byte)'\n');
     }
 
@@ -151,7 +165,10 @@ internal static partial class StrategyStudy
     private static bool StudyPrice(decimal price, JsonElement token) =>
         token.GetRawText()[0] == '-' || (price <= 10000 && ExactInput.HasDecimalScale(token, 2));
 
-    private static ArmResult Simulate(string arm, DateTimeOffset start, QuoteAudit[] audits, List<ExitRow>? exitRows)
+    private readonly record struct ExecutionCosts(decimal Fee, decimal Slippage);
+
+    private static ArmResult Simulate(string arm, DateTimeOffset start, QuoteAudit[] audits,
+        ExecutionCosts costs, List<ExitRow>? exitRows)
     {
         Signal? intent = null;
         Fill? entry = null, exit = null;
@@ -166,7 +183,7 @@ internal static partial class StrategyStudy
             if (entry is not null)
             {
                 var target = exitTarget!.Value;
-                bool salePricePositive = q.Bid > Slippage;
+                bool salePricePositive = q.Bid > costs.Slippage;
                 bool sourceAfterTarget = q.EventAtUtc > target;
                 bool arrivedByDeadline = q.ReceivedAtUtc <= target.AddSeconds(ExitReceiptWindowSeconds);
                 bool marked = a.EntryDataReady && salePricePositive;
@@ -175,7 +192,7 @@ internal static partial class StrategyStudy
                     : !arrivedByDeadline ? ExitDecision.ReceivedAfterDeadline
                     : !sourceAfterTarget ? ExitDecision.SourceNotAfterExitIntent : ExitDecision.Filled;
                 if (decision == ExitDecision.Filled)
-                    exit = FillAt(a, q.Bid, buy: false);
+                    exit = FillAt(a, q.Bid, costs, buy: false);
                 exitRows?.Add(new(a.Line, q.Sequence, q.EventAtUtc, q.ReceivedAtUtc, a.Result,
                     salePricePositive, sourceAfterTarget, arrivedByDeadline, decision, marked));
                 if (!marked) continue;
@@ -189,9 +206,9 @@ internal static partial class StrategyStudy
             {
                 if (q.EventAtUtc <= intent.ReceivedAtUtc || q.ReceivedAtUtc > intent.ReceivedAtUtc.AddSeconds(2))
                     continue;
-                entry = FillAt(a, q.Ask, buy: true);
+                entry = FillAt(a, q.Ask, costs, buy: true);
                 exitTarget = q.ReceivedAtUtc.AddSeconds(ExitTargetDelaySeconds);
-                if (q.Bid <= Slippage) continue;
+                if (q.Bid <= costs.Slippage) continue;
             }
             else
             {
@@ -203,7 +220,7 @@ internal static partial class StrategyStudy
                 continue; // An intent never consumes the quote that produced it.
             }
 
-            decimal liquidationNet = (exit?.Price ?? (q.Bid - Slippage)) - Fee - entry.Price - entry.Fee;
+            decimal liquidationNet = (exit?.Price ?? (q.Bid - costs.Slippage)) - costs.Fee - entry.Price - entry.Fee;
             peak = Math.Max(peak, liquidationNet);
             drawdown = Math.Max(drawdown, peak - liquidationNet);
             marks.Add(new(a.Line, q.ReceivedAtUtc, liquidationNet));
@@ -213,23 +230,22 @@ internal static partial class StrategyStudy
         int fills = (entry is null ? 0 : 1) + (exit is null ? 0 : 1);
         bool open = entry is not null && exit is null;
         return new(arm, intent, entry, exitTarget, exit, fills, entry is null ? 0 : 1, open ? 1 : 0,
-            cash, Fee * fills, Slippage * fills, exit is null ? 0 : cash, open ? null : cash,
+            cash, costs.Fee * fills, costs.Slippage * fills, exit is null ? 0 : cash, open ? null : cash,
             drawdown, marks.ToArray(), marks.LastOrDefault());
     }
 
-    private static Fill FillAt(QuoteAudit a, decimal quotedSide, bool buy) =>
-        new(a.Line, a.Quote.EventAtUtc, a.Quote.ReceivedAtUtc, quotedSide, quotedSide + (buy ? Slippage : -Slippage), Fee);
+    private static Fill FillAt(QuoteAudit a, decimal quotedSide, ExecutionCosts costs, bool buy) =>
+        new(a.Line, a.Quote.EventAtUtc, a.Quote.ReceivedAtUtc, quotedSide, quotedSide + (buy ? costs.Slippage : -costs.Slippage), costs.Fee);
 
-    private static ExitArm Explain(ArmResult arm, List<ExitRow> rows)
-    {
-        var state = arm.Exit is not null ? ExitState.PositionClosed
-            : arm.Entry is not null ? ExitState.UnresolvedAtSessionEnd
-            : arm.Intent is not null ? ExitState.IntentUnfilled : ExitState.NoIntent;
-        return new(arm.Arm, state, arm.Intent, arm.Entry, arm.ExitTargetAtUtc,
+    private static ExitState TerminalState(ArmResult arm) => arm.Exit is not null ? ExitState.PositionClosed
+        : arm.Entry is not null ? ExitState.UnresolvedAtSessionEnd
+        : arm.Intent is not null ? ExitState.IntentUnfilled : ExitState.NoIntent;
+
+    private static ExitArm Explain(ArmResult arm, List<ExitRow> rows) =>
+        new(arm.Arm, TerminalState(arm), arm.Intent, arm.Entry, arm.ExitTargetAtUtc,
             arm.ExitTargetAtUtc?.AddSeconds(ExitReceiptWindowSeconds),
             arm.Exit, arm.RemainingUnits, arm.CashMovement, arm.FeesPaid, arm.SlippagePaid, arm.RealizedNet,
             arm.ResolvedNet, arm.LastObservedMark, rows.ToArray());
-    }
 
     private static object Summarize(string split, string arm, ArmResult[] results)
     {
