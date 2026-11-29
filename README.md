@@ -164,7 +164,7 @@ The [synthetic whole-block omission audit](egm/synthetic-block-omission.md) reco
 
 Run `strategy-selector-report` on either synthetic strategy manifest to see which receipts the selector used, the arm it chose, and how that outcome compares to all three constant choices. The [causal selector guide](egm/strategy-selector.md) explains the cutoff, input hashes and why an open position has no resolved net.
 
-To freeze a bounded cohort of code-backed strategies before scoring and retain rejected or skipped proposals, use the [synthetic strategy batch register](egm/strategy-batch.md). It binds every evaluation to its exact version, paper costs, fixture and Release.
+To freeze a bounded cohort of code-backed strategies before scoring and retain rejected or skipped proposals, use the [synthetic strategy batch register](egm/strategy-batch.md). It binds every evaluation to its exact version, paper costs, fixture and Release. The separate [active paper roster](egm/paper-active-roster.md) uses actual local paper children and retains a slot if their verified terminal still has exposure.
 
 The [paper strategy browser](egm/paper-strategy-browser.md) opens a verified historical cohort in a headless plan or separate local GTK Paper Strategies and Detail windows. It shows lineage, rejections, skips, and matched results without presenting a candidate as active or promoting it.
 

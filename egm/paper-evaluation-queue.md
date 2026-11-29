@@ -1,6 +1,6 @@
 # Plan and run a bounded local paper evaluation
 
-The queue runs one finite, explicitly ordered set of existing [sealed synthetic cohorts](strategy-batch.md). It does not generate candidates, manage active paper strategies, make orders, or schedule future work. It runs the same historical fixture evaluator as the single-cohort command, not a new scorer. Outputs are not proof of profitability, prospective results, phase completion, or a production traffic limit.
+The queue runs one finite, explicitly ordered set of existing [sealed synthetic cohorts](strategy-batch.md). It does not generate candidates, manage active paper strategies, make orders, or schedule future work. It runs the same historical fixture evaluator as the single-cohort command, not a new scorer. Outputs are not proof of profitability, prospective results, phase completion, or a production traffic limit. The [active synthetic paper roster](paper-active-roster.md) instead limits admission of actual finite native paper runs.
 
 ## Create and pin a plan
 
