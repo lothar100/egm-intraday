@@ -259,6 +259,8 @@ Use the installed .NET 10 SDK and Python 3.11+: `bash tests/run_offline.sh`. Opt
 
 To share just one original synthetic evaluation and its three paired reports, use the [frozen evaluation packet](egm/evaluation-packet.md). Verification needs the separately saved packet digest and does not need .NET.
 
+For a quick, no-rebuild check of three fixed native reports after a passed run, see [focused offline reproduction](egm/focused-offline-reproduction.md). It does not replace the full suite.
+
 ### Dot cloud paper engine and Omarchy client
 
 [The roadmap](egm/dot-cloud-omarchy-roadmap.md) records Dot as the chosen engine target and Omarchy/Hyprland as a separate native client. Try the first **read-only, portless** snapshot rehearsal:

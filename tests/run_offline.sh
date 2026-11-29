@@ -92,6 +92,7 @@ suite=(
     verify_robinhood_quote_fixture
     verify_robinhood_quote_probe
     verify_robinhood_quote_pilot
+    verify_offline_focus
 )
 for source in tests/verify_*.py; do
     name=${source##*/}; name=${name%.py}
@@ -213,6 +214,7 @@ preview="$dest/preview-build/bin/Egm.Omarchy.Preview/release/Egm.Omarchy.Preview
     sha256sum -- build/bin/Egm.Replay/release/{Egm.Replay.dll,Egm.Replay.deps.json,Egm.Replay.runtimeconfig.json,Egm.Snapshot.dll} \
         preview-build/bin/Egm.Omarchy.Preview/release/{Egm.Omarchy.Preview.dll,Egm.Omarchy.Preview.deps.json,Egm.Omarchy.Preview.runtimeconfig.json,Egm.Snapshot.dll}
 ) > "$dest/demo-build.sha256"
+python3 -I ops/offline_focus.py build-list "$dest/build" > "$dest/focus-build.sha256"
 quotes=fixtures/synthetic-quotes.jsonl
 paper=fixtures/synthetic-paper-scenario.json
 risk=fixtures/synthetic-risk-scenario.json
@@ -324,6 +326,7 @@ for tester in "${suite[@]}"; do
         verify_robinhood_quote_fixture) python3 "tests/$tester.py" "$d";;
         verify_robinhood_quote_probe) python3 "tests/$tester.py" "$d";;
         verify_robinhood_quote_pilot) python3 "tests/$tester.py" "$d";;
+        verify_offline_focus) python3 "tests/$tester.py" "$dest";;
         *) python3 "tests/$tester.py" "$dll";;
     esac
 done | tee "$dest/suites.log"
