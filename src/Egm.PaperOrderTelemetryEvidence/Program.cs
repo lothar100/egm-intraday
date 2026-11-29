@@ -23,6 +23,28 @@ if (args is ["capture-sequenced-control", ..])
     }
 }
 
+if (args is ["rehearse-account-reconciliation", ..])
+{
+    if (args is not [_, _, _, _, _])
+    {
+        Console.Error.WriteLine("Usage: Egm.PaperOrderTelemetryEvidence rehearse-account-reconciliation <sealed-quotes> <sealed-scenario> <sealed-policy> <sealed-account-observations>");
+        return 2;
+    }
+
+    try
+    {
+        using var output = Console.OpenStandardOutput();
+        PaperReconciliationGate.Write(args[1..], output);
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or InvalidDataException or UnauthorizedAccessException
+        or ArgumentException or InvalidOperationException or ArithmeticException or EntryPointNotFoundException or DllNotFoundException)
+    {
+        Console.Error.WriteLine("Synthetic account entry reconciliation refused: exact fixture evidence not available.");
+        return 1;
+    }
+}
+
 if (args is not ["capture", _, _, _])
 {
     Console.Error.WriteLine("Usage: Egm.PaperOrderTelemetryEvidence capture <sealed-quotes> <sealed-scenario> <sealed-policy>");

@@ -188,6 +188,8 @@ The [synthetic protective-exit inspector](egm/synthetic-protective-exit.md) sepa
 
 The [synthetic account continuity rehearsal](egm/synthetic-account-continuity.md) keeps stale exposure visible through a gap and only restores current fixture state after a matching snapshot and complete stream suffix.
 
+The [sealed synthetic account entry gate](egm/synthetic-account-entry-gate.md) freezes new paper entries on separately observed mismatch or unknown state while still replaying prebound fills, confirmations and reducing management.
+
 The [synthetic reservation preflight](egm/synthetic-reservation-preflight.md) evaluates the existing allocator only after the final continuity result and exact order and attribution evidence agree.
 
 The [synthetic submission history classifier](egm/synthetic-submission-history.md) keeps a timed-out attempt unresolved until bounded matching evidence is observed, without making a new request.
