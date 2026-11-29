@@ -3,6 +3,9 @@ using System.Text.Json;
 using Egm.Replay;
 using Egm.RollingBarVariation;
 
+if (args.FirstOrDefault() == "rehearse-entry")
+    return EntryFeatures.Run(args);
+
 if (args is not ["compute", _, _, _, _, _] || !PinnedSyntheticInput.IsPin(args[2]) ||
     !int.TryParse(args[5], NumberStyles.None, CultureInfo.InvariantCulture, out int horizon) ||
     horizon is < 2 or > 8 || args[5] != horizon.ToString(CultureInfo.InvariantCulture))

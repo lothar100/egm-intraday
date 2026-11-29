@@ -7,22 +7,57 @@ namespace Egm.RollingBarVariation;
 
 internal static class Variation
 {
-    private const string Method = "sumSquaredSimpleCloseReturnsV1";
-    private sealed record Ratio(string Numerator, string Denominator);
-    private sealed record RawReturn(long FromSlotStartTick, long ToSlotStartTick, long NumeratorRaw, long DenominatorRaw);
-    private sealed record SpanReturn(long NumeratorRaw, long DenominatorRaw);
+    internal const string Method = "sumSquaredSimpleCloseReturnsV1";
+    internal sealed record Ratio(string Numerator, string Denominator);
+    internal sealed record RawReturn(long FromSlotStartTick, long ToSlotStartTick, long NumeratorRaw, long DenominatorRaw);
+    internal sealed record SpanReturn(long NumeratorRaw, long DenominatorRaw);
 
     internal static void Write(string path, string pin, string tick, string ordinal, int horizon, Stream output)
     {
         if (horizon is < 2 or > 8) throw new InvalidDataException("Invalid synthetic bar window horizon.");
         var window = SyntheticBarAvailability.LatestEndedWindow(path, pin, tick, ordinal, horizon + 1);
-        RawReturn[]? returns = null;
-        Ratio? variation = null;
-        SpanReturn? endpointChange = null;
-        string state = window.Slots.Length < horizon + 1 ? "insufficientEndedSlots" : "requiredCloseUnavailable";
-        if (window.Slots.Length == horizon + 1 && window.Slots.All(v => v.CompletePrices is not null))
+        var value = Compute(window.Slots, horizon);
+
+        var data = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            var bars = window.Slots.Select(s => (s.Slot, Close: s.CompletePrices!.CloseRaw)).ToArray();
+            schemaVersion = 1, kind = "syntheticRollingBarVariationAtCut", method = Method,
+            source = SyntheticBarAvailability.Source, instrument = SyntheticBarAvailability.Instrument,
+            clock = "authoredLocalReceiptThenPhysicalOrdinal", nanosecondsPerTick = 100,
+            cut = new { window.LocalReceiptTick, window.ThroughPhysicalOrdinalAtTick },
+            window.SessionId, window.PriceDenominator,
+            requiredReturnCount = horizon, requiredCloseCount = horizon + 1, value.State,
+            scheduledCloses = VisibleCloses(window.Slots),
+            simpleReturns = value.Returns, endpointSimpleReturn = value.EndpointChange,
+            sumSquaredSimpleReturns = value.SquaredReturns?.Wire(),
+            syntheticOnly = true, descriptiveOnly = true, squareRootTaken = false, annualized = false,
+            completenessVerified = false, strategyExecuted = false, tradingAuthority = false
+        }, QuoteReplayReader.Json);
+        if (data.Length >= 16 << 10) throw new InvalidDataException("Synthetic variation result limit exceeded.");
+        output.Write(data);
+        output.WriteByte((byte)'\n');
+    }
+    internal sealed record Magnitude(BigInteger Numerator, BigInteger Denominator)
+    {
+        internal bool Exceeds(Magnitude other) => Numerator * other.Denominator > other.Numerator * Denominator;
+        internal Ratio Wire() => new(Numerator.ToString(CultureInfo.InvariantCulture),
+            Denominator.ToString(CultureInfo.InvariantCulture));
+    }
+
+    internal sealed record Computed(string State, RawReturn[]? Returns, SpanReturn? EndpointChange, Magnitude? SquaredReturns);
+
+    internal static object VisibleCloses(SyntheticBarAvailability.VisibleBar[] slots) =>
+        slots.Select(s => new { s.Slot.StartTick, s.Slot.EndExclusiveTick, s.State,
+            s.VisibleOrigin, closeRaw = s.CompletePrices?.CloseRaw }).ToArray();
+
+    internal static Computed Compute(SyntheticBarAvailability.VisibleBar[] slots, int horizon)
+    {
+        RawReturn[]? returns = null;
+        Magnitude? variation = null;
+        SpanReturn? endpointChange = null;
+        string state = slots.Length < horizon + 1 ? "insufficientEndedSlots" : "requiredCloseUnavailable";
+        if (slots.Length == horizon + 1 && slots.All(v => v.CompletePrices is not null))
+        {
+            var bars = slots.Select(s => (s.Slot, Close: s.CompletePrices!.CloseRaw)).ToArray();
             returns = new RawReturn[horizon];
             BigInteger numerator = 0, denominator = 1;
             for (int i = 0; i < horizon; i++)
@@ -42,26 +77,11 @@ internal static class Variation
                 denominator /= common;
             }
             endpointChange = new(checked(bars[^1].Close - bars[0].Close), bars[0].Close);
-            variation = new(numerator.ToString(CultureInfo.InvariantCulture), denominator.ToString(CultureInfo.InvariantCulture));
+            variation = new(numerator, denominator);
             state = "computed";
         }
 
-        var data = JsonSerializer.SerializeToUtf8Bytes(new
-        {
-            schemaVersion = 1, kind = "syntheticRollingBarVariationAtCut", method = Method,
-            source = SyntheticBarAvailability.Source, instrument = SyntheticBarAvailability.Instrument,
-            clock = "authoredLocalReceiptThenPhysicalOrdinal", nanosecondsPerTick = 100,
-            cut = new { window.LocalReceiptTick, window.ThroughPhysicalOrdinalAtTick },
-            window.SessionId, window.PriceDenominator,
-            requiredReturnCount = horizon, requiredCloseCount = horizon + 1, state,
-            scheduledCloses = window.Slots.Select(s => new { s.Slot.StartTick, s.Slot.EndExclusiveTick, s.State,
-                s.VisibleOrigin, closeRaw = s.CompletePrices?.CloseRaw }).ToArray(),
-            simpleReturns = returns, endpointSimpleReturn = endpointChange, sumSquaredSimpleReturns = variation,
-            syntheticOnly = true, descriptiveOnly = true, squareRootTaken = false, annualized = false,
-            completenessVerified = false, strategyExecuted = false, tradingAuthority = false
-        }, QuoteReplayReader.Json);
-        if (data.Length >= 16 << 10) throw new InvalidDataException("Synthetic variation result limit exceeded.");
-        output.Write(data);
-        output.WriteByte((byte)'\n');
+        return new(state, returns, endpointChange, variation);
     }
+
 }
