@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Egm.Replay;
 
 internal enum QuoteKind { Snapshot, Update }
@@ -9,10 +11,10 @@ internal sealed record QuoteEvent(
     string Instrument,
     long Sequence,
     QuoteKind Kind,
-    DateTimeOffset EventAtUtc,
-    DateTimeOffset ReceivedAtUtc,
-    decimal Bid,
-    decimal Ask,
+    [property: JsonConverter(typeof(ExactQuoteEventTimeConverter))] DateTimeOffset EventAtUtc,
+    [property: JsonConverter(typeof(ExactQuoteReceiptTimeConverter))] DateTimeOffset ReceivedAtUtc,
+    [property: JsonConverter(typeof(ExactQuoteBidConverter))] decimal Bid,
+    [property: JsonConverter(typeof(ExactQuoteAskConverter))] decimal Ask,
     MarketStatus MarketStatus);
 
 internal enum QuoteResult

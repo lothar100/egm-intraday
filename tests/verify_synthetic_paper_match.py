@@ -147,10 +147,11 @@ def verify(dll, report_file, d):
     allowance, opening, plan = json.loads(a), json.loads(o), json.loads(p)
     cli_args = ["dotnet", dll, TAG]
 
-    def native_opener(qfile, scenario):
+    def native_opener(qfile, scenario, *, require_complete=True):
         source = d / "opening-scenario.json"
         source.write_bytes(encode(scenario))
-        return ok(run(["dotnet", dll, "paper", qfile, "--scenario", source, "--max-quote-age-ms", "250"]))
+        replay = run(["dotnet", dll, "paper", qfile, "--scenario", source, "--max-quote-age-ms", "250"])
+        return ok(replay) if require_complete else replay
 
     def cli(paths=files,pins=None,zone="UTC"):
         argv = []
@@ -239,9 +240,35 @@ def verify(dll, report_file, d):
         elif key=="short": bad["arms"][5]["units"] = 4
         refuse(cli(variant(q,plan2=bad)))
 
+    # A native-exact, mathematically identical spelling still violates this
+    # matcher's stricter authored whole-cent lexical contract. The matching
+    # opening below really completes with the new tape, rather than relying on
+    # a precision failure or stale opening/evidence hash to get a rejection.
     changed = qrows.copy()
-    changed[-1] = changed[-1].replace(b'"ask":1.01',b'"ask":1.01000000000000000000000000001')
+    changed[-1] = changed[-1].replace(b'"ask":1.01',b'"ask":1.010')
+    assert changed[-1] != qrows[-1]
     refuse(cli(variant(b"".join(changed),remake_opening=True)))
+
+    # For the old lossy quote-only tail the strengthened native wire cannot
+    # now generate a completed opening at all. Keep the true earlier opening
+    # actions and rebind the terminal's raw-tape digest as a hostile old
+    # witness. The matcher must refuse even when allowance/plan/opening pins
+    # (not any unrelated stale hash) all align with this tail.
+    changed[-1] = qrows[-1].replace(b'"ask":1.01',b'"ask":1.01000000000000000000000000001')
+    assert changed[-1] != qrows[-1] and max(a["line"] for a in opening["nativeScenario"]["actions"]) < len(qrows)
+    changed_wire = b"".join(changed)
+    *prefix, terminal = legacy.splitlines(keepends=True)
+    orig_complete = json.loads(terminal)
+    assert orig_complete["kind"] == "complete" and orig_complete["quoteCount"] == len(qrows)
+    expected_prefix = b"".join(prefix)
+    old_bytes = expected_prefix + encode(orig_complete | dict(quoteSha256=h(changed_wire)))
+    compromised = deepcopy(opening)
+    compromised["nativeLedgerSha256"] = h(old_bytes)
+    repinned = variant(changed_wire, opening2=compromised)
+    reread = native_opener(repinned[0], json.loads(repinned[2].read_bytes())["nativeScenario"], require_complete=False)
+    assert reread.returncode == 1 and reread.stdout == expected_prefix
+    assert b"nativeQuotePricePrecisionV1: $.ask" in reread.stderr and f"at line {len(qrows)}:".encode() in reread.stderr
+    refuse(cli(repinned))
     changed = qrows.copy()
     changed[-1] = changed[-1].replace(b'"instrument":"DEMO"',b'"instrument":"OTHER"')
     refuse(cli(variant(b"".join(changed))))

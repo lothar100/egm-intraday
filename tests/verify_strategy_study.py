@@ -156,8 +156,8 @@ def verify(dll, temp):
     bad["sessions"][1]["quotes"][-1]["bid"] = 100.001
     fail(encoded(bad), "penny ticks")
     roundable = encoded(doc).replace(b'"bid":100.0', b'"bid":100.00000000000000000000000000001', 1)
-    fail(roundable, "penny ticks")
-    fail(encoded(doc).replace(b'"bid":100.0', b'"bid":1e-100', 1), "penny ticks")
+    fail(roundable, "nativeQuotePricePrecisionV1")
+    fail(encoded(doc).replace(b'"bid":100.0', b'"bid":1e-100', 1), "nativeQuotePricePrecisionV1")
     exact_time = encoded(study(tie)).replace(b'.000000Z', b'.000000000Z')
     check(parse(exact_time)["syntheticOnly"], "Trailing zeros changed exact timestamp")
     fail(exact_time.replace(b'.000000000Z', b'.000000001Z', 1), "precision exceeds")

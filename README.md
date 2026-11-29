@@ -53,6 +53,8 @@ The verifier reruns the simulator and compares the complete ledger byte for byte
 ### Replay contract
 
 - Each line is a `schemaVersion: 1` record for one source and instrument. `sequence` is a positive number. `kind` is `snapshot` or `update`. Each record supplies a full bid, ask and `marketStatus` (`open`, `halted`, `closed` or `unknown`). See [the fixture](fixtures/synthetic-quotes.jsonl) for the full shape. Each of these two fields must name a single recognized state. Names are case-insensitive; comma lists and numbers are invalid. See the [quote-token contract](egm/quote-token-contract.md).
+
+The [native quote precision contract](egm/native-quote-precision.md) refuses values that cannot be represented exactly before they affect quote order, freshness, duplicate detection, or paper fills.
 - `eventAtUtc` is the source timestamp and `receivedAtUtc` is the recorded arrival timestamp. Both include an explicit UTC offset. Replay uses arrival order, with file order as the tie breaker. Quote age is measured at arrival. The command never advances replay time during a silent period.
 - A valid snapshot starts the stream. A gap or a changed payload at the current sequence requires a newer valid snapshot. Repeated current sequence and payload are classified as duplicates. Lower sequences are skipped and audited as out of order. The version 1 input format has no historical correction operation.
 - The audit has one row per decoded event and includes its input, line number, age limit and result. `entryDataReady` means the data gate passed. A malformed record, mixed stream, decreasing receive time or empty input ends the run with a nonzero exit code. Treat any audit from a failed run as partial.

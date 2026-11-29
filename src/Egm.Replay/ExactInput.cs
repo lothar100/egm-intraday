@@ -5,10 +5,11 @@ namespace Egm.Replay;
 
 internal static class ExactInput
 {
-    internal static bool UtcHasExactTick(JsonElement token)
+    internal static bool UtcHasExactTick(JsonElement token) => UtcHasExactTick(token.GetString().AsSpan());
+
+    internal static bool UtcHasExactTick(ReadOnlySpan<char> text)
     {
         // The UTC converter validates ISO 8601; DateTimeOffset may still truncate extra precision.
-        var text = token.GetString().AsSpan();
         int point = text.IndexOf('.');
         if (point < 0) return true;
         for (int i = point + 8; i < text.Length && char.IsAsciiDigit(text[i]); ++i)

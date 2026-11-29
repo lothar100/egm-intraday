@@ -38,8 +38,8 @@ def quote(seq, tick, bid, ask=None, *, event=None, kind=None, market="open"):
 
 
 def tape(rows):
-    # Keep exact authored decimal lexemes for both numeric extremes and
-    # native-accepted-but-rounded input tests.
+    # Keep exact authored decimal lexemes for numeric extremes, richer
+    # native spellings and historical truncation/rounding probes.
     return "".join("{" + ",".join(json.dumps(k) + ":" + (v if k in ("bid", "ask") else json.dumps(v))
                                  for k, v in row.items()) + "}\n" for row in rows).encode()
 
@@ -367,17 +367,42 @@ def adversaries(dll, root):
     ):
         paths = prepared(dll, root, q[:-1]+[final], actions, ledger_bytes=l0)
         reject(call(dll, paths))
-    # These coherent repins include freshly reproduced native ledgers:
-    # the old interfaces accept richer lexical/explicit scope inputs, so
-    # rejection cannot be explained by verification of a stale ledger hash.
-    for price in ("1e0", "0.10000000000000000000000000001", "7922816251426433759354395033.51"):
+    # The native lossless wire can still accept exact richer lexical or
+    # scope inputs. Generate *genuine* matching native ledgers for these
+    # so we isolate the stricter cost projection, not a stale ledger pin.
+    for price in ("1e0", "11." + "0"*29):
         bad = prepared(dll, root, q[:-1] + [dict(q[-1], bid=price)], actions)
         reject(call(dll, bad), b"money")
     for foreign in (dict(source="untrusted-tail"), dict(instrument="OTHER")):
         bad = prepared(dll, root, [dict(row, **foreign) for row in q], actions)
         reject(call(dll, bad), b"outside the exact synthetic source or instrument")
-    extra_tick = prepared(dll, root, q[:-1] + [dict(q[-1], receivedAtUtc=stamp(60)[:-1]+"1Z")], actions)
-    reject(call(dll, extra_tick), b"exact authored UTC quote clocks")
+    padded_clock = prepared(dll, root, q[:-1] + [dict(q[-1], receivedAtUtc=stamp(60)[:-1]+"0Z")], actions)
+    reject(call(dll, padded_clock), b"exact authored UTC quote clocks")
+
+    # Distinct from accepted native lexical variants: these quote-only
+    # suffixes cannot now be made into a completed native ledger at all.
+    # Keep the prior actual native action bytes as a hostile retained
+    # evidence prefix, and coherently rebind its plausible terminal quote
+    # digest. The cost parser must reject the raw token, not get a false
+    # test pass from a stale plan/ledger/dataset hash.
+    assert max(a["line"] for a in actions) < len(q)
+    *valid_prefix, terminal = l0.splitlines(keepends=True)
+    done = json.loads(terminal)
+    assert done["kind"] == "complete" and done["quoteCount"] == len(q)
+    prefix = b"".join(valid_prefix)
+    for last, native_reason, cost_reason in (
+        (dict(q[-1], bid="0.10000000000000000000000000001"), b"nativeQuotePricePrecisionV1", b"money"),
+        (dict(q[-1], bid="7922816251426433759354395033.51"), b"nativeQuotePricePrecisionV1", b"money"),
+        (dict(q[-1], receivedAtUtc=stamp(60)[:-1]+"1Z"), b"nativeQuoteTimestampPrecisionV1", b"exact authored UTC quote clocks"),
+    ):
+        rows = q[:-1] + [last]
+        suspect = prefix + raw(done | dict(quoteSha256=digest(tape(rows))))
+        paths = prepared(dll, root, rows, actions, ledger_bytes=suspect)
+        _, quoted, scripted, _ = paths
+        native_replay = run(dll, ["paper", quoted, "--scenario", scripted, "--max-quote-age-ms", "250"])
+        assert native_replay.returncode == 1 and native_replay.stdout == prefix
+        assert native_reason in native_replay.stderr and b"at line 6:" in native_replay.stderr
+        reject(call(dll, paths), cost_reason)
     reject(call(dll, prepared(dll, root, q, actions, quote_bytes=tape(q) + b"{\"message\":\"untrusted-tail\"}\n", ledger_bytes=l0)))
     reject(call(dll, prepared(dll, root, q, actions, plan_bytes=b" "*8193, ledger_bytes=l0)), b"bounded")
     reject(call(dll, prepared(dll, root, q, actions, ledger_bytes=b" "*(8*1024*1024+1))), b"bounded")

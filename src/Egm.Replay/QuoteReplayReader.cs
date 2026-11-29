@@ -90,7 +90,7 @@ internal sealed class QuoteTokenConverter<T>(params (string Name, T Value)[] tok
     }
 }
 
-internal sealed class UtcTimestampConverter : JsonConverter<DateTimeOffset>
+internal class UtcTimestampConverter(string? exactQuoteField = null) : JsonConverter<DateTimeOffset>
 {
     public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
@@ -99,6 +99,8 @@ internal sealed class UtcTimestampConverter : JsonConverter<DateTimeOffset>
             (timestamp.EndsWith('Z') || timestamp.EndsWith("+00:00", StringComparison.Ordinal)) &&
             reader.TryGetDateTimeOffset(out var value))
         {
+            if (exactQuoteField is not null && !ExactInput.UtcHasExactTick(timestamp.AsSpan()))
+                throw new JsonException($"nativeQuoteTimestampPrecisionV1: $.{exactQuoteField} precision exceeds the exact 100 ns grid.");
             return value;
         }
 
@@ -108,3 +110,6 @@ internal sealed class UtcTimestampConverter : JsonConverter<DateTimeOffset>
     public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
         writer.WriteStringValue(value.UtcDateTime);
 }
+
+internal sealed class ExactQuoteEventTimeConverter() : UtcTimestampConverter("eventAtUtc");
+internal sealed class ExactQuoteReceiptTimeConverter() : UtcTimestampConverter("receivedAtUtc");
