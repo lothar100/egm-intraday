@@ -1,0 +1,545 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticAdvisoryBudgetFixture",
+  "runId": "budget-chronology-v1",
+  "clock": "observerAlignedFixtureTicks",
+  "statusTape": {
+    "id": "fixture-witness",
+    "instrument": "DEMO",
+    "venue": "VENUE-DEMO",
+    "authorityScope": "venue",
+    "statusClockBasis": "observerAlignedFixtureTicks",
+    "quoteClockBasis": "observerAlignedFixtureTicks",
+    "queries": [],
+    "observations": [
+      {
+        "receiptId": "status-1",
+        "physicalOrdinal": 1,
+        "observerReceivedTick": 1,
+        "quote": null,
+        "status": {
+          "source": "fixture-status",
+          "instrument": "DEMO",
+          "venue": "VENUE-DEMO",
+          "scope": "venue",
+          "kind": "snapshot",
+          "sourceEpoch": 1,
+          "sourceSequence": 1,
+          "sourceTick": 1,
+          "phase": "tradingResumed"
+        }
+      },
+      {
+        "receiptId": "quote-1",
+        "physicalOrdinal": 2,
+        "observerReceivedTick": 2,
+        "status": null,
+        "quote": {
+          "source": "fixture-quote",
+          "instrument": "DEMO",
+          "venue": "VENUE-DEMO",
+          "sourceSequence": 1,
+          "sourceTick": 2,
+          "kind": "snapshot",
+          "bid": 100,
+          "ask": 101,
+          "marketStatus": "open"
+        }
+      },
+      {
+        "receiptId": "quote-2",
+        "physicalOrdinal": 3,
+        "observerReceivedTick": 3,
+        "status": null,
+        "quote": {
+          "source": "fixture-quote",
+          "instrument": "DEMO",
+          "venue": "VENUE-DEMO",
+          "sourceSequence": 2,
+          "sourceTick": 3,
+          "kind": "snapshot",
+          "bid": 100,
+          "ask": 101,
+          "marketStatus": "open"
+        }
+      },
+      {
+        "receiptId": "quote-3",
+        "physicalOrdinal": 4,
+        "observerReceivedTick": 5,
+        "status": null,
+        "quote": {
+          "source": "fixture-quote",
+          "instrument": "DEMO",
+          "venue": "VENUE-DEMO",
+          "sourceSequence": 3,
+          "sourceTick": 5,
+          "kind": "snapshot",
+          "bid": 100,
+          "ask": 101,
+          "marketStatus": "open"
+        }
+      },
+      {
+        "receiptId": "quote-4",
+        "physicalOrdinal": 5,
+        "observerReceivedTick": 8,
+        "status": null,
+        "quote": {
+          "source": "fixture-quote",
+          "instrument": "DEMO",
+          "venue": "VENUE-DEMO",
+          "sourceSequence": 4,
+          "sourceTick": 8,
+          "kind": "snapshot",
+          "bid": 100,
+          "ask": 101,
+          "marketStatus": "open"
+        }
+      },
+      {
+        "receiptId": "quote-5",
+        "physicalOrdinal": 6,
+        "observerReceivedTick": 12,
+        "status": null,
+        "quote": {
+          "source": "fixture-quote",
+          "instrument": "DEMO",
+          "venue": "VENUE-DEMO",
+          "sourceSequence": 5,
+          "sourceTick": 12,
+          "kind": "snapshot",
+          "bid": 100,
+          "ask": 101,
+          "marketStatus": "open"
+        }
+      },
+      {
+        "receiptId": "quote-6",
+        "physicalOrdinal": 7,
+        "observerReceivedTick": 15,
+        "status": null,
+        "quote": {
+          "source": "fixture-quote",
+          "instrument": "DEMO",
+          "venue": "VENUE-DEMO",
+          "sourceSequence": 6,
+          "sourceTick": 15,
+          "kind": "snapshot",
+          "bid": 100,
+          "ask": 101,
+          "marketStatus": "open"
+        }
+      },
+      {
+        "receiptId": "status-2",
+        "physicalOrdinal": 8,
+        "observerReceivedTick": 17,
+        "quote": null,
+        "status": {
+          "source": "fixture-status",
+          "instrument": "DEMO",
+          "venue": "VENUE-DEMO",
+          "scope": "venue",
+          "kind": "delta",
+          "sourceEpoch": 1,
+          "sourceSequence": 2,
+          "sourceTick": 17,
+          "phase": "halted"
+        }
+      },
+      {
+        "receiptId": "quote-7",
+        "physicalOrdinal": 9,
+        "observerReceivedTick": 20,
+        "status": null,
+        "quote": {
+          "source": "fixture-quote",
+          "instrument": "DEMO",
+          "venue": "VENUE-DEMO",
+          "sourceSequence": 7,
+          "sourceTick": 20,
+          "kind": "snapshot",
+          "bid": 100,
+          "ask": 101,
+          "marketStatus": "halted"
+        }
+      },
+      {
+        "receiptId": "quote-8",
+        "physicalOrdinal": 10,
+        "observerReceivedTick": 21,
+        "status": null,
+        "quote": {
+          "source": "fixture-quote",
+          "instrument": "DEMO",
+          "venue": "VENUE-DEMO",
+          "sourceSequence": 8,
+          "sourceTick": 21,
+          "kind": "snapshot",
+          "bid": 100,
+          "ask": 101,
+          "marketStatus": "halted"
+        }
+      },
+      {
+        "receiptId": "status-3",
+        "physicalOrdinal": 11,
+        "observerReceivedTick": 22,
+        "quote": null,
+        "status": {
+          "source": "fixture-status",
+          "instrument": "DEMO",
+          "venue": "VENUE-DEMO",
+          "scope": "venue",
+          "kind": "delta",
+          "sourceEpoch": 1,
+          "sourceSequence": 3,
+          "sourceTick": 22,
+          "phase": "tradingResumed"
+        }
+      },
+      {
+        "receiptId": "quote-9",
+        "physicalOrdinal": 12,
+        "observerReceivedTick": 23,
+        "status": null,
+        "quote": {
+          "source": "fixture-quote",
+          "instrument": "DEMO",
+          "venue": "VENUE-DEMO",
+          "sourceSequence": 9,
+          "sourceTick": 23,
+          "kind": "snapshot",
+          "bid": 109,
+          "ask": 110,
+          "marketStatus": "open"
+        }
+      },
+      {
+        "receiptId": "quote-10",
+        "physicalOrdinal": 13,
+        "observerReceivedTick": 24,
+        "status": null,
+        "quote": {
+          "source": "fixture-quote",
+          "instrument": "DEMO",
+          "venue": "VENUE-DEMO",
+          "sourceSequence": 10,
+          "sourceTick": 24,
+          "kind": "snapshot",
+          "bid": 110,
+          "ask": 111,
+          "marketStatus": "open"
+        }
+      }
+    ]
+  },
+  "statusPolicy": {
+    "maxStatusAgeTicks": 40,
+    "maxQuoteAgeTicks": 10000
+  },
+  "calendar": {
+    "instrument": "DEMO",
+    "venue": "VENUE-DEMO",
+    "clockBasis": "observerAlignedFixtureTicks",
+    "mode": "required",
+    "coverageFromTick": 0,
+    "coverageUntilExclusiveTick": 80,
+    "policy": {
+      "beforeScheduleTicks": 2,
+      "afterScheduleTicks": 2,
+      "maxCalendarAgeTicks": 40,
+      "maxPostInputAgeTicks": 10
+    },
+    "observations": [
+      {
+        "receiptId": "calendar-1",
+        "sequence": 1,
+        "publishedTick": 1,
+        "observerReceivedTick": 1,
+        "scope": "DEMO-CALENDAR-FIXTURE",
+        "evidenceType": "scheduleCalendar",
+        "fact": "completeEmpty",
+        "calendarVersion": 1,
+        "replacesCalendarVersion": null,
+        "coverageFromTick": 0,
+        "coverageUntilExclusiveTick": 80,
+        "scheduledTick": null,
+        "actualReleaseTick": null,
+        "postInputSourceTick": null
+      },
+      {
+        "receiptId": "calendar-2",
+        "sequence": 2,
+        "publishedTick": 5,
+        "observerReceivedTick": 5,
+        "scope": "DEMO-CALENDAR-FIXTURE",
+        "evidenceType": "scheduleCalendar",
+        "fact": "completeEmpty",
+        "calendarVersion": 2,
+        "replacesCalendarVersion": 1,
+        "coverageFromTick": 0,
+        "coverageUntilExclusiveTick": 80,
+        "scheduledTick": null,
+        "actualReleaseTick": null,
+        "postInputSourceTick": null
+      }
+    ]
+  },
+  "countOnlyPaperUnitCap": 4,
+  "rows": [
+    {
+      "observerTick": 2,
+      "role": "historicalSeed",
+      "request": null,
+      "management": {
+        "anchor": {
+          "physicalOrdinal": 2,
+          "receiptId": "quote-1",
+          "nativeLine": 1,
+          "sequence": 1,
+          "sourceTick": 2,
+          "receiptTick": 2
+        },
+        "action": {
+          "line": 1,
+          "type": "submit",
+          "id": "seed",
+          "orderId": "seed-buy",
+          "side": "buy",
+          "units": 4
+        }
+      }
+    },
+    {
+      "observerTick": 3,
+      "role": "historicalSeed",
+      "request": null,
+      "management": {
+        "anchor": {
+          "physicalOrdinal": 3,
+          "receiptId": "quote-2",
+          "nativeLine": 2,
+          "sequence": 2,
+          "sourceTick": 3,
+          "receiptTick": 3
+        },
+        "action": {
+          "line": 2,
+          "type": "fill",
+          "id": "seed-partial",
+          "orderId": "seed-buy",
+          "units": 3
+        }
+      }
+    },
+    {
+      "observerTick": 5,
+      "role": "advisory",
+      "management": null,
+      "request": {
+        "id": "tied",
+        "strategyVersion": "rule-example-v1",
+        "anchor": {
+          "physicalOrdinal": 4,
+          "receiptId": "quote-3",
+          "nativeLine": 3,
+          "sequence": 3,
+          "sourceTick": 5,
+          "receiptTick": 5
+        },
+        "deadlineTick": 7,
+        "assessmentTick": 9,
+        "script": {
+          "behavior": "error",
+          "receiptTick": null,
+          "opaqueReply": null
+        }
+      }
+    },
+    {
+      "observerTick": 8,
+      "role": "advisory",
+      "management": null,
+      "request": {
+        "id": "request-a",
+        "strategyVersion": "rule-example-v1",
+        "anchor": {
+          "physicalOrdinal": 5,
+          "receiptId": "quote-4",
+          "nativeLine": 4,
+          "sequence": 4,
+          "sourceTick": 8,
+          "receiptTick": 8
+        },
+        "deadlineTick": 10,
+        "assessmentTick": 12,
+        "script": {
+          "behavior": "return",
+          "receiptTick": 9,
+          "opaqueReply": "{\"schemaVersion\":1,\"kind\":\"fixtureCallbackAcknowledgment\",\"requestId\":\"request-a\"}"
+        }
+      }
+    },
+    {
+      "observerTick": 9,
+      "role": "advisory",
+      "management": null,
+      "request": {
+        "id": "request-a",
+        "strategyVersion": "rule-example-v1",
+        "anchor": {
+          "physicalOrdinal": 5,
+          "receiptId": "quote-4",
+          "nativeLine": 4,
+          "sequence": 4,
+          "sourceTick": 8,
+          "receiptTick": 8
+        },
+        "deadlineTick": 10,
+        "assessmentTick": 12,
+        "script": {
+          "behavior": "return",
+          "receiptTick": 9,
+          "opaqueReply": "{\"schemaVersion\":1,\"kind\":\"fixtureCallbackAcknowledgment\",\"requestId\":\"request-a\"}"
+        }
+      }
+    },
+    {
+      "observerTick": 12,
+      "role": "advisory",
+      "management": null,
+      "request": {
+        "id": "request-b",
+        "strategyVersion": "rule-example-v1",
+        "anchor": {
+          "physicalOrdinal": 6,
+          "receiptId": "quote-5",
+          "nativeLine": 5,
+          "sequence": 5,
+          "sourceTick": 12,
+          "receiptTick": 12
+        },
+        "deadlineTick": 14,
+        "assessmentTick": 16,
+        "script": {
+          "behavior": "return",
+          "receiptTick": 13,
+          "opaqueReply": "{malformed-fixture-reply"
+        }
+      }
+    },
+    {
+      "observerTick": 15,
+      "role": "advisory",
+      "management": null,
+      "request": {
+        "id": "request-c",
+        "strategyVersion": "rule-example-v1",
+        "anchor": {
+          "physicalOrdinal": 7,
+          "receiptId": "quote-6",
+          "nativeLine": 6,
+          "sequence": 6,
+          "sourceTick": 15,
+          "receiptTick": 15
+        },
+        "deadlineTick": 17,
+        "assessmentTick": 19,
+        "script": {
+          "behavior": "error",
+          "receiptTick": null,
+          "opaqueReply": null
+        }
+      }
+    },
+    {
+      "observerTick": 20,
+      "role": "cancelLifecycle",
+      "request": null,
+      "management": {
+        "anchor": {
+          "physicalOrdinal": 9,
+          "receiptId": "quote-7",
+          "nativeLine": 7,
+          "sequence": 7,
+          "sourceTick": 20,
+          "receiptTick": 20
+        },
+        "action": {
+          "line": 7,
+          "type": "requestCancel",
+          "id": "cancel-seed",
+          "orderId": "seed-buy"
+        }
+      }
+    },
+    {
+      "observerTick": 21,
+      "role": "cancelLifecycle",
+      "request": null,
+      "management": {
+        "anchor": {
+          "physicalOrdinal": 10,
+          "receiptId": "quote-8",
+          "nativeLine": 8,
+          "sequence": 8,
+          "sourceTick": 21,
+          "receiptTick": 21
+        },
+        "action": {
+          "line": 8,
+          "type": "confirmCancel",
+          "id": "confirm-seed",
+          "orderId": "seed-buy"
+        }
+      }
+    },
+    {
+      "observerTick": 23,
+      "role": "reducing",
+      "request": null,
+      "management": {
+        "anchor": {
+          "physicalOrdinal": 12,
+          "receiptId": "quote-9",
+          "nativeLine": 9,
+          "sequence": 9,
+          "sourceTick": 23,
+          "receiptTick": 23
+        },
+        "action": {
+          "line": 9,
+          "type": "submit",
+          "id": "reduce",
+          "orderId": "sell-existing",
+          "side": "sell",
+          "units": 1
+        }
+      }
+    },
+    {
+      "observerTick": 24,
+      "role": "reducing",
+      "request": null,
+      "management": {
+        "anchor": {
+          "physicalOrdinal": 13,
+          "receiptId": "quote-10",
+          "nativeLine": 10,
+          "sequence": 10,
+          "sourceTick": 24,
+          "receiptTick": 24
+        },
+        "action": {
+          "line": 10,
+          "type": "fill",
+          "id": "reducing-fill",
+          "orderId": "sell-existing",
+          "units": 1
+        }
+      }
+    }
+  ]
+}

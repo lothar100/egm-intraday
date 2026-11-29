@@ -182,6 +182,8 @@ The [synthetic split audit](egm/synthetic-split-audit.md) checks whole-session c
 
 The [synthetic context-to-paper rehearsal](egm/synthetic-context-paper-rehearsal.md) exercises a required context veto against the existing paper processor and separately checks that eligible reducing actions and recorded cancellation evidence still work.
 
+The [synthetic advisory-budget rehearsal](egm/synthetic-advisory-budget.md) enforces an explicit fixture-only quota before actually entering its sealed in-process callback. An exhausted quota cannot charge a retry, call a model, or stop the separate authored paper management path.
+
 The [synthetic research-look audit](egm/synthetic-research-look-audit.md) preserves attempts and aborts separately from observed decision occurrences, copies, and unknown observation coverage across two authored batches.
 
 The [synthetic one-slot aggregate release](egm/synthetic-aggregate-release.md) verifies durable preregistration and consumption before disclosing a fixture-only aggregate, with exact retry after lost acknowledgment. It is not real holdout access control.

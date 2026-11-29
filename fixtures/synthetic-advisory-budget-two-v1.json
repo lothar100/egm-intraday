@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticAdvisoryBudgetPlan",
+  "runId": "budget-chronology-v1",
+  "fixtureSha256": "19900369867e9a44e574b37648ae18f7625fb054782cb30daa99bad056d0113e",
+  "maxDispatches": 2
+}
