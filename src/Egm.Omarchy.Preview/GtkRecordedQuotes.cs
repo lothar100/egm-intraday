@@ -26,13 +26,13 @@ internal static class GtkRecordedQuotes
             throw new InvalidOperationException("The current Explorer Cairo context reported a drawing failure.");
     }
 
-    internal static void Clear(nint cairo)
+    internal static void Clear(nint widget, nint cairo)
     {
         if (cairo == 0) return;
         cairo_save(cairo);
         try
         {
-            cairo_set_source_rgb(cairo, 0.98, 0.98, 0.98);
+            Paint(cairo, GtkQuotePalette.Read(widget).Background);
             cairo_paint(cairo);
         }
         finally { cairo_restore(cairo); }
@@ -46,7 +46,7 @@ internal static class GtkRecordedQuotes
         if (width <= 2 * margin || height <= 2 * margin)
         {
             // Do not leave marks from an earlier draw on a surface too small for this plot.
-            if (clearIfTooSmall) Clear(cairo);
+            if (clearIfTooSmall) Clear(widget, cairo);
             return;
         }
         double innerWidth = width - 2 * margin, innerHeight = height - 2 * margin;
@@ -56,10 +56,10 @@ internal static class GtkRecordedQuotes
         cairo_save(cairo);
         try
         {
-            // Use a known, high-contrast background rather than assuming a GTK theme.
-            cairo_set_source_rgb(cairo, 0.98, 0.98, 0.98);
+            var colors = GtkQuotePalette.Read(widget);
+            Paint(cairo, colors.Background);
             cairo_paint(cairo);
-            cairo_set_source_rgb(cairo, 0.31, 0.33, 0.37);
+            Paint(cairo, colors.Axis);
             cairo_set_line_width(cairo, 1);
             cairo_set_dash(cairo, null, 0, 0);
             cairo_new_path(cairo);
@@ -67,11 +67,11 @@ internal static class GtkRecordedQuotes
             cairo_line_to(cairo, margin, height - margin);
             cairo_line_to(cairo, width - margin, height - margin);
             cairo_stroke(cairo);
-            Series(ask: false, 0.07, 0.28, 0.68);
-            Series(ask: true, 0.73, 0.25, 0.07);
+            Series(ask: false, colors.Bid);
+            Series(ask: true, colors.Ask);
             if (plot.ArchiveMarkers is { } archiveMarkers)
             {
-                cairo_set_source_rgb(cairo, 0.49, 0.10, 0.45);
+                Paint(cairo, colors.Marker);
                 cairo_set_line_width(cairo, 1.8);
                 cairo_set_dash(cairo, null, 0, 0);
                 foreach (var marker in archiveMarkers)
@@ -100,9 +100,9 @@ internal static class GtkRecordedQuotes
             cairo_restore(cairo);
         }
 
-        void Series(bool ask, double red, double green, double blue)
+        void Series(bool ask, GtkQuoteColor col)
         {
-            cairo_set_source_rgb(cairo, red, green, blue);
+            Paint(cairo, col);
             cairo_set_line_width(cairo, 2);
             cairo_set_dash(cairo, ask ? AskDash : null, ask ? AskDash.Length : 0, 0);
             foreach (var segment in plot.Segments)
@@ -126,6 +126,9 @@ internal static class GtkRecordedQuotes
                 }
         }
     }
+
+    private static void Paint(nint cairo, GtkQuoteColor col) =>
+        cairo_set_source_rgb(cairo, col.Red, col.Green, col.Blue);
 
     private static readonly double[] AskDash = [5, 4];
 

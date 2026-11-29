@@ -86,3 +86,32 @@ again, send controls, refresh data, or use a playback timer. The same mode
 is also available from a matching [portable Joint build](portable-omarchy-joint.md).
 
 For an optional per-user application menu entry, see the [EGM Paper Review launcher](omarchy-paper-launcher.md).
+
+## Read the decision before looking at the percentages
+
+In the four-window recorded review, **What happened?** and **Why?** appear
+at the top of Detail, above the separate authored forecast percentages.
+On the first decision the simulator blocks the buy because it would
+exceed the unit cap. On the next cut it reserves four units, but nothing
+fills and holdings stay at zero. The authored forecast was late; it did
+not cause either native decision. On the third decision an earlier
+working order occupies the slot, so the cap was **not evaluated** and
+has no percentage. The final snapshot is history, not a new order, fill
+or cancellation.
+
+Window chrome, labels, menus and percentage bars use the effective GTK
+theme. Explorer now also reads the effective GTK foreground and named
+background/accent colors for its own chart, including when it clears an
+empty or undersized surface. It falls back to contrast-checked accessible
+strokes if colors are missing, transparent, malformed or too close to the
+background. The bid is still solid/filled, the ask still dashed/hollow,
+and the archive marker is still a diamond. No desktop or GTK preference
+is changed. Relaunch the preview after a theme change; no live theme
+notification is needed or verified. This follows the GTK theme that your
+Omarchy session provides, not every color in a custom Omarchy palette.
+
+The review remains synthetic, local and read-only. The old headless
+transcript, replay code and evidence contracts are unchanged. Automated
+tests draw through the native GTK/Cairo call sites using controlled light,
+dark and contrast-edge cases. Those checks are not a local compositor,
+visual, accessibility or actual Omarchy re-test.

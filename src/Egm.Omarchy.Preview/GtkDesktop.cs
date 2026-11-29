@@ -460,7 +460,7 @@ internal static partial class GtkDesktop
                         var plot = streamChart ? slot.StreamChart!.Plot : spec.RecordedQuotes;
                         if (plot is not null && !renderFailed)
                             GtkRecordedQuotes.Render(widget, cairo, plot, clearIfTooSmall: streamChart);
-                        else if (streamChart) GtkRecordedQuotes.Clear(cairo);
+                        else if (streamChart) GtkRecordedQuotes.Clear(widget, cairo);
                         if (streamChart) GtkRecordedQuotes.RequireHealthyContext(cairo);
                     }
                     catch (Exception)

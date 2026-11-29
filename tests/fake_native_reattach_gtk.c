@@ -1,6 +1,9 @@
 /* Disposable Linux ABI double. Only real managed callbacks can change test widget state. */
 #define _POSIX_C_SOURCE 200809L
 #include <stdint.h>
+#ifdef THEME_PROBE
+#include <math.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,6 +43,10 @@ struct window {
     draw_cb draw;
     unsigned area_packed, queued, dots, lines, cairo_paints;
     double positions[64][2];
+#ifdef THEME_PROBE
+    double palette[8][3];
+    unsigned colors;
+#endif
     int depth, width, height;
 #endif
 #ifdef STREAM_ADVISORY
@@ -239,8 +246,9 @@ static void verify_stream_layout(const struct window *x)
             r->line_visible != r->caption_visible) abort();
     }
     const char *review = "Recorded Joint review · read only";
-    const char *heading = !strncmp(x->body,review,strlen(review)) ? review : "Offline synthetic paper\n";
-    if (strncmp(x->summary, heading, strlen(heading)) || strlen(x->summary) > 140 ||
+    int historical = !strncmp(x->body,review,strlen(review));
+    const char *heading = historical ? review : "Offline synthetic paper\n";
+    if (strncmp(x->summary, heading, strlen(heading)) || strlen(x->summary) > (historical ? 512u : 140u) ||
         strstr(x->summary, "Selected run:") || strstr(x->summary, "held ") ||
         !strstr(x->body, "Selected run:")) abort();
 }
@@ -410,8 +418,45 @@ int cairo_status(void *c)
 #endif
 void cairo_save(void *c) { ++cairo(c)->depth; }
 void cairo_restore(void *c) { if (--cairo(c)->depth) abort(); }
+#ifdef THEME_PROBE
+struct fake_rgba { double r,g,b,a; };
+static const char *palette_mode(void) { const char *m=getenv("EGM_CAIRO_THEME_CASE"); return m?m:"light"; }
+static int dark_palette(void) { return !strcmp(palette_mode(),"dark") || !strcmp(palette_mode(),"missing"); }
+void *gtk_widget_get_style_context(void *w) { return plot_area(w); }
+unsigned gtk_style_context_get_state(void *w) { if (!w) abort();return 0; }
+void gtk_style_context_get_color(void *w, unsigned state, struct fake_rgba *c)
+{
+    if (!w || state) abort();
+    if (!strcmp(palette_mode(),"malformed")) { *c=(struct fake_rgba){NAN,2,-1,0};return; }
+    double f=dark_palette()? .92:.10;
+    *c=(struct fake_rgba){f,f,f,1};
+}
+int gtk_style_context_lookup_color(void *w,const char *name,struct fake_rgba *c)
+{
+    if (!w) abort();
+    if (!strcmp(palette_mode(),"missing")) return 0;
+    if (!strcmp(palette_mode(),"malformed")) { *c=(struct fake_rgba){2,-1,NAN,0};return 1; }
+    double b=dark_palette()?.14:.93;
+    if (!strcmp(name,"theme_bg_color")) *c=(struct fake_rgba){b,b,b,1};
+    else if (!strcmp(name,"accent_color")) *c=!strcmp(palette_mode(),"low")?
+        (struct fake_rgba){b,b,b,1}:dark_palette()?
+        (struct fake_rgba){.30,.72,1,1}:(struct fake_rgba){.05,.37,.59,1};
+    else if (!strcmp(name,"warning_color")) *c=dark_palette()?
+        (struct fake_rgba){1,.70,.30,1}:(struct fake_rgba){.55,.25,.04,1};
+    else return 0;
+    return 1;
+}
+#endif
 void cairo_set_source_rgb(void *c, double r, double g, double b)
-{ (void)cairo(c); (void)r; (void)g; (void)b; }
+{
+    struct window *w=cairo(c);
+#ifdef THEME_PROBE
+    if (w->colors >= 8) abort();
+    w->palette[w->colors][0]=r;w->palette[w->colors][1]=g;w->palette[w->colors++][2]=b;
+#else
+    (void)w; (void)r; (void)g; (void)b;
+#endif
+}
 void cairo_paint(void *c)
 {
     // Simulate a persistent surface: the previous marks survive until a managed
@@ -447,6 +492,9 @@ static void draw_chart(struct window *s)
 {
     if (!s->open || !s->area || !s->area_packed || !s->draw || s->depth) abort();
     s->cairo_paints=0;
+#ifdef THEME_PROBE
+    s->colors=0;
+#endif
     if (s->draw(s->area,s,s->draw_context) || s->depth) abort();
 }
 #endif
@@ -773,6 +821,14 @@ void gtk_main(void)
                 width<0 || height<0) abort();
             x->width=width;
             x->height=height;
+#ifdef THEME_PROBE
+        } else if (sscanf(command,"palette %u",&id)==1 && id<window_count) {
+            struct window *x=&windows[id];draw_chart(x);
+            printf("palette:%u:%u:%u",x->cairo_paints,x->dots,x->lines);
+            for (unsigned k=0;k<x->colors;k++)
+                printf(":%.8f,%.8f,%.8f",x->palette[k][0],x->palette[k][1],x->palette[k][2]);
+            putchar('\n');
+#endif
         } else if (sscanf(command,"draw %u",&id)==1 && id<window_count) {
             struct window *x=&windows[id];
             draw_chart(x);

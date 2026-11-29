@@ -71,8 +71,7 @@ internal sealed class CurrentStreamAdvisory(ImmutableArray<CurrentStreamAdvisory
             var at = cursor.Revision is int rev ? FormattableString.Invariant($" · r{rev}") : "";
             if (historical)
                 return "Recorded Joint review · read only" + at + "\n" +
-                    (model.State is { Complete: true } ? "Recorded replay complete · no bars"
-                        : model.State?.LastAction is null ? "Recorded start · no bars" : Evidence(bound));
+                    HistoricalSummary(model.State, bound);
             if (cursor.Status == "staleLastKnown")
                 return mode + "\nStale" + at + " · no current bars";
             if (streamEnd is not null)
@@ -94,6 +93,29 @@ internal sealed class CurrentStreamAdvisory(ImmutableArray<CurrentStreamAdvisory
                 { Rule.Percent: null } => "Authored forecast · rule not evaluated",
                 _ => "Authored forecast · binary paper rule"
             };
+    }
+
+    private static string HistoricalSummary(PaperProjection? state, CurrentStreamAdvisoryRow? proof)
+    {
+        const string forecastScope = "Separate authored forecast (not live Jev)";
+        string forecast = proof?.Forecast.AbstainReason == "lateReceipt"
+            ? $"{forecastScope}: received too late and withheld. It did not drive the paper decision."
+            : proof is { Forecast.Rows.Length: > 0 }
+                ? $"{forecastScope}: percentages below are an example, not a reason for the paper decision."
+                : $"{forecastScope}: no forecast for this cut.";
+        string summary = (state, proof?.Rule, state?.LastAction) switch
+        {
+            ({ Complete: true }, _, _) => "What happened? The recorded replay ended.\nWhy? This is its final recorded state, not a new order, fill or cancellation.",
+            ({ LastAction: null }, _, _) => "What happened? No paper decision yet.\nWhy? This cut is the start of the recorded replay.",
+            ({ } s, { Percent: 0 }, { Type: "submit", Outcome: "rejected", Reason: "potentialUnitCap" })
+                => FormattableString.Invariant($"What happened? The simulated buy was blocked.\nWhy? It would exceed the {s.MaxPotentialUnits}-unit limit (0% Block). No order was reserved or filled."),
+            ({ ContingentBuyUnits: > 0 } s, { Percent: 100 }, { Type: "submit", Outcome: "accepted" })
+                => FormattableString.Invariant($"What happened? The simulator reserved {s.ContingentBuyUnits} units for a buy. Nothing filled.\nWhy? The order fit the {s.MaxPotentialUnits}-unit limit (100% Pass). Held units: {s.HeldUnits}."),
+            (_, { Percent: null }, { Type: "submit", Outcome: "rejected", Reason: "workingOrderExists" })
+                => "What happened? No new order was placed.\nWhy? An existing working order occupied the slot. The unit cap was not evaluated, so there is no percentage.",
+            _ => "What happened? No decision summary is available.\nWhy? This cut has no matching recorded rule evidence."
+        };
+        return summary + "\n" + forecast;
     }
 
     private string TechnicalBody(string body, CurrentStreamAdvisoryRow bound)
