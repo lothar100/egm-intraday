@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticCampaignChildPins",
+  "campaignId": "chronological-paper-v1",
+  "sessions": [
+    {
+      "sessionId": "day-one",
+      "dateUtc": "2026-01-05",
+      "pins": {
+        "planSha256": "f52776020d40a5a1e6d876da863954711704e24324090bc9b931fcdd6ba279fe",
+        "quoteSha256": "4ce62dc1bfed4fb4e4cf2d1fad9437c8234007c98ba6bca9ddaa632d05f12f66",
+        "scenarioSha256": "61f1a28341d6b88def719636f46a6da3fe9cc80f09a36903365bd07274fab9bf",
+        "ledgerSha256": "c30c2a73bd22daa1367a8472be881f9133948a3b4c3c710ae015cd6f3fd5fd85"
+      }
+    },
+    {
+      "sessionId": "day-two",
+      "dateUtc": "2026-01-06",
+      "pins": {
+        "planSha256": "38e1ec9dee096e7eeaf519ba747bdd348ffb22ce9d05f92e7f57fd49d3f0a953",
+        "quoteSha256": "71436f5c5278b2ef9e58bc79c67ce1948b835771aca7e3c9fb5495adce50c47b",
+        "scenarioSha256": "66b17dc49bdcd644c1684d6b0a8e06b4dfc0ae7a5585cec461251b0b04f538cc",
+        "ledgerSha256": "95d7da489159736857aecebaa9d1da11c996df948787c0d70f4daef284f491af"
+      }
+    }
+  ]
+}

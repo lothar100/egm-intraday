@@ -44,6 +44,31 @@ internal static class SyntheticPaperCostBasis
     internal static void Write(string planPath, string planPin, string quotePath, string quotePin,
         string scenarioPath, string scenarioPin, string ledgerPath, string ledgerPin, Stream output)
     {
+        var (plan, projection) = Verify(planPath, planPin, quotePath, quotePin, scenarioPath, scenarioPin, ledgerPath, ledgerPin);
+        var report = projection.Report(plan, planPin);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(report, Json);
+        if (bytes.Length >= ReportLimit)
+            throw new SyntheticPaperCostBasisRefusal("cost-basis report exceeds its fixed byte budget");
+        output.Write(bytes);
+        output.WriteByte((byte)'\n');
+    }
+
+    internal sealed record NativeSession(string FixtureDateUtc, string FeePerUnitEachSide, int FillCount,
+        BigInteger RealizedNet, BigInteger NetCashMovement, BigInteger UnmarkedBasis, BigInteger FeesPaid,
+        int HeldUnits, PaperOrder? WorkingOrder);
+
+    internal static NativeSession VerifyForCampaign(string planPath, string planPin, string quotePath, string quotePin,
+        string scenarioPath, string scenarioPin, string ledgerPath, string ledgerPin)
+    {
+        var (plan, projection) = Verify(planPath, planPin, quotePath, quotePin, scenarioPath, scenarioPin, ledgerPath, ledgerPin);
+        return projection.Summarize(plan);
+    }
+
+    internal static BigInteger ReadExactFixtureMoney(string value) => PaperMoney.Scaled(Money(value, canonical: true));
+
+    private static (Plan Plan, Projection Projection) Verify(string planPath, string planPin, string quotePath, string quotePin,
+        string scenarioPath, string scenarioPin, string ledgerPath, string ledgerPin)
+    {
         if (new[] { planPin, quotePin, scenarioPin, ledgerPin }.Any(pin => !PinnedSyntheticInput.IsPin(pin)))
             throw new SyntheticPaperCostBasisRefusal("expected independent lowercase SHA-256 pins for all four inputs");
         var planBytes = PinnedSyntheticInput.Read(planPath, 8 << 10, planPin, "cost-basis plan");
@@ -78,12 +103,7 @@ internal static class SyntheticPaperCostBasis
                     throw new SyntheticPaperCostBasisRefusal("native replay changed an exact fixture quote token or scope");
             });
 
-        var report = projection.Report(plan, planPin);
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(report, Json);
-        if (bytes.Length >= ReportLimit)
-            throw new SyntheticPaperCostBasisRefusal("cost-basis report exceeds its fixed byte budget");
-        output.Write(bytes);
-        output.WriteByte((byte)'\n');
+        return (plan, projection);
     }
 
     private static RawQuote CheckQuote(string line, DateOnly day)
@@ -239,7 +259,14 @@ internal static class SyntheticPaperCostBasis
             }
         }
 
-        internal object Report(Plan plan, string planPin)
+        internal NativeSession Summarize(Plan plan)
+        {
+            _ = CheckedRemainingLots();
+            return new(plan.FixtureDateUtc, plan.FeePerUnitEachSide, flows.Count, realizedNet,
+                sellGross - buyGross - buyPaid - sellPaid, remainingBasis, buyPaid + sellPaid, held, terminalWorking);
+        }
+
+        private List<OpenLot> CheckedRemainingLots()
         {
             long queuedUnits = 0;
             BigInteger queuedGross = 0, queuedFees = 0;
@@ -257,6 +284,12 @@ internal static class SyntheticPaperCostBasis
             if (completedActions is null || queuedUnits != held || queuedGross != buyGross - matchedGross ||
                 queuedFees != buyPaid - matchedFees || queuedGross + queuedFees != remainingBasis)
                 throw new SyntheticPaperCostBasisRefusal("native completion or remaining basis did not reconcile");
+            return remaining;
+        }
+
+        internal object Report(Plan plan, string planPin)
+        {
+            var remaining = CheckedRemainingLots();
             bool unresolved = held != 0 || terminalWorking is not null;
             return new
             {

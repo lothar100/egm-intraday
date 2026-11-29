@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticCampaignExternalFlows",
+  "campaignId": "chronological-paper-v1",
+  "units": "fictionalQuoteUnits",
+  "days": [
+    {
+      "sessionId": "day-one",
+      "dateUtc": "2026-01-05",
+      "events": [
+        {
+          "flowId": "initial-deposit",
+          "kind": "deposit",
+          "amount": "500"
+        }
+      ]
+    },
+    {
+      "sessionId": "day-two",
+      "dateUtc": "2026-01-06",
+      "events": [
+        {
+          "flowId": "separate-withdrawal",
+          "kind": "withdrawal",
+          "amount": "50"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticPaperCampaignPlan",
+  "campaignId": "chronological-paper-v1",
+  "units": "fictionalQuoteUnits",
+  "openingBookedCash": "100",
+  "days": [
+    {
+      "sessionId": "day-one",
+      "dateUtc": "2026-01-05",
+      "localFiles": {
+        "plan": "day-one/fifo-plan.json",
+        "quotes": "day-one/quotes.jsonl",
+        "scenario": "day-one/scenario.json",
+        "ledger": "day-one/ledger.jsonl"
+      },
+      "pins": {
+        "planSha256": "f52776020d40a5a1e6d876da863954711704e24324090bc9b931fcdd6ba279fe",
+        "quoteSha256": "4ce62dc1bfed4fb4e4cf2d1fad9437c8234007c98ba6bca9ddaa632d05f12f66",
+        "scenarioSha256": "61f1a28341d6b88def719636f46a6da3fe9cc80f09a36903365bd07274fab9bf",
+        "ledgerSha256": "c30c2a73bd22daa1367a8472be881f9133948a3b4c3c710ae015cd6f3fd5fd85"
+      }
+    },
+    {
+      "sessionId": "day-two",
+      "dateUtc": "2026-01-06",
+      "localFiles": {
+        "plan": "day-two/fifo-plan.json",
+        "quotes": "day-two/quotes.jsonl",
+        "scenario": "day-two/scenario.json",
+        "ledger": "day-two/ledger.jsonl"
+      },
+      "pins": {
+        "planSha256": "38e1ec9dee096e7eeaf519ba747bdd348ffb22ce9d05f92e7f57fd49d3f0a953",
+        "quoteSha256": "71436f5c5278b2ef9e58bc79c67ce1948b835771aca7e3c9fb5495adce50c47b",
+        "scenarioSha256": "66b17dc49bdcd644c1684d6b0a8e06b4dfc0ae7a5585cec461251b0b04f538cc",
+        "ledgerSha256": "95d7da489159736857aecebaa9d1da11c996df948787c0d70f4daef284f491af"
+      }
+    }
+  ],
+  "flowTapeSha256": "737bd163db8abca12c0dde11f6d0a051ef53a88d0e706d4aad13399e08d31e4a",
+  "checkpointTapeSha256": "eb71c185e65ff10b485f49c4de6d237222605ec5dd1064d2ebc4e8f5f91b5568",
+  "childPinsSha256": "d0de117ff6356ed98b75e3e03a7a44fcd2f381ce04c0197a3b263b172a0e052e"
+}

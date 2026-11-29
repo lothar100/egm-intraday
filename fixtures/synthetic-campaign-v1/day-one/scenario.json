@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "quoteSha256": "4ce62dc1bfed4fb4e4cf2d1fad9437c8234007c98ba6bca9ddaa632d05f12f66",
+  "actions": [
+    {
+      "line": 1,
+      "type": "submit",
+      "id": "buy-one",
+      "orderId": "B1",
+      "side": "buy",
+      "units": 2
+    },
+    {
+      "line": 1,
+      "type": "fill",
+      "id": "first-lot",
+      "orderId": "B1",
+      "units": 2
+    },
+    {
+      "line": 2,
+      "type": "submit",
+      "id": "buy-two",
+      "orderId": "B2",
+      "side": "buy",
+      "units": 3
+    },
+    {
+      "line": 2,
+      "type": "fill",
+      "id": "second-lot",
+      "orderId": "B2",
+      "units": 3
+    },
+    {
+      "line": 3,
+      "type": "submit",
+      "id": "sell-one",
+      "orderId": "S1",
+      "side": "sell",
+      "units": 5
+    },
+    {
+      "line": 3,
+      "type": "requestCancel",
+      "id": "cancel-sell",
+      "orderId": "S1"
+    },
+    {
+      "line": 4,
+      "type": "fill",
+      "id": "rejected-on-retry",
+      "orderId": "S1",
+      "units": 1
+    },
+    {
+      "line": 5,
+      "type": "fill",
+      "id": "sell-cross-lots",
+      "orderId": "S1",
+      "units": 4
+    },
+    {
+      "line": 5,
+      "type": "fill",
+      "id": "sell-cross-lots",
+      "orderId": "S1",
+      "units": 4
+    },
+    {
+      "line": 5,
+      "type": "confirmCancel",
+      "id": "confirm-sell",
+      "orderId": "S1"
+    },
+    {
+      "line": 6,
+      "type": "submit",
+      "id": "sell-two",
+      "orderId": "S2",
+      "side": "sell",
+      "units": 1
+    },
+    {
+      "line": 6,
+      "type": "fill",
+      "id": "sell-final",
+      "orderId": "S2",
+      "units": 1
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticCampaignBookObservations",
+  "campaignId": "chronological-paper-v1",
+  "units": "fictionalQuoteUnits",
+  "observations": [
+    {
+      "observationId": "check-0",
+      "afterSessionCount": 0,
+      "sessionId": null,
+      "bookedCash": "100"
+    },
+    {
+      "observationId": "check-1",
+      "afterSessionCount": 1,
+      "sessionId": "day-one",
+      "bookedCash": "606"
+    },
+    {
+      "observationId": "check-2",
+      "afterSessionCount": 2,
+      "sessionId": "day-two",
+      "bookedCash": "554"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticPaperCostBasisPlan",
+  "source": "synthetic",
+  "instrument": "DEMO",
+  "fixtureDateUtc": "2026-01-05",
+  "accountingConvention": "fifoFromFlatPerFilledUnitEachSide",
+  "maxQuoteAgeMs": 250,
+  "feePerUnitEachSide": "0.1",
+  "quoteSha256": "4ce62dc1bfed4fb4e4cf2d1fad9437c8234007c98ba6bca9ddaa632d05f12f66",
+  "scenarioSha256": "61f1a28341d6b88def719636f46a6da3fe9cc80f09a36903365bd07274fab9bf",
+  "ledgerSha256": "c30c2a73bd22daa1367a8472be881f9133948a3b4c3c710ae015cd6f3fd5fd85"
+}

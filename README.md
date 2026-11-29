@@ -160,6 +160,8 @@ The [synthetic account equity rehearsal](egm/account-equity.md) checks projected
 
 The [native synthetic FIFO review](egm/synthetic-paper-cost-basis.md) verifies a complete ledger against the actual paper replay before separating realized net, fees, retained acquisition basis, unresolved exposure and booked cash. It does not value open units.
 
+The [synthetic paper campaign reconciliation](egm/synthetic-paper-campaign.md) checks booked cash across distinct verified flat sessions while separating contributions from trading net. Open inventory or even one working order withholds the combined totals, without hiding later standalone sessions.
+
 The [synthetic execution amendments rehearsal](egm/synthetic-execution-amendments.md) folds exact corrections, busts and retries over verified original fills without reopening orders or inferring account state.
 
 The [synthetic protective-exit inspector](egm/synthetic-protective-exit.md) separates an observed stop crossing from working, fill and cancellation receipts. It reports residual and uncovered units without assuming a flat account.

@@ -526,6 +526,31 @@ if (args.FirstOrDefault() == "synthetic-paper-cost-basis" && args is not [_, "--
     }
 }
 
+if (args.FirstOrDefault() == "synthetic-paper-campaign" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var campaignPlan, var campaignPlanPin, var campaignFlows, var campaignFlowPin,
+        var campaignChecks, var campaignCheckPin, var childPins, var childPinsPin, var campaignRoot])
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-paper-campaign <plan> <plan-sha256> <flows> <flows-sha256> <checkpoints> <checkpoints-sha256> <child-pins> <child-pins-sha256> <trusted-child-root>");
+        return 2;
+    }
+    try
+    {
+        SyntheticPaperCampaign.Write(campaignPlan, campaignPlanPin, campaignFlows, campaignFlowPin,
+            campaignChecks, campaignCheckPin, childPins, childPinsPin, campaignRoot, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException or KeyNotFoundException
+        or EntryPointNotFoundException or DllNotFoundException)
+    {
+        Console.Error.WriteLine(error is SyntheticPaperCampaignRefusal or SyntheticPaperCostBasisRefusal or CostStudyRefusal
+            ? $"Synthetic paper campaign failed: {error.Message}"
+            : "Synthetic paper campaign failed: invalid fixture, ledger mismatch, or local I/O failure.");
+        return 1;
+    }
+}
+
 const string eventWindowUsage = "Usage: Egm.Replay synthetic-event-window-review <event-window-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-event-window-review" && args is not [_, "--max-quote-age-ms", _])

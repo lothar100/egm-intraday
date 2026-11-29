@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "quoteSha256": "71436f5c5278b2ef9e58bc79c67ce1948b835771aca7e3c9fb5495adce50c47b",
+  "actions": [
+    {
+      "line": 1,
+      "type": "submit",
+      "id": "seed",
+      "orderId": "B1",
+      "side": "buy",
+      "units": 2
+    },
+    {
+      "line": 1,
+      "type": "fill",
+      "id": "b1",
+      "orderId": "B1",
+      "units": 2
+    },
+    {
+      "line": 2,
+      "type": "submit",
+      "id": "sell",
+      "orderId": "S1",
+      "side": "sell",
+      "units": 2
+    },
+    {
+      "line": 2,
+      "type": "fill",
+      "id": "s1",
+      "orderId": "S1",
+      "units": 2
+    }
+  ]
+}
