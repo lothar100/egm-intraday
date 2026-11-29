@@ -41,6 +41,7 @@ flatten_project=src/Egm.FlattenEvidence/Egm.FlattenEvidence.csproj
 owner_project=src/Egm.PaperOwnerEvidence/Egm.PaperOwnerEvidence.csproj
 flow_drawdown_project=src/Egm.PaperFlowDrawdownEvidence/Egm.PaperFlowDrawdownEvidence.csproj
 loss_project=src/Egm.PaperLossStopEvidence/Egm.PaperLossStopEvidence.csproj
+protective_limit_project=src/Egm.PaperProtectiveLimitEvidence/Egm.PaperProtectiveLimitEvidence.csproj
 time_project=src/Egm.PaperTimeStopEvidence/Egm.PaperTimeStopEvidence.csproj
 session_project=src/Egm.PaperSessionBoundaryEvidence/Egm.PaperSessionBoundaryEvidence.csproj
 portfolio_project=src/Egm.PortfolioCohortEvidence/Egm.PortfolioCohortEvidence.csproj
@@ -55,7 +56,7 @@ suite=(
     verify_capture_readiness verify_reconnect
     verify_snapshot_bridge
     verify_incremental_engine verify_retained_handoff verify_retained_artifact
-    verify_engine_checkpoint verify_exact_age_restart verify_checkpoint_timing verify_partial_fill_loss verify_synthetic_fenced_paper verify_synthetic_paper_controls verify_synthetic_flatten_evidence verify_synthetic_paper_marked_loss verify_synthetic_paper_marked_loss_restart verify_synthetic_paper_holding_time verify_synthetic_paper_session_boundary verify_synthetic_ordered_advisory verify_synthetic_paper_match verify_synthetic_shared_budget verify_paper_operational_envelope
+    verify_engine_checkpoint verify_exact_age_restart verify_checkpoint_timing verify_partial_fill_loss verify_synthetic_fenced_paper verify_synthetic_paper_controls verify_synthetic_flatten_evidence verify_synthetic_paper_marked_loss verify_synthetic_paper_marked_loss_restart verify_native_protective_limit verify_synthetic_paper_holding_time verify_synthetic_paper_session_boundary verify_synthetic_ordered_advisory verify_synthetic_paper_match verify_synthetic_shared_budget verify_paper_operational_envelope
     verify_dot_publication_crash
     verify_portable_checkpoint
     verify_omarchy_preview
@@ -165,6 +166,13 @@ dotnet build "$submit_recovery_project" --configuration Release --no-restore --a
     --warnaserror -m:1 -nr:false -p:UseSharedCompilation=false -p:BuildProjectReferences=false | tee "$dest/paper-submit-recovery-build.log"
 submit_recovery="$dest/build/bin/Egm.PaperSubmitRecoveryEvidence/release/Egm.PaperSubmitRecoveryEvidence.dll"
 cmp -- "$dll" "$(dirname -- "$submit_recovery")/Egm.Replay.dll"
+# Native quote-triggered protective limit rehearses a separate finite fixture.
+dotnet restore "$protective_limit_project" --artifacts-path "$dest/build" --configfile "$dest/NuGet.Config" \
+    --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/protective-limit-restore.log"
+dotnet build "$protective_limit_project" --configuration Release --no-restore --artifacts-path "$dest/build" \
+    --warnaserror -m:1 -nr:false -p:UseSharedCompilation=false -p:BuildProjectReferences=false | tee "$dest/protective-limit-build.log"
+protective_limit="$dest/build/bin/Egm.PaperProtectiveLimitEvidence/release/Egm.PaperProtectiveLimitEvidence.dll"
+cmp -- "$dll" "$(dirname -- "$protective_limit")/Egm.Replay.dll"
 # The opt-in attribution controller calls native Apply; old Replay never uses it.
 dotnet restore "$owner_project" --artifacts-path "$dest/build" --configfile "$dest/NuGet.Config" \
     --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/paper-owner-restore.log"
@@ -256,6 +264,7 @@ for tester in "${suite[@]}"; do
         verify_synthetic_flatten_evidence) python3 "tests/$tester.py" "$flatten" "$dll" "$d/synthetic-flatten-evidence.json";;
         verify_synthetic_paper_marked_loss) python3 "tests/$tester.py" "$loss" "$dll" "$d/synthetic-paper-marked-loss.json";;
         verify_synthetic_paper_marked_loss_restart) python3 "tests/$tester.py" "$loss" "$d/synthetic-paper-marked-loss-continuation.json";;
+        verify_native_protective_limit) python3 "tests/$tester.py" "$protective_limit" "$dll" "$d/native-protective-limit.json";;
         verify_synthetic_paper_holding_time) python3 "tests/$tester.py" "$time_stop" "$dll" "$d/synthetic-paper-holding-time-stop.json";;
         verify_synthetic_paper_session_boundary) python3 "tests/$tester.py" "$session_boundary" "$dll" "$d/synthetic-paper-session-boundary.json";;
         verify_synthetic_ordered_advisory) python3 "tests/$tester.py" "$entry" "$dll" "$d/synthetic-paper-ordered-advisory.json";;

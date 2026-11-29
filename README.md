@@ -87,6 +87,8 @@ The [synthetic owner-scoped paper reduction rehearsal](egm/synthetic-paper-owner
 
 The [synthetic contribution-neutral drawdown diagnostic](egm/synthetic-paper-flow-drawdown.md) shows how native paper fills and exact current bids affect observed drawdown without treating fixture deposits or withdrawals as gains or losses. It preserves missing marks as gaps and does not change entry or exit rules.
 
+The [synthetic bid-triggered protective limit](egm/synthetic-paper-protective-limit.md) distinguishes an observed stop from a working exit and an actual native fill. The same fixture can fill at one limit and remain exposed at another.
+
 The separate [synthetic holding-time stop](egm/synthetic-paper-holding-time.md) starts at the first native fill and demonstrates an observed deadline, pending cancellation and a later reducing order without relying on a wall clock.
 
 The separate [synthetic session close versus hold](egm/synthetic-paper-session-boundary.md) compares two policies behind one native entry cutoff without hiding cancel-pending or unfilled exposure.
