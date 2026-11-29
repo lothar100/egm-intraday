@@ -6,7 +6,7 @@ namespace Egm.Replay;
 internal sealed record StudyInput(int SchemaVersion, StudySession?[] Sessions);
 internal sealed record StudySession(string Id, string Split, DateTimeOffset StartAtUtc, JsonElement[] Quotes);
 
-internal enum StrategyProjection { Study, ExitAudit, Matched, Selector, BarrierLabels, BlockOmission, CostSensitivity }
+internal enum StrategyProjection { Study, ExitAudit, Matched, Selector, BarrierLabels, BlockOmission, CostSensitivity, EntryLatency }
 
 internal static partial class StrategyStudy
 {
@@ -17,6 +17,7 @@ internal static partial class StrategyStudy
     private const decimal Slippage = 0.01m;
     private static readonly ExecutionCosts LegacyCosts = new(Fee, Slippage);
     private const decimal TrailingThreshold = 0.04m;
+    private const int EntryReceiptWindowSeconds = 2;
     private const int ExitTargetDelaySeconds = 4;
     private const int ExitReceiptWindowSeconds = 3;
     private static readonly string[] Arms = ["noTrade", "fixedEntry", "trailingBid"];
@@ -26,7 +27,7 @@ internal static partial class StrategyStudy
         WriteCore(PaperScenario.ReadBounded(path, "studyByteLimit"), output, projection, planPath, blockCase);
 
     private static void WriteCore(byte[] bytes, Stream output, StrategyProjection projection,
-        string? planPath = null, string? blockCase = null, CostPlan? costPlan = null)
+        string? planPath = null, string? blockCase = null, CostPlan? costPlan = null, LatencyPlan? latencyPlan = null)
     {
         bool matchPairs = projection is StrategyProjection.Matched or StrategyProjection.BlockOmission;
         bool explainExits = projection == StrategyProjection.ExitAudit || matchPairs;
@@ -39,6 +40,7 @@ internal static partial class StrategyStudy
         var barrierSessions = barrierPlan is null ? null : new List<LabelResult>(input.Sessions.Length);
         var sessions = new List<SessionResult>(input.Sessions.Length);
         var costSessions = costPlan is null ? null : new List<CostSession>(input.Sessions.Length);
+        var latencySessions = latencyPlan is null ? null : new List<LatencySession>(input.Sessions.Length);
         var exitSessions = projection == StrategyProjection.ExitAudit ? new List<ExitSession>(input.Sessions.Length) : null;
         var matchedSessions = matchPairs ? new List<MatchedSession>(input.Sessions.Length) : null;
         var selectorSessions = projection == StrategyProjection.Selector ? new List<SelectorSession>(input.Sessions.Length) : null;
@@ -69,6 +71,11 @@ internal static partial class StrategyStudy
             if (costPlan is not null)
             {
                 costSessions!.Add(CompareCosts(session, rawSessions[i].GetProperty("quotes"), audits, costPlan));
+                continue;
+            }
+            if (latencyPlan is not null)
+            {
+                latencySessions!.Add(CompareEntryLatencies(session, rawSessions[i].GetProperty("quotes"), audits, latencyPlan));
                 continue;
             }
             if (barrierPlan is not null)
@@ -107,6 +114,7 @@ internal static partial class StrategyStudy
         var inputSha256 = Convert.ToHexStringLower(SHA256.HashData(bytes));
         object report = projection switch
         {
+            StrategyProjection.EntryLatency => EntryLatencyReport(inputSha256, latencyPlan!, latencySessions!),
             StrategyProjection.CostSensitivity => CostReport(inputSha256, costPlan!, costSessions!),
             StrategyProjection.BarrierLabels => Barriers(inputSha256, barrierPlan!, barrierSessions!),
             StrategyProjection.ExitAudit => new
@@ -129,6 +137,8 @@ internal static partial class StrategyStudy
         var serialized = JsonSerializer.SerializeToUtf8Bytes(report, QuoteReplayReader.Json);
         if (projection == StrategyProjection.CostSensitivity && serialized.Length >= CostReportByteLimit)
             throw new CostStudyRefusal("cost sensitivity report exceeded its byte budget");
+        if (projection == StrategyProjection.EntryLatency && serialized.Length >= LatencyReportByteLimit)
+            throw new LatencyStudyRefusal("entry-latency report exceeded its byte budget");
         output.Write(serialized);
         output.WriteByte((byte)'\n');
     }
@@ -168,9 +178,10 @@ internal static partial class StrategyStudy
     private readonly record struct ExecutionCosts(decimal Fee, decimal Slippage);
 
     private static ArmResult Simulate(string arm, DateTimeOffset start, QuoteAudit[] audits,
-        ExecutionCosts costs, List<ExitRow>? exitRows)
+        ExecutionCosts costs, List<ExitRow>? exitRows, EntryDelay delay = default, EntryTrace? entryTrace = null)
     {
         Signal? intent = null;
+        EntrySchedule? entrySchedule = null;
         Fill? entry = null, exit = null;
         DateTimeOffset? exitTarget = null;
         var history = new Queue<decimal>(3);
@@ -197,18 +208,19 @@ internal static partial class StrategyStudy
                     salePricePositive, sourceAfterTarget, arrivedByDeadline, decision, marked));
                 if (!marked) continue;
             }
+            else if (intent is not null)
+            {
+                if (!a.EntryDataReady) history.Clear();
+                var decision = EvaluateEntry(a, entrySchedule!, entryTrace);
+                if (decision != EntryDecision.Filled) continue;
+                entry = FillAt(a, q.Ask, costs, buy: true);
+                exitTarget = q.ReceivedAtUtc.AddSeconds(ExitTargetDelaySeconds);
+                if (q.Bid <= costs.Slippage) continue;
+            }
             else if (!a.EntryDataReady)
             {
                 history.Clear();
                 continue;
-            }
-            else if (intent is not null)
-            {
-                if (q.EventAtUtc <= intent.ReceivedAtUtc || q.ReceivedAtUtc > intent.ReceivedAtUtc.AddSeconds(2))
-                    continue;
-                entry = FillAt(a, q.Ask, costs, buy: true);
-                exitTarget = q.ReceivedAtUtc.AddSeconds(ExitTargetDelaySeconds);
-                if (q.Bid <= costs.Slippage) continue;
             }
             else
             {
@@ -216,7 +228,11 @@ internal static partial class StrategyStudy
                 history.Enqueue(q.Bid);
                 if (q.ReceivedAtUtc >= start.AddSeconds(2) && q.ReceivedAtUtc <= start.AddSeconds(5) &&
                     (arm == "fixedEntry" || (history.Count == 3 && q.Bid - history.Peek() >= TrailingThreshold)))
+                {
                     intent = new(a.Line, q.EventAtUtc, q.ReceivedAtUtc, q.Bid);
+                    entrySchedule = ScheduleEntry(q.ReceivedAtUtc, delay);
+                    if (entryTrace is not null) entryTrace.Schedule = entrySchedule;
+                }
                 continue; // An intent never consumes the quote that produced it.
             }
 

@@ -136,6 +136,8 @@ dotnet run --project src/Egm.Replay -- strategy-study fixtures/synthetic-strateg
 The study compares no trade, fixed entry and a trailing bid signal on the same fixtures. It reports simulated bid/ask execution after fees and slippage, observed drawdown, and exposure left unresolved when no eligible exit exists. See the [frozen protocol](egm/strategy-comparison.md) and [verification with results](egm/strategy-comparison-evidence.md). This does not test profitability.
 The [synthetic execution-cost sensitivity report](egm/strategy-cost-sensitivity.md) reruns those arms on the same pinned quotes with different modeled fees and slippage, separating changed exit quotes and unresolved sessions from cost-only differences.
 
+The [synthetic entry-latency sensitivity report](egm/strategy-entry-latency.md) tests how authored delays affect the first usable quote without moving the original deadline or claiming measured latency.
+
 Run `strategy-exit-audit` with the same manifest to see which observed rows allowed a simulated sale, only a mark, or neither. The [synthetic exit stress evidence](egm/strategy-exit-audit.md) includes paired 100 ns boundary cases and reconciles marks with actually booked simulated cash. The original comparison is unchanged.
 
 Run `strategy-matched-report` to compare the same session across arms, see their first different recorded event, and withhold a complete comparison when any paired window remains open. The [matched evidence](egm/strategy-matched-report.md) separates booked cash, unresolved exposure and hypothetical marks. It does not rank strategies or import scripted paper archives.

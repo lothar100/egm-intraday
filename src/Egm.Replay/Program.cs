@@ -723,6 +723,29 @@ if (args.FirstOrDefault() == "synthetic-paired-block-omission" && args is not [_
     }
 }
 
+if (args.FirstOrDefault() == "strategy-entry-latency" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var latencyStudy, var studySha256, var latencyPlan, var latencyPlanSha256])
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay strategy-entry-latency <study.json> <study-sha256> <plan.json> <plan-sha256>");
+        return 2;
+    }
+    try
+    {
+        StrategyStudy.WriteEntryLatency(latencyStudy, studySha256, latencyPlan, latencyPlanSha256, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException
+        or EntryPointNotFoundException or DllNotFoundException)
+    {
+        Console.Error.WriteLine(error is LatencyStudyRefusal or CostStudyRefusal
+            ? $"Synthetic entry-latency sensitivity failed: {error.Message}"
+            : "Synthetic entry-latency sensitivity failed: invalid study input or local I/O failure.");
+        return 1;
+    }
+}
+
 if (args.FirstOrDefault() == "strategy-cost-sensitivity" && args is not [_, "--max-quote-age-ms", _])
 {
     if (args is not [_, var costStudy, var studySha256, var costPlan, var costPlanSha256])

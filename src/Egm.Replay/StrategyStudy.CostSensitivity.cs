@@ -47,7 +47,7 @@ internal static partial class StrategyStudy
     {
         using var doc = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = 8 });
         var input = doc.RootElement;
-        if (!HasCostFields(input, "schemaVersion", "protocol", "studySha256", "referenceCaseId", "cases") ||
+        if (!HasExactFields(input, "schemaVersion", "protocol", "studySha256", "referenceCaseId", "cases") ||
             !ExactCentInteger(input.GetProperty("schemaVersion"), 1, out var version) || version != 1 ||
             !HasString(input, "protocol", CostProtocol) || !input.TryGetProperty("cases", out var entries) ||
             entries.ValueKind != JsonValueKind.Array || entries.GetArrayLength() is < 2 or > 8 ||
@@ -62,7 +62,7 @@ internal static partial class StrategyStudy
         var cases = new List<CostCase>(entries.GetArrayLength());
         foreach (var entry in entries.EnumerateArray())
         {
-            if (!HasCostFields(entry, "id", "feePerFillCents", "slippagePerFillCents") ||
+            if (!HasExactFields(entry, "id", "feePerFillCents", "slippagePerFillCents") ||
                 entry.GetProperty("id").ValueKind != JsonValueKind.String ||
                 !ExactCentInteger(entry.GetProperty("feePerFillCents"), CostCentsLimit, out var fee) ||
                 !ExactCentInteger(entry.GetProperty("slippagePerFillCents"), CostCentsLimit, out var slip))
@@ -81,7 +81,7 @@ internal static partial class StrategyStudy
         return new(planSha256, reference, cases.OrderBy(c => c.Id, StringComparer.Ordinal).ToArray());
     }
 
-    private static bool HasCostFields(JsonElement item, params string[] names) =>
+    private static bool HasExactFields(JsonElement item, params string[] names) =>
         item.ValueKind == JsonValueKind.Object && item.EnumerateObject().Count() == names.Length &&
         names.All(n => item.TryGetProperty(n, out _));
 
@@ -97,9 +97,7 @@ internal static partial class StrategyStudy
 
     private static CostSession CompareCosts(StudySession session, JsonElement rawQuotes, QuoteAudit[] audits, CostPlan plan)
     {
-        var anchors = audits.Select((q, i) => new RecordedQuoteAnchor(q.Line, q.Quote.Sequence,
-            q.Quote.EventAtUtc, q.Quote.ReceivedAtUtc,
-            PinnedSyntheticInput.Hash(Encoding.UTF8.GetBytes(session.Quotes[i].GetRawText())))).ToArray();
+        var anchors = BindQuoteAnchors(session, audits);
         RecordedQuoteAnchor ByLine(long line) => anchors[checked((int)line - 1)];
         RecordedQuoteAnchor? Optional(long? line) => line is long n ? ByLine(n) : null;
         CostFill? FillResult(Fill? fill) => fill is null
@@ -142,9 +140,15 @@ internal static partial class StrategyStudy
             }
             cases.Add(new(cost.Id, arms));
         }
-        return new(session.Id, session.Split, PinnedSyntheticInput.Hash(Encoding.UTF8.GetBytes(rawQuotes.GetRawText())),
-            cases.ToArray());
+        return new(session.Id, session.Split, RawJsonSha256(rawQuotes), cases.ToArray());
     }
+
+    private static string RawJsonSha256(JsonElement data) =>
+        PinnedSyntheticInput.Hash(Encoding.UTF8.GetBytes(data.GetRawText()));
+
+    private static RecordedQuoteAnchor[] BindQuoteAnchors(StudySession session, QuoteAudit[] audits) =>
+        audits.Select((q, i) => new RecordedQuoteAnchor(q.Line, q.Quote.Sequence,
+            q.Quote.EventAtUtc, q.Quote.ReceivedAtUtc, RawJsonSha256(session.Quotes[i]))).ToArray();
 
     private static object CostReport(string studySha256, CostPlan plan, List<CostSession> sessions)
     {

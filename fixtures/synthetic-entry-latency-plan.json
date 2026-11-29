@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "protocol": "synthetic-entry-latency-sensitivity-v1",
+  "studySha256": "a3b425274c1acf7595c66ab441c7e0999847dfd94aca714f9207211dad78c6e9",
+  "referenceCaseId": "reference",
+  "cases": [
+    {
+      "id": "reference",
+      "ruleReadyHoldoffTicks": 0,
+      "requestHandoffHoldoffTicks": 0,
+      "localAvailabilityTransitTicks": 0
+    },
+    {
+      "id": "segmented",
+      "ruleReadyHoldoffTicks": 1000000,
+      "requestHandoffHoldoffTicks": 500000,
+      "localAvailabilityTransitTicks": 1500000
+    },
+    {
+      "id": "transit",
+      "ruleReadyHoldoffTicks": 0,
+      "requestHandoffHoldoffTicks": 0,
+      "localAvailabilityTransitTicks": 3000000
+    },
+    {
+      "id": "on-final-tick",
+      "ruleReadyHoldoffTicks": 0,
+      "requestHandoffHoldoffTicks": 0,
+      "localAvailabilityTransitTicks": 20000000
+    },
+    {
+      "id": "one-before-final",
+      "ruleReadyHoldoffTicks": 0,
+      "requestHandoffHoldoffTicks": 0,
+      "localAvailabilityTransitTicks": 19999999
+    },
+    {
+      "id": "late-rule",
+      "ruleReadyHoldoffTicks": 20000001,
+      "requestHandoffHoldoffTicks": 0,
+      "localAvailabilityTransitTicks": 0
+    },
+    {
+      "id": "request-at-cutoff",
+      "ruleReadyHoldoffTicks": 11000000,
+      "requestHandoffHoldoffTicks": 9000000,
+      "localAvailabilityTransitTicks": 1
+    },
+    {
+      "id": "late-handoff",
+      "ruleReadyHoldoffTicks": 10000000,
+      "requestHandoffHoldoffTicks": 10000001,
+      "localAvailabilityTransitTicks": 0
+    }
+  ]
+}
