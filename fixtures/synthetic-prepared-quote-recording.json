@@ -1,0 +1,43 @@
+{
+  "clocks": {
+    "localReceiptNs": "localObservedUtc",
+    "providerCaptureNs": "providerCaptureUtc",
+    "relation": "unverified",
+    "sourceEventNs": "sourceEventUtc"
+  },
+  "dataSha256": "b1afeb0e21ce2efb812b01bfe7e8f6500ceb6aae93ccb90e150f4593e3da9c16",
+  "kind": "localQuotePreparationDeclaration",
+  "mapping": {
+    "clock": "localReceiptNs",
+    "nativeSymbol": "ALPHA-X",
+    "source": "SyntheticDeck",
+    "symbol": "ALPHA",
+    "validFromNs": "1700000000000000000",
+    "validUntilNs": "1700000000000000020",
+    "venue": "SyntheticVenue",
+    "venueScope": "singleVenueTopOfBook"
+  },
+  "origin": "syntheticFixture",
+  "permissions": {
+    "derive": true,
+    "read": true,
+    "reference": "authored-test-only",
+    "retainPrivate": true,
+    "retention": "privateNoRepo"
+  },
+  "profile": "egm-neutral-quote-integer-csv-v1",
+  "recordingId": "fixture-three-clocks",
+  "rowCount": 6,
+  "schemaVersion": 1,
+  "units": {
+    "priceDenominator": "1000000000",
+    "priceSentinel": "9223372036854775807",
+    "timeUnit": "unixNanoseconds"
+  },
+  "window": {
+    "clock": "localReceiptNs",
+    "endNs": "1700000000000000020",
+    "physicalOrder": "asRecorded",
+    "startNs": "1700000000000000001"
+  }
+}
