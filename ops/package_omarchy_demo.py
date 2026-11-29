@@ -12,8 +12,9 @@ import time
 # The source check includes ignored artifacts. Importing the trusted local protocol must leave no cache.
 sys.dont_write_bytecode = True
 from omarchy_paced_stream import (BUILD_SLOTS, CAPSULE_KIND, CAPSULE_LIMIT, DECODED_LIMIT, FIXTURES,
-                                 MEMBER_LIMITS, PHASE_LIMIT, Cancelled, build_manifest, cancellation,
-                                 canonical_capsule, emit, hex_pin, owned_child, read_bounded, sha256)
+                                 MEMBER_LIMITS, PHASE_LIMIT, SUITE_CAPSULE_KIND, SUITE_FIXTURES, SUITE_MEMBER_LIMITS,
+                                 Cancelled, build_manifest, cancellation, canonical_capsule, emit, hex_pin,
+                                 owned_child, read_bounded, sha256)
 
 ROOT = Path(__file__).resolve().parents[1]
 GIT = "/usr/bin/git"
@@ -24,7 +25,7 @@ class UncertainPublication(Exception):
     """The requested name may now exist; do not overwrite it or derive a trusted pin from it."""
 
 
-def clean_origin(root, commit, tree, check):
+def clean_origin(root, commit, tree, check, *, suite=False):
     if not hex_pin(commit, 40) or not hex_pin(tree, 40):
         raise ValueError("supply the independently expected origin commit and tree")
     # Match only the selected local Git checkout. Never lazy-fetch missing objects or run fsmonitor.
@@ -52,7 +53,9 @@ def clean_origin(root, commit, tree, check):
     # Exact portable inputs must be tracked, not merely added through a different ignored view.
     tracked = {field[2:] for field in flags[:-1]}
     relevant = {"ops/package_omarchy_demo.py", "ops/omarchy_paced_stream.py",
-                *(f"fixtures/{name}" for name, _, _ in FIXTURES)}
+                *(f"fixtures/{name}" for name, _, _ in (SUITE_FIXTURES if suite else FIXTURES))}
+    if suite:
+        relevant.update(("ops/package_omarchy_suite.py", "ops/omarchy_explorer_history.py", "ops/omarchy_demo.py"))
     if not {name.encode("ascii") for name in relevant} <= tracked:
         raise ValueError("origin checkout lacks a tracked portable input")
 
@@ -87,30 +90,32 @@ def release_members(evidence, expected, check):
     return result
 
 
-def make_capsule(root, evidence, commit, tree, expected, check):
-    clean_origin(root, commit, tree, check)
+def make_capsule(root, evidence, commit, tree, expected, check, *, suite=False):
+    clean_origin(root, commit, tree, check, suite=suite)
     contents = release_members(evidence, expected, check)
     if (root / "fixtures").resolve(strict=True) != root / "fixtures":
         raise ValueError("portable fixture directory must not alias another path")
-    for name, size, digest in FIXTURES:
+    for name, size, digest in (SUITE_FIXTURES if suite else FIXTURES):
         check()
         data = read_bounded(root / "fixtures" / name, size)
         if len(data) != size or sha256(data) != digest:
-            raise ValueError("portable origin fixture is not the fixed same-run input")
+            raise ValueError("portable origin fixture is not the fixed suite input" if suite else
+                             "portable origin fixture is not the fixed same-run input")
         contents[name] = data
     if sum(map(len, contents.values())) > DECODED_LIMIT:
         raise ValueError("portable demo decoded input exceeds its byte ceiling")
     members = []
-    for name, _ in MEMBER_LIMITS:
+    for name, _ in (SUITE_MEMBER_LIMITS if suite else MEMBER_LIMITS):
         check()
         data = contents[name]
         members.append(dict(name=name, bytes=len(data), sha256=sha256(data),
                             data=base64.b64encode(data).decode("ascii")))
-    payload = canonical_capsule(dict(schemaVersion=1, kind=CAPSULE_KIND, sourceCommit=commit,
+    payload = canonical_capsule(dict(schemaVersion=1, kind=SUITE_CAPSULE_KIND if suite else CAPSULE_KIND,
+                                    sourceCommit=commit,
                                     sourceTree=tree, buildManifestSha256=expected, members=members))
     if len(payload) > CAPSULE_LIMIT:
         raise ValueError("portable capsule exceeds its encoded byte ceiling")
-    clean_origin(root, commit, tree, check)
+    clean_origin(root, commit, tree, check, suite=suite)
     return payload
 
 
@@ -152,13 +157,14 @@ def install_new(path, payload, check):
             pass
 
 
-def package(args, check):
+def package(args, check, *, suite=False):
     evidence = args.evidence.resolve(strict=True)
     if evidence.is_relative_to(ROOT):
         raise ValueError("select the previously validated offline evidence outside the source checkout")
-    capsule = make_capsule(ROOT, evidence, args.source_commit, args.source_tree, args.build_sha256, check)
+    capsule = make_capsule(ROOT, evidence, args.source_commit, args.source_tree, args.build_sha256, check, suite=suite)
     install_new(args.output, capsule, check)
-    receipt = canonical_capsule(dict(kind="egmPortableOmarchyCapsuleCreated", schemaVersion=1,
+    receipt_kind = "egmPortableOmarchySuiteCreated" if suite else "egmPortableOmarchyCapsuleCreated"
+    receipt = canonical_capsule(dict(kind=receipt_kind, schemaVersion=1,
                                      capsuleSha256=sha256(capsule), bytes=len(capsule),
                                      buildManifestSha256=args.build_sha256,
                                      sourceCommit=args.source_commit, sourceTree=args.source_tree))
@@ -170,8 +176,9 @@ def package(args, check):
     return 0
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(*, suite=False):
+    description = "Package both independently pinned offline demos into one portable suite." if suite else __doc__
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("evidence", type=Path, help="output directory from an already successful trusted offline run")
     parser.add_argument("output", type=Path, help="new local capsule filename outside the checkout")
     parser.add_argument("source_commit")
@@ -181,7 +188,7 @@ def main():
     try:
         with cancellation() as check:
             try:
-                return package(args, check)
+                return package(args, check, suite=suite)
             except UncertainPublication as error:
                 message = f"Portable capsule publication uncertain after {error}; the name may exist, never repin it."
             except (OSError, ValueError, subprocess.TimeoutExpired) as error:

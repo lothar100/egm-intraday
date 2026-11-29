@@ -23,6 +23,15 @@ FIXTURES = (
     ("synthetic-same-run-policy-v1.json", 224, "10fe325bf4c39b5db732108924d1c5f8e26d7a9aec0c0d3efc5c83fdcb4d5673"),
     ("synthetic-same-run-receipts-v1.json", 11078, "9045f1b7754db69c699d41ae1335aedbe864e73aa0cdc5e253e90fb82d45511e"),
 )
+EXPLORER_RUN = "687738012eda09760285fe6b94addd8187f2496ce32b50db17e064acde381747"
+EXPLORER_FIXTURES = (
+    FIXTURES[0],  # The same native quote tape is shared, not packaged twice.
+    ("synthetic-risk-scenario.json", 1039, "0fb493122bcc9971cacc66d0e440ec73ee4ef66d58633b7c95df577ad09ecfee"),
+    ("synthetic-risk-policy.json", 224, "8b4e382ce4167b5488b0a19e7f38fe02298396896d01cdf4a15f583fdebff057"),
+)
+EXPLORER_PIPE_DIAGNOSTIC = (b"Snapshot pipe completed at revision 12; risk SHA-256 "
+                            b"86a17d217579f82bc9f19022a251d1443aca6244cc310a201f797c2d2a30c025.\n")
+SUITE_FIXTURES = FIXTURES + EXPLORER_FIXTURES[1:]
 REPORT_LENGTH = 11441
 REPORT_SHA = "31251cfbc37b20ac2bd8b380b16427a8f5fc246eec4169540d4065e18a7a8619"
 STREAM_LENGTH = 3175
@@ -36,6 +45,7 @@ POLL = 0.05
 INTERVAL = 1.5  # Presentation delivery, not an engine, market-data, or model clock.
 ROLES = ("explorer", "paper", "detail", "liveDisabled")
 CAPSULE_KIND = "egmOfflineOmarchyPacedDemo"
+SUITE_CAPSULE_KIND = "egmOfflineOmarchyDemoSuite"
 CAPSULE_LIMIT = 5 * 1024 * 1024
 DECODED_LIMIT = 3 * 1024 * 1024
 # Slot name, old guarded-run manifest path, private runtime basename, byte ceiling.
@@ -55,6 +65,7 @@ BUILD_SLOTS = tuple(
 )
 MEMBER_LIMITS = tuple((slot, limit) for slot, _, _, _, limit in BUILD_SLOTS) + tuple(
     (name, length) for name, length, _ in FIXTURES)
+SUITE_MEMBER_LIMITS = MEMBER_LIMITS + tuple((name, length) for name, length, _ in EXPLORER_FIXTURES[1:])
 
 
 
@@ -345,6 +356,143 @@ def run(gtk, build_paths, root, work, env, read_file, sha, check):
 
 
 
+def capture_explorer(replay, root, work, env, check):
+    inputs = []
+    for name, length, digest in EXPLORER_FIXTURES:
+        check()
+        raw = read_bounded(root / "fixtures" / name, length)
+        if len(raw) != length or sha256(raw) != digest:
+            raise ValueError("the independently fixed Explorer fixture did not match")
+        target = work / name
+        target.write_bytes(raw)
+        inputs.append(target)
+    quotes, scenario, policy = inputs
+    age = ["--max-quote-age-ms", "250"]
+    specs = (
+        ("native.frames", ["snapshot-pipe", quotes, "--scenario", scenario, "--policy", policy, *age],
+         8163, "2aab145d33e5a82506faa40d9c122f6424658696369f7320783f911903e49fae", EXPLORER_PIPE_DIAGNOSTIC),
+        ("native-quotes.json", ["recorded-quote-receipt", quotes, *age],
+         2903, "4a4419b47c39a326be597bc1549f073593812cdbbcb23dfe04888a22292e108c", b""),
+        ("native-quote-clock.json", ["recorded-quote-clock", quotes, *age],
+         3348, "6f8b8c27ae81f288c491907b571e6e332631931f2ef53c7f1feb8cd2d3302e28", b""),
+    )
+    paths = []
+    for name, args, length, digest, diagnostic in specs:
+        raw = fixed_capture("dotnet", replay, args, work, env, check, length, digest, diagnostic, sha256)
+        path = work / name
+        path.write_bytes(raw)
+        paths.append(path)
+        if name == "native.frames":
+            frames = unpack_explorer(raw)
+    return paths, frames
+
+
+def unpack_explorer(wire):
+    frames = []
+    for rev in range(13):
+        n = int.from_bytes(wire[:4], "big")
+        if not 0 < n <= 2048 or len(wire) < 4 + n:
+            raise ValueError("incomplete framed Explorer fixture")
+        raw, wire = wire[:4+n], wire[4+n:]
+        frame = json.loads(raw[4:])
+        snap = frame["snapshot"]
+        if (snap["runId"], snap["epoch"], snap["revision"], snap["state"]["complete"]) != (EXPLORER_RUN, EPOCH, rev, rev == 12):
+            raise ValueError("wrong frozen Explorer frame identity")
+        frames.append((raw, frame))
+    if wire:
+        raise ValueError("unexpected Explorer fixture data after terminal frame")
+    return frames
+
+
+def observe_explorer(io, initial, spare, frames):
+    deadline, offset, version = time.monotonic() + PHASE_LIMIT, 0, 0
+
+    def read(stage, frame, count, status, end=None):
+        nonlocal offset, version
+
+        def line_available():
+            if len(io.output) - offset > 20 * 1024 and io.output.find(b"\n", offset, offset+20*1024) < 0:
+                raise ValueError("Explorer native observer row exceeded its cap")
+            return io.output.find(b"\n", offset) >= 0 or io.done()
+
+        io.wait_until(line_available, deadline)
+        stop = io.output.find(b"\n", offset)
+        if stop < 0:
+            raise ValueError("Explorer native observer ended before its expected row")
+        actual = json.loads(io.output[offset:stop])
+        value, plan = actual["value"], actual["plan"]
+        cursor = dict(status=status, runId=None, epoch=None, revision=None, snapshotSha256=None)
+        state = None
+        if frame is not None:
+            cursor.update(runId=EXPLORER_RUN, epoch=EPOCH, revision=frame["snapshot"]["revision"],
+                          snapshotSha256=frame["snapshotSha256"])
+            state = frame["snapshot"]["state"]
+        view = value["projection"]
+        windows = plan["initialWindows"]
+        active = state is not None and status == "validatedSnapshot" and not state["complete"] and state["lastAction"]
+        plot = windows[0].get("recordedQuotes")
+        cut = active["line"] if active else None
+        if (actual["stage"] != stage or value["version"] != version or value["frames"] != count or
+                value.get("endReason") != end or view.get("state") != state or
+                any(x["selectedRunId"] != EXPLORER_RUN or x["cursor"] != cursor for x in (view, plan)) or
+                plan["schemaVersion"] != 1 or plan["kind"] != "omarchyNativeWindowPlan" or
+                plan["controlsAvailable"] is not False or tuple(x["role"] for x in windows) != ROLES or
+                any("recordedForecast" in x or "recordedNativeRule" in x for x in windows) or
+                any("recordedQuotes" in x for x in windows[1:]) or
+                ((plot is not None) != (cut is not None)) or
+                (plot is not None and (plot["lastLine"] != cut or len(plot["rows"]) != cut or
+                                       len(plot["quoteClock"]["rows"]) != cut))):
+            raise ValueError("native observer did not acknowledge the exact cut-bounded Explorer state")
+        offset, version = stop+1, version+1
+
+    read("initial", None, 0, "noSnapshot")
+    for i, (raw, frame) in enumerate(frames, 1):
+        if not send(io, initial, raw, deadline):
+            raise ValueError("native observer did not take the fixed Explorer frame")
+        read("update", frame, i, "validatedSnapshot")
+    initial.close()
+    spare.close()
+    read("end", frame, len(frames), "staleLastKnown", "endOfStream")
+    read("armed", frame, 0, "staleLastKnown")
+    read("end", frame, 0, "staleLastKnown", "endOfStream")
+    io.wait_until(io.done, deadline)
+    if io.child.returncode or io.errors or offset != len(io.output):
+        raise ValueError("native Explorer observer did not finish cleanly")
+    return bytes(io.output)
+
+
+def present_explorer(preview, paths, frames, gtk, work, env, check):
+    with ExitStack() as fds:
+        def own_pipe():
+            inp, out = os.pipe()
+            read = fds.enter_context(os.fdopen(inp, "rb", buffering=0))
+            write = fds.enter_context(os.fdopen(out, "wb", buffering=0))
+            if min(inp, out) <= 2:
+                raise ValueError("expected normal stdin, stdout, and stderr descriptors")
+            os.set_blocking(out, False)
+            return read, write
+
+        one, send_one = own_pipe()
+        two, empty = own_pipe()
+        passed = (one.fileno(), two.fileno())
+        flag = "--gtk-explorer-history" if gtk else "--native-explorer-history-plan"
+        argv = ["dotnet", preview, flag, *map(str, passed), *paths]
+        with owned_child(argv, work, env, check, 8192 if gtk else 192*1024, passed) as io:
+            one.close()
+            two.close()
+            if gtk:
+                status, diagnostic = play(io, send_one, empty, frames)
+                return status if status >= 0 else 128-status, b"", diagnostic
+            return 0, observe_explorer(io, send_one, empty, frames), b""
+
+
+def run_explorer(gtk, build_paths, root, work, env, check):
+    if not sys.platform.startswith("linux"):
+        raise ValueError("the native Explorer stream requires local Linux")
+    paths, frames = capture_explorer(build_paths["Egm.Replay"], root, work, env, check)
+    return present_explorer(build_paths["Egm.Omarchy.Preview"], paths, frames, gtk, work, env, check)
+
+
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -398,7 +546,10 @@ def unique_object(pairs):
     return row
 
 
-def read_capsule(path, expected_capsule, expected_build, check):
+def read_capsule(path, expected_capsule, expected_build, check, *, suite=False):
+    kind = SUITE_CAPSULE_KIND if suite else CAPSULE_KIND
+    limits = SUITE_MEMBER_LIMITS if suite else MEMBER_LIMITS
+    fixtures = SUITE_FIXTURES if suite else FIXTURES
     if not hex_pin(expected_capsule) or not hex_pin(expected_build):
         raise ValueError("supply the independently retained capsule and tested build SHA-256 values")
     raw = read_bounded(path, CAPSULE_LIMIT)
@@ -408,14 +559,14 @@ def read_capsule(path, expected_capsule, expected_build, check):
     obj = json.loads(raw.decode("ascii"), object_pairs_hook=unique_object)
     if (type(obj) is not dict or set(obj) != {"kind", "schemaVersion", "sourceCommit", "sourceTree",
                                              "buildManifestSha256", "members"} or
-            obj["kind"] != CAPSULE_KIND or type(obj["schemaVersion"]) is not int or obj["schemaVersion"] != 1 or
+            obj["kind"] != kind or type(obj["schemaVersion"]) is not int or obj["schemaVersion"] != 1 or
             not hex_pin(obj["sourceCommit"], 40) or not hex_pin(obj["sourceTree"], 40) or
             obj["buildManifestSha256"] != expected_build or
-            type(obj["members"]) is not list or len(obj["members"]) != len(MEMBER_LIMITS)):
+            type(obj["members"]) is not list or len(obj["members"]) != len(limits)):
         raise ValueError("unexpected portable capsule identity or shape")
     contents = {}
     remaining = DECODED_LIMIT
-    for entry, (name, ceiling) in zip(obj["members"], MEMBER_LIMITS):
+    for entry, (name, ceiling) in zip(obj["members"], limits):
         check()
         if (type(entry) is not dict or set(entry) != {"name", "bytes", "sha256", "data"} or
                 entry["name"] != name or type(entry["bytes"]) is not int or
@@ -435,25 +586,26 @@ def read_capsule(path, expected_capsule, expected_build, check):
         raise ValueError("portable capsule must use its fixed canonical encoding")
     if sha256(build_manifest(contents)) != expected_build:
         raise ValueError("portable executables do not match the independently retained tested build")
-    for name, length, digest in FIXTURES:
+    for name, length, digest in fixtures:
         if len(contents[name]) != length or sha256(contents[name]) != digest:
             raise ValueError("portable capsule contains a different fixed fixture")
     check()
     return contents
 
 
-def materialize_capsule(root, contents):
+def materialize_capsule(root, contents, *, suite=False):
     for _, _, app, _, _ in BUILD_SLOTS:
         (root / app).mkdir(mode=0o700, exist_ok=True)
     for slot, _, app, name, _ in BUILD_SLOTS:
         (root / app / name).write_bytes(contents[slot])
     (root / "fixtures").mkdir(mode=0o700)
-    for name, _, _ in FIXTURES:
+    for name, _, _ in (SUITE_FIXTURES if suite else FIXTURES):
         (root / "fixtures" / name).write_bytes(contents[name])
     return {app: root / app / f"{app}.dll" for _, _, app, _, _ in BUILD_SLOTS}
 
 
 def open_capsule(args):
+    suite = getattr(args, "operation", "open") == "open-suite"
     # The host and native library environment still belong to the trusted recipient.
     # Do not let ambient managed startup hooks/dependency overlays extend the pinned assemblies.
     inherited = {k: v for k, v in os.environ.items()
@@ -463,13 +615,16 @@ def open_capsule(args):
     try:
         with cancellation() as check:
             try:
-                contents = read_capsule(args.capsule, args.capsule_sha256, args.build_sha256, check)
+                contents = read_capsule(args.capsule, args.capsule_sha256, args.build_sha256, check, suite=suite)
                 with tempfile.TemporaryDirectory(prefix="egm-omarchy-capsule-") as private:
                     stage = Path(private)
-                    work = stage / "egm-omarchy-paced-capsule"
+                    work = stage / ("egm-omarchy-suite-capsule" if suite else "egm-omarchy-paced-capsule")
                     work.mkdir(mode=0o700)
-                    build = materialize_capsule(work, contents)
-                    code, output, diagnostics = run(args.gtk, build, work, work, env, read_bounded, sha256, check)
+                    build = materialize_capsule(work, contents, suite=suite)
+                    if suite and args.demo == "explorer":
+                        code, output, diagnostics = run_explorer(args.gtk, build, work, work, env, check)
+                    else:
+                        code, output, diagnostics = run(args.gtk, build, work, work, env, read_bounded, sha256, check)
                 check()
                 emit(sys.stdout.fileno(), output, check)
                 try:
@@ -495,10 +650,13 @@ def capsule_cli():
     parser = argparse.ArgumentParser(description="Read a locally verified, portable synthetic paper demo.")
     sub = parser.add_subparsers(dest="operation", required=True)
     view = sub.add_parser("open", help="verify and open a portable demo capsule")
-    view.add_argument("capsule", type=Path)
-    view.add_argument("capsule_sha256", help="independently retained hash of the complete capsule")
-    view.add_argument("build_sha256", help="independently retained hash of the exact tested build manifest")
-    view.add_argument("--gtk", action="store_true", help="explicitly open Wayland/GTK windows instead of headless output")
+    suite = sub.add_parser("open-suite", help="verify a complete portable suite and open one explicitly selected demo")
+    suite.add_argument("demo", choices=("paced", "explorer"))
+    for command in (view, suite):
+        command.add_argument("capsule", type=Path)
+        command.add_argument("capsule_sha256", help="independently retained hash of the complete capsule")
+        command.add_argument("build_sha256", help="independently retained hash of the exact tested build manifest")
+        command.add_argument("--gtk", action="store_true", help="explicitly open Wayland/GTK windows instead of headless output")
     return open_capsule(parser.parse_args())
 
 
