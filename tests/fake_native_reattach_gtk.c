@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#if defined(PACED_STREAM_DEMO) || defined(PACED_EXPLORER)
+#if defined(PACED_STREAM_DEMO) || defined(PACED_EXPLORER) || defined(REVIEW_LAUNCHER)
 #include <time.h>
 #include <unistd.h>
 #endif
@@ -69,14 +69,30 @@ static struct window *lookup(void *w)
     for (unsigned i = 0; i < window_count; i++) if (windows[i].widget == w) return &windows[i];
     abort();
 }
-#if !defined(PACED_STREAM_DEMO) && !defined(PACED_EXPLORER)
+#if !defined(PACED_STREAM_DEMO) && !defined(PACED_EXPLORER) && !defined(REVIEW_LAUNCHER)
 static void hex(const char *str)
 {
     for (; *str; str++) printf("%02x", (unsigned char)*str);
 }
 #endif
-void gdk_set_allowed_backends(const char *s) { printf("backend:%s\n", s); }
-int gtk_init_check(void *a, void *b) { (void)a; (void)b; puts("init"); return 1; }
+void gdk_set_allowed_backends(const char *s) {
+#ifdef REVIEW_LAUNCHER
+    if (strcmp(s,"wayland")) abort();
+#else
+    printf("backend:%s\n", s);
+#endif
+}
+int gtk_init_check(void *a, void *b) {
+    (void)a; (void)b;
+#ifdef REVIEW_LAUNCHER
+    // Already verified in the managed presenter; callbacks must not reopen any product.
+    const char *const paths[]={"native.frames","native-quotes.json","native-quote-clock.json","joint.json"};
+    for (unsigned i=0;i<4;++i) if (unlink(paths[i])) abort();
+#else
+    puts("init");
+#endif
+    return 1;
+}
 void *gtk_window_new(int kind)
 {
     (void)kind;
@@ -222,7 +238,9 @@ static void verify_stream_layout(const struct window *x)
             !r->line_no_show_all || r->line_visible != r->bar_visible ||
             r->line_visible != r->caption_visible) abort();
     }
-    if (strncmp(x->summary, "Offline synthetic paper\n", 24) || strlen(x->summary) > 140 ||
+    const char *review = "Recorded Joint review · read only";
+    const char *heading = !strncmp(x->body,review,strlen(review)) ? review : "Offline synthetic paper\n";
+    if (strncmp(x->summary, heading, strlen(heading)) || strlen(x->summary) > 140 ||
         strstr(x->summary, "Selected run:") || strstr(x->summary, "held ") ||
         !strstr(x->body, "Selected run:")) abort();
 }
@@ -465,7 +483,12 @@ unsigned long g_signal_connect_data(void *w, const char *name, callback cb, void
     abort();
 }
 unsigned int gtk_main_level(void) { return level; }
-void gtk_main_quit(void) { level = 0; puts("quit"); }
+void gtk_main_quit(void) {
+    level = 0;
+#ifndef REVIEW_LAUNCHER
+    puts("quit");
+#endif
+}
 unsigned int g_timeout_add(unsigned int dt, tick_cb callback_, void *data)
 {
     if (timer) abort();
@@ -632,9 +655,94 @@ static void paced_explorer(void)
 }
 #endif
 
+#ifdef REVIEW_LAUNCHER
+static void review_step(unsigned id, const char *name)
+{
+    struct window *w=&windows[id];
+    if (!w->open) abort();
+    unsigned fired=0;
+    for (unsigned j=0;j<w->menus;++j) {
+        struct menu *m=&w->menu[j];
+        if (!strcmp(m->name,name) && m->activate) {
+            m->activate(m->widget,m->context);
+            ++fired;
+        }
+    }
+    if (fired!=1) abort();
+}
+static void review_close(unsigned id)
+{
+    struct window *x=&windows[id];
+    if (!x->open || !x->destroy) abort();
+    x->open=0;
+    x->destroy(x->widget,x->context);
+}
+static void review_capture(FILE *log, unsigned revision, unsigned detail_id)
+{
+    if (timer || !windows[0].area) abort();
+    char marker[80];
+    snprintf(marker,sizeof marker,"Recorded Joint review · read only · r%u",revision);
+    for (unsigned i=0;i<window_count;++i) {
+        struct window *w=&windows[i];
+        if (w->open && strncmp(w->body,marker,strlen(marker))) abort();
+    }
+    struct window *d=&windows[detail_id];
+    verify_stream_layout(d);
+    draw_chart(&windows[0]);
+    fprintf(log,"review:%u:%u:%u",revision,windows[0].dots,windows[0].lines);
+    for (unsigned j=0;j<4;++j) {
+        const struct advisory *a=&d->advisory[j];
+        if (!a->caption_no_show_all || !a->bar_no_show_all || a->caption_visible!=a->bar_visible ||
+            a->bar_visible!=a->show_text || (!a->bar_visible && (a->fraction || *a->caption_text || *a->bar_text))) abort();
+        fprintf(log,":%s",a->bar_visible ? a->bar_text : "-");
+    }
+    fputc('\n',log);
+    fflush(log);
+}
+static void manual_review(void)
+{
+    const char *trace=getenv("EGM_JOINT_REVIEW_ABI_TRACE");
+    FILE *log=trace ? fopen(trace,"w") : NULL;
+    if (!log || timer || window_count!=4 || windows[1].area || windows[2].area || windows[3].area) abort();
+    fprintf(log,"ready:%ld\n",(long)getpid());
+    fflush(log);
+    if (getenv("EGM_JOINT_REVIEW_ABI_WAIT")) {
+        for (;;) {
+            struct timespec delay={.tv_nsec=10000000};
+            (void)nanosleep(&delay,NULL);
+        }
+    }
+    review_step(3,"Previous recorded cut");
+    review_capture(log,0,2);
+    review_step(1,"Next recorded cut");
+    review_capture(log,1,2);
+    review_step(2,"Next recorded cut");
+    review_capture(log,2,2);
+    review_close(2);
+    review_step(0,"Next recorded cut");
+    review_step(0,"Detail");
+    if (window_count!=5) abort();
+    review_capture(log,3,4);
+    review_step(4,"Next recorded cut");
+    review_step(3,"Next recorded cut");
+    review_capture(log,4,4);
+    review_step(0,"Previous recorded cut");
+    review_capture(log,3,4);
+    review_step(1,"Previous recorded cut");
+    review_capture(log,2,4);
+    for (unsigned i=0;i<window_count;++i) if (windows[i].open) review_close(i);
+    if (level || timer) abort();
+    fputs("closed\n",log);
+    fclose(log);
+}
+#endif
+
 void gtk_main(void)
 {
     level = 1;
+#ifdef REVIEW_LAUNCHER
+    manual_review();
+#else
     puts("ready");
     fflush(stdout);
 #ifdef PACED_STREAM_DEMO
@@ -726,5 +834,6 @@ void gtk_main(void)
     }
     fclose(input);
     if (level) abort(); /* Exit only on actual native destroy -> quit. */
+#endif
 #endif
 }

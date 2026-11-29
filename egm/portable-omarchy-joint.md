@@ -71,6 +71,13 @@ market latency. Close the last window to exit. Public stdout delivery may
 be interrupted after an already verified prefix; only use output from
 a successful exit.
 
+To inspect each recorded cut manually, append `--review --gtk`. Without
+`--gtk`, `--review` returns the five historical plans in a single JSON
+document. Use a capsule exported from a tested build that includes this
+mode and its matching trusted helper. There is no additional member,
+wire format or kind; older helpers/builds do not support the new switch.
+The ordinary paced launch is unchanged.
+
 The tests delete the export origin, relocate only the trusted helper and
 capsule, use an SDK-free runtime and compare native evidence with the existing
 golden transcript. They also exercise the actual GTK/Cairo callbacks through

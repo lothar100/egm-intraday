@@ -89,6 +89,14 @@ internal static partial class GtkDesktop
         return Run(Project(feed.Latest).InitialWindows, feed, currentAdvisory: advisory, explorerHistory: history, joint: Project);
     }
 
+    internal static int RunJointReview(IReadOnlyList<NativeWindowPlan> archive)
+    {
+        if (archive.Count != 5 || archive.Where((cut, i) => cut.Cursor.Status != "selectedHistoricalFixture" ||
+                cut.Cursor.Revision != i || cut.ControlsAvailable).Any())
+            throw new InvalidOperationException("Expected five exact historical Joint selections.");
+        return Run(archive[0].InitialWindows, null, historicalReview: archive);
+    }
+
     internal static int RunPaperOrderTelemetry(PaperOrderTelemetry telemetry, INativeFeed feed) =>
         Run(telemetry.Build(feed.Latest).InitialWindows, feed, paperTelemetry: telemetry);
 
@@ -100,7 +108,8 @@ internal static partial class GtkDesktop
     private static int Run(NativeWindow[] specs, INativeFeed? feed, bool syntheticJev = false,
         RecordedUnitCapSection? recordedRule = null, CurrentStreamAdvisory? currentAdvisory = null,
         CurrentExplorerHistory? explorerHistory = null,
-        Func<NativeFeedUpdate, NativeWindowPlan>? joint = null, PaperOrderTelemetry? paperTelemetry = null)
+        Func<NativeFeedUpdate, NativeWindowPlan>? joint = null, PaperOrderTelemetry? paperTelemetry = null,
+        IReadOnlyList<NativeWindowPlan>? historicalReview = null)
     {
         if (!HasDisplayEnvironment())
         {
@@ -109,15 +118,19 @@ internal static partial class GtkDesktop
         }
         bool scrollable = specs.Any(x => x.Scrollable);
         if (scrollable && feed is not null) throw new InvalidOperationException("Scrollable text is for static archives only.");
-        bool chart = explorerHistory is not null || specs.Any(x => x.RecordedQuotes is not null);
+        bool review = historicalReview is not null;
+        bool changingChart = explorerHistory is not null || review;
+        bool changingAdvisory = currentAdvisory is not null || review;
+        bool chart = changingChart || specs.Any(x => x.RecordedQuotes is not null);
         bool recordedBars = specs.Any(x => x.RecordedForecast is { Rows.Length: > 0 } ||
             x.RecordedNativeRule?.Percent is not null);
         bool latestOnMenu = currentAdvisory is not null || explorerHistory is not null || paperTelemetry is not null;
-        if (latestOnMenu && feed is null || (currentAdvisory is not null && explorerHistory is not null) != (joint is not null))
+        if (latestOnMenu && feed is null || (currentAdvisory is not null && explorerHistory is not null) != (joint is not null) ||
+            review && (feed is not null || syntheticJev || latestOnMenu || recordedRule is not null))
             throw new InvalidOperationException("A current projection requires an exact verified paper feed and mode.");
-        if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, recordedBars || currentAdvisory is not null,
-            includePlaybackVisibility: currentAdvisory is not null, includeStreamViewport: currentAdvisory is not null,
-            includeExplorerHistory: explorerHistory is not null).ExportsAvailable)
+        if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, recordedBars || changingAdvisory,
+            includePlaybackVisibility: changingAdvisory, includeStreamViewport: changingAdvisory,
+            includeExplorerHistory: changingChart).ExportsAvailable)
         {
             Console.Error.WriteLine("Required GTK 3 native exports unavailable; no display initialized.");
             return 3;
@@ -137,6 +150,7 @@ internal static partial class GtkDesktop
         uint timerId = 0;
         long renderedVersion = 0;
         bool renderFailed = false;
+        int chosenRevision = 0;
         foreach (var spec in specs) Open(spec.Role);
         Timer? timer = null;
         try
@@ -191,7 +205,22 @@ internal static partial class GtkDesktop
             if (!force && next.Version == renderedVersion) return;
             var projected = paperTelemetry?.Build(next) ?? joint?.Invoke(next) ?? currentAdvisory?.Build(next) ?? explorerHistory?.Build(next) ??
                 NativePresentation.Build(next.Projection, next.EndReason);
-            foreach (var spec in projected.InitialWindows)
+            PaintPlan(projected.InitialWindows);
+            renderedVersion = next.Version;
+        }
+
+        void MoveReview(int distance)
+        {
+            var archive = historicalReview ?? throw new InvalidOperationException("No historical review.");
+            int target = chosenRevision + distance;
+            if (target < 0 || target >= archive.Count) return; // no wrap, no repaint, no new data.
+            PaintPlan(archive[target].InitialWindows);
+            chosenRevision = target;
+        }
+
+        void PaintPlan(NativeWindow[] nextSpecs)
+        {
+            foreach (var spec in nextSpecs)
             {
                 if (!windows.TryGetValue(spec.Role, out var slot)) continue;
                 if (slot.StreamViewport is { } viewport)
@@ -211,8 +240,7 @@ internal static partial class GtkDesktop
                     gtk_widget_queue_draw(chartState.Area);
                 }
             }
-            specs = projected.InitialWindows;
-            renderedVersion = next.Version;
+            specs = nextSpecs;
         }
 
         void FailProjection()
@@ -234,7 +262,7 @@ internal static partial class GtkDesktop
 
         void MenuOperation(Action action)
         {
-            if (!latestOnMenu)
+            if (!latestOnMenu && !review)
             {
                 action();
                 return;
@@ -265,8 +293,8 @@ internal static partial class GtkDesktop
                 return;
             }
             var spec = JevPlayback.Select(specs, role);
-            bool streamChart = explorerHistory is not null && role == "explorer";
-            var streamDetail = currentAdvisory is not null && role == "detail" ? spec.StreamDetail ??
+            bool streamChart = changingChart && role == "explorer";
+            var streamDetail = changingAdvisory && role == "detail" ? spec.StreamDetail ??
                 throw new InvalidOperationException("Missing the current Detail projection.") : null;
             nint window = gtk_window_new(0); // GTK_WINDOW_TOPLEVEL, not transient or user-positioned.
             if (window == 0) throw new InvalidOperationException("GTK failed to create the requested top-level.");
@@ -307,6 +335,29 @@ internal static partial class GtkDesktop
                     reattach.TryReattach(out _);
                     if (latestOnMenu) RefreshFeed(force: true);
                 }));
+            }
+            if (review)
+            {
+                nint reviewRoot = gtk_menu_item_new_with_label("Recorded review");
+                nint reviewMenu = gtk_menu_new();
+                if (reviewRoot == 0 || reviewMenu == 0)
+                    throw new InvalidOperationException("GTK could not create the historical review menu.");
+                gtk_menu_item_set_submenu(reviewRoot, reviewMenu);
+                gtk_menu_shell_append(bar, reviewRoot);
+                AddReviewStep("Previous recorded cut", -1);
+                AddReviewStep("Next recorded cut", 1);
+
+                void AddReviewStep(string caption, int distance)
+                {
+                    nint item = gtk_menu_item_new_with_label(caption);
+                    if (item == 0) throw new InvalidOperationException("GTK could not create a historical navigation item.");
+                    gtk_menu_shell_append(reviewMenu, item);
+                    Bind(slot, item, "activate", () => MenuOperation(() =>
+                    {
+                        if (windows.TryGetValue(role, out var liveSlot) && ReferenceEquals(liveSlot, slot))
+                            MoveReview(distance);
+                    }));
+                }
             }
             gtk_box_pack_start(box, bar, 0, 1, 0);
             if (streamDetail is not null)
@@ -403,7 +454,8 @@ internal static partial class GtkDesktop
                         {
                             if (renderFailed) return 0;
                             GtkRecordedQuotes.RequireHealthyContext(cairo);
-                            RefreshFeed(force: false); // A queued draw can run before the next periodic tick.
+                            if (!review)
+                                RefreshFeed(force: false); // A live queued draw can precede the next periodic tick.
                         }
                         var plot = streamChart ? slot.StreamChart!.Plot : spec.RecordedQuotes;
                         if (plot is not null && !renderFailed)

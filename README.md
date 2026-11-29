@@ -346,6 +346,8 @@ After preparation, [inspect the observed window and clock gaps](egm/recorded-quo
 
 The [joint synthetic Omarchy demo](egm/omarchy-joint-paper.md) puts native bid/ask history in Explorer and separate authored forecasts and actual binary paper rules in Detail, all at the same verified paper cursor.
 
+Add `--review --gtk` to step through the [exact recorded Joint cuts](egm/omarchy-joint-paper.md#step-through-the-recording-at-your-own-pace) at your own pace. All four windows follow one read-only selection.
+
 The [portable Joint Omarchy capsule](egm/portable-omarchy-joint.md) opens that same combined demo with a trusted helper and installed runtime, without a checkout, Git, or SDK. It does not change the earlier capsules.
 
 The separate [synthetic bar-availability check](egm/synthetic-bar-availability.md) demonstrates historical receipt cuts through partial, corrected and retracted bars. Its adjacent close change never uses a missing slot, an incomplete bar or an intrabar fill assumption.

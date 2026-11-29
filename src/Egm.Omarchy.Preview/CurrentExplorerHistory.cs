@@ -158,13 +158,37 @@ internal sealed class CurrentExplorerHistory
             }
             else note = "No chart or prices bound to this native snapshot.";
         }
-        return baseline with
+        return WithChart(baseline, title, note, chart);
+    }
+
+    // Only our already captured and verified Joint archive can supply these selections.
+    // A historical selection never traverses the live ingress/status gate above.
+    internal IEnumerable<(DesktopProjection Selection, NativeWindowPlan Explorer)> ReviewSelections()
+    {
+        if (jointProof is null || frames.Length != 5)
+            throw new InvalidOperationException("Expected this exact bounded Joint archive.");
+        foreach (var witness in frames)
+        {
+            var snapshot = witness.Snapshot;
+            var state = snapshot.State;
+            var selection = new DesktopProjection(snapshot.RunId,
+                new("selectedHistoricalFixture", snapshot.RunId, snapshot.Epoch, snapshot.Revision, witness.SnapshotSha256), state);
+            var chart = !state.Complete && state.LastAction is { } action ? cuts[checked((int)action.Line)] : null;
+            var note = chart?.Caption ?? (state.Complete
+                ? "Recorded replay complete. No action-cut chart or eligible bid/ask at this selection."
+                : "Recorded start before any action. No action-cut chart or eligible bid/ask at this selection.");
+            yield return (selection, WithChart(NativePresentation.Build(selection),
+                "RECORDED SYNTHETIC PAPER · bid/ask through the selected action cut", note, chart));
+        }
+    }
+
+    private static NativeWindowPlan WithChart(NativeWindowPlan baseline, string title, string note, PriceCut? chart) =>
+        baseline with
         {
             InitialWindows = baseline.InitialWindows.Select(window => window.Role == "explorer"
                 ? window with { Body = $"{title}\n{note}\n\n{window.Body}", RecordedQuotes = chart?.Plot }
                 : window).ToArray()
         };
-    }
 
     private static PriceCut AtCut(RecordedQuoteReceipt tape, RecordedQuoteClock clock, int line)
     {

@@ -15,13 +15,22 @@ internal sealed record CurrentStreamDetail(string Summary, string TechnicalBody)
 
 internal sealed class CurrentStreamAdvisory(ImmutableArray<CurrentStreamAdvisoryRow> rows, string protocol)
 {
-    internal NativeWindowPlan Build(NativeFeedUpdate update)
+    internal NativeWindowPlan Build(NativeFeedUpdate update) => Build(update.Projection, update.EndReason, historical: false);
+
+    internal NativeWindowPlan BuildReview(DesktopProjection selection)
     {
-        var model = update.Projection;
-        var ordinary = NativePresentation.Build(model, update.EndReason);
+        if (protocol != JointOperatorMode.Protocol || selection.Cursor.Status != "selectedHistoricalFixture")
+            throw new InvalidOperationException("Expected a verified historical Joint selection.");
+        return Build(selection, null, historical: true);
+    }
+
+    private NativeWindowPlan Build(DesktopProjection model, string? streamEnd, bool historical)
+    {
+        var ordinary = NativePresentation.Build(model, streamEnd);
         var cursor = model.Cursor;
         CurrentStreamAdvisoryRow? witness = null;
-        if (update.EndReason is null && cursor.Status == "validatedSnapshot" && model.State is { Complete: false } state)
+        if (streamEnd is null && cursor.Status == (historical ? "selectedHistoricalFixture" : "validatedSnapshot") &&
+            model.State is { Complete: false } state)
         {
             witness = rows.SingleOrDefault(row =>
                 row.After.SnapshotSha256 == cursor.SnapshotSha256 &&
@@ -30,14 +39,17 @@ internal sealed class CurrentStreamAdvisory(ImmutableArray<CurrentStreamAdvisory
                 row.After.Snapshot.State == state);
         }
 
-        const string scope = "CURRENT LOCAL PAPER CURSOR · SYNTHETIC FIXTURE EVIDENCE ONLY\n" +
+        string scope = (historical ? "SELECTED HISTORICAL PAPER CUT · SYNTHETIC FIXTURE EVIDENCE ONLY\n" :
+            "CURRENT LOCAL PAPER CURSOR · SYNTHETIC FIXTURE EVIDENCE ONLY\n") +
             "Not live Jev or market odds; no provider calls or trading controls. The authored forecast did not affect the paper engine.";
         var joined = ordinary.InitialWindows.Select(window =>
         {
             if (window.Role != "detail") return window;
             if (witness is null)
             {
-                string unbound = window.Body + "\n\n" + scope + "\nNo advisory or hard-rule bars bound to this confirmed cursor.";
+                string unbound = window.Body + "\n\n" + scope + (historical
+                    ? "\nNo advisory or hard-rule bars bound to this recorded cut."
+                    : "\nNo advisory or hard-rule bars bound to this confirmed cursor.");
                 return window with { Body = unbound, StreamDetail = new(Summary(null), unbound) };
             }
             var body = window.Body + "\n\n" + scope +
@@ -57,9 +69,13 @@ internal sealed class CurrentStreamAdvisory(ImmutableArray<CurrentStreamAdvisory
         {
             const string mode = "Offline synthetic paper";
             var at = cursor.Revision is int rev ? FormattableString.Invariant($" · r{rev}") : "";
+            if (historical)
+                return "Recorded Joint review · read only" + at + "\n" +
+                    (model.State is { Complete: true } ? "Recorded replay complete · no bars"
+                        : model.State?.LastAction is null ? "Recorded start · no bars" : Evidence(bound));
             if (cursor.Status == "staleLastKnown")
                 return mode + "\nStale" + at + " · no current bars";
-            if (update.EndReason is not null)
+            if (streamEnd is not null)
                 return mode + "\nInput ended · no verified snapshot";
             if (cursor.Status != "validatedSnapshot")
                 return mode + "\nWaiting for a verified snapshot";
@@ -67,7 +83,10 @@ internal sealed class CurrentStreamAdvisory(ImmutableArray<CurrentStreamAdvisory
                 return mode + "\nReplay complete" + at + " · no current bars";
             var action = model.State?.LastAction is { } last
                 ? FormattableString.Invariant($" · action {last.Index}") : "";
-            string evidence = bound switch
+            return mode + "\nCurrent" + at + action + "\n" + Evidence(bound);
+        }
+
+        static string Evidence(CurrentStreamAdvisoryRow? bound) => bound switch
             {
                 null => "No bound advisory or rule",
                 { Forecast.AbstainReason: "lateReceipt" } => "Forecast withheld: late receipt",
@@ -75,8 +94,6 @@ internal sealed class CurrentStreamAdvisory(ImmutableArray<CurrentStreamAdvisory
                 { Rule.Percent: null } => "Authored forecast · rule not evaluated",
                 _ => "Authored forecast · binary paper rule"
             };
-            return mode + "\nCurrent" + at + action + "\n" + evidence;
-        }
     }
 
     private string TechnicalBody(string body, CurrentStreamAdvisoryRow bound)

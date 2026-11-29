@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 
 namespace Egm.Omarchy.Preview;
@@ -20,7 +21,8 @@ internal static class JointOperatorMode
     internal static int ExpectedLine(int index) => Lines[index];
     internal static string ExpectedLineSha(int index) => RawLinePins[index];
 
-    internal static bool IsMode(string? mode) => mode is "--native-joint-paper-plan" or "--gtk-joint-paper";
+    internal static bool IsMode(string? mode) => mode is "--native-joint-paper-plan" or "--gtk-joint-paper"
+        or "--native-joint-review-plan" or "--gtk-joint-review";
 
     internal static NativeWindowPlan Build(CurrentExplorerHistory history, CurrentStreamAdvisory advisory, NativeFeedUpdate update)
     {
@@ -28,6 +30,13 @@ internal static class JointOperatorMode
         // Neither may read a second Latest nor wait on chart/forecast evidence.
         var chart = history.Build(update);
         var detail = advisory.Build(update);
+        return Combine(chart, detail);
+    }
+
+    private static NativeWindowPlan Combine(NativeWindowPlan chart, NativeWindowPlan detail)
+    {
+        if (chart.Cursor != detail.Cursor || chart.SelectedRunId != detail.SelectedRunId)
+            throw new InvalidOperationException("The two views must describe one selected paper cut.");
         var explorer = chart.InitialWindows.Single(window => window.Role == "explorer");
         return detail with { InitialWindows = detail.InitialWindows.Select(
             window => window.Role == "explorer" ? explorer : window).ToArray() };
@@ -35,6 +44,8 @@ internal static class JointOperatorMode
 
     internal static int Run(string[] args)
     {
+        if (args[0] is "--native-joint-review-plan" or "--gtk-joint-review")
+            return RunReview(args);
         if (args.Length != 7 ||
             !int.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out int first) ||
             !int.TryParse(args[2], NumberStyles.None, CultureInfo.InvariantCulture, out int spare))
@@ -59,4 +70,48 @@ internal static class JointOperatorMode
             return 1;
         }
     }
+    private static int RunReview(string[] args)
+    {
+        if (args.Length != 5) return 1;
+        try
+        {
+            var history = CurrentExplorerHistory.Capture(args[1], args[2], args[3], joint: true);
+            var advisory = SameRunPaperPresentation.ReadJointStream(args[4], history);
+            var plans = history.ReviewSelections().Select(value =>
+            {
+                var (selection, explorer) = value;
+                var combined = Combine(explorer, advisory.BuildReview(selection));
+                string caption = FormattableString.Invariant($"Recorded Joint review · read only · r{selection.Cursor.Revision}");
+                return combined with
+                {
+                    InitialWindows = combined.InitialWindows.Select(window => window with
+                    {
+                        Body = $"{caption}\n\n{window.Body}",
+                        StreamDetail = window.StreamDetail is { } viewport
+                            ? viewport with { TechnicalBody = $"{caption}\n\n{viewport.TechnicalBody}" } : null
+                    }).ToArray()
+                };
+            }).ToImmutableArray();
+            if (args[0] == "--gtk-joint-review")
+                return GtkDesktop.RunJointReview(plans);
+            global::Preview.Emit(new
+            {
+                schemaVersion = 1, kind = "omarchyJointHistoricalReview", historicalOnly = true, controlsAvailable = false,
+                initialRevision = 0, revisions = plans.Select((plan, i) => new
+                {
+                    revision = i, previousRevision = i > 0 ? (int?)i - 1 : null,
+                    nextRevision = i + 1 < plans.Length ? (int?)i + 1 : null, plan
+                }).ToArray()
+            }, Console.OpenStandardOutput());
+            return 0;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
+            or InvalidDataException or InvalidOperationException or ArgumentException or OverflowException or FormatException
+            or KeyNotFoundException)
+        {
+            Console.Error.WriteLine("Historical Joint review could not verify or present the sealed fixture. No trading controls.");
+            return 1;
+        }
+    }
+
 }

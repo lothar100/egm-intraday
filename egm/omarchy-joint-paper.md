@@ -64,3 +64,23 @@ The guarded tests run real native producers, inherited read pipes, and
 GTK/Cairo callbacks through a test ABI double. They do not establish how
 the actual windows fit on Omarchy, actual Wayland performance, a running
 Dot engine, provider data, credentials, trading controls, or deployments.
+
+## Step through the recording at your own pace
+
+Add `--review --gtk` to the same checkout command. All four windows now
+share one **recorded, read-only** selection, not the current feed. Use
+**Recorded review → Previous recorded cut / Next recorded cut** from any
+window. The view starts at recorded revision 0, with no chart or bars.
+It stays at each revision until you move it. On revision 4, completion
+clears the chart and bars but leaves the recorded Paper holdings/reservation
+visible; Previous revisits the exact earlier chart and evidence. There is no
+wrap at either end. Reopening Detail or Explorer shows the current historical
+selection, not the beginning or some later cursor.
+
+Omit `--gtk` to get one JSON document with the five historical revisions and
+their navigation boundaries. This is not the usual nine-observation
+transport trace. Both paths still verify the whole finite native proof
+before presentation; a late rejected proof cannot open a partial view.
+Navigation only switches among in-memory cuts. It does not run the engine
+again, send controls, refresh data, or use a playback timer. The same mode
+is also available from a matching [portable Joint build](portable-omarchy-joint.md).

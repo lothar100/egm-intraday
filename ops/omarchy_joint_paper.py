@@ -17,6 +17,7 @@ def main():
     parser.add_argument("evidence",type=Path,help="existing trusted offline runner directory")
     parser.add_argument("build_manifest_sha256",help="previously retained already-tested build manifest pin")
     parser.add_argument("--gtk",action="store_true",help="explicitly open a local GTK3/Wayland preview")
+    parser.add_argument("--review",action="store_true",help="select recorded Joint cuts manually (without a feed)")
     args = parser.parse_args()
     deny = ("DOTNET_", "COREHOST_", "CORECLR_", "COMPLUS_", "COR_")
     env = dict({k:v for k,v in os.environ.items() if not k.upper().startswith(deny)},
@@ -30,7 +31,7 @@ def main():
                 with tempfile.TemporaryDirectory(prefix="egm-omarchy-joint-") as tmp:
                     work = Path(tmp)
                     build = prepare(args.evidence.resolve(strict=True),args.build_manifest_sha256,work)
-                    code,body,diagnostic = run_joint(args.gtk,build,ROOT,work,env,check)
+                    code,body,diagnostic = run_joint(args.gtk,build,ROOT,work,env,check,review=args.review)
                 check()
                 emit(sys.stdout.fileno(),body,check)
                 try:

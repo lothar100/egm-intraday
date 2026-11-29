@@ -677,10 +677,75 @@ def present_joint(preview, work, env, check, paths, frames, gui):
 
 
 
-def run_joint(gtk, build_paths, root, work, env, check):
+def verify_joint_review(raw, frames):
+    # Headless presentation is one bounded complete object, not a transport trace.
+    if raw.count(b"\n") != 1 or not raw.endswith(b"\n"):
+        raise ValueError("historical Joint review returned incomplete framing")
+    report = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
+    if (type(report) is not dict or set(report) != {"schemaVersion", "kind", "historicalOnly",
+            "controlsAvailable", "initialRevision", "revisions"} or
+            type(report["schemaVersion"]) is not int or report["schemaVersion"] != 1 or
+            report["kind"] != "omarchyJointHistoricalReview" or report["historicalOnly"] is not True or
+            report["controlsAvailable"] is not False or type(report["initialRevision"]) is not int or
+            report["initialRevision"] != 0 or type(report["revisions"]) is not list or len(report["revisions"]) != 5):
+        raise ValueError("historical Joint review returned a different archive")
+    for i, (row, (_, frame)) in enumerate(zip(report["revisions"], frames, strict=True)):
+        if (type(row) is not dict or set(row) != {"revision", "previousRevision", "nextRevision", "plan"} or
+                type(row["revision"]) is not int or row["revision"] != i or
+                any(type(row[k]) is not type(v) or row[k] != v for k,v in (
+                    ("previousRevision", i-1 if i else None), ("nextRevision", i+1 if i < 4 else None)))):
+            raise ValueError("historical Joint review returned different navigation boundaries")
+        plan = row["plan"]
+        cursor = dict(status="selectedHistoricalFixture", runId=JOINT_RUN, epoch=EPOCH, revision=i,
+                      snapshotSha256=frame["snapshotSha256"])
+        if (type(plan) is not dict or plan["kind"] != "omarchyNativeWindowPlan" or
+                type(plan["schemaVersion"]) is not int or plan["schemaVersion"] != 1 or
+                plan["cursor"] != cursor or plan["selectedRunId"] != JOINT_RUN or plan["controlsAvailable"] is not False or
+                tuple(w["role"] for w in plan["initialWindows"]) != ROLES):
+            raise ValueError("historical Joint review returned a different selected cut")
+        explorer, paper, detail, live = plan["initialWindows"]
+        marker = f"Recorded Joint review · read only · r{i}\n"
+        if (any(not w["body"].startswith(marker) for w in (explorer,paper,detail,live)) or
+                any("recordedQuotes" in w for w in (paper,detail,live)) or
+                any("recordedForecast" in w or "recordedNativeRule" in w for w in (explorer,paper,live))):
+            raise ValueError("historical Joint evidence went to an unexpected view")
+        if i in (1,2,3):
+            cut = JOINT_LINES[i-1]
+            plot = explorer["recordedQuotes"]
+            weights = detail["recordedForecast"]["rows"]
+            rule = detail["recordedNativeRule"]["percent"]
+            expected_rule = {1:0,2:100,3:None}[i]
+            if (plot["lastLine"] != cut or len(plot["rows"]) != cut or len(plot["quoteClock"]["rows"]) != cut or
+                    type(rule) is not type(expected_rule) or rule != expected_rule or tuple(w["barText"] for w in weights) !=
+                    {1:("50%","50%","0%"),2:(),3:("33.3333%","33.3334%","33.3333%")}[i]):
+                raise ValueError("historical Joint evidence did not use the exact cut")
+        elif "recordedQuotes" in explorer or "recordedForecast" in detail or "recordedNativeRule" in detail:
+            raise ValueError("historical Joint terminal or genesis did not clear charts and bars")
+
+
+def present_joint_review(preview, work, env, check, paths, frames, gtk):
+    mode = "--gtk-joint-review" if gtk else "--native-joint-review-plan"
+    with owned_child(["dotnet",preview,mode,*paths],work,env,check,8192 if gtk else 96*1024) as io:
+        # An interactive local view has no playback timeout. A headless proof must finish.
+        io.wait_until(io.done, None if gtk else time.monotonic()+PHASE_LIMIT)
+        code = io.child.returncode
+        if gtk:
+            if io.output or code == 0 and io.errors:
+                raise ValueError("historical Joint GTK produced unexpected output")
+            return (code if code >= 0 else 128-code), b"", bytes(io.errors)
+        if code or io.errors:
+            raise ValueError("historical Joint headless proof did not complete")
+        output = bytes(io.output)
+        verify_joint_review(output, frames)
+        return 0, output, b""
+
+
+def run_joint(gtk, build_paths, root, work, env, check, *, review=False):
     if not sys.platform.startswith("linux"):
         raise ValueError("joint preview requires local Linux")
     paths, frames = capture_joint(build_paths["Egm.Replay"], root, work, env, check)
+    if review:
+        return present_joint_review(build_paths["Egm.Omarchy.Preview"], work, env, check, paths, frames, gtk)
     return present_joint(build_paths["Egm.Omarchy.Preview"], work, env, check, paths, frames, gtk)
 
 
@@ -819,7 +884,7 @@ def open_capsule(args):
                     if profile is CapsuleProfile.SUITE and args.demo == "explorer":
                         code, output, diagnostics = run_explorer(args.gtk, build, work, work, env, check)
                     elif profile is CapsuleProfile.JOINT:
-                        code, output, diagnostics = run_joint(args.gtk, build, work, work, env, check)
+                        code, output, diagnostics = run_joint(args.gtk, build, work, work, env, check, review=args.review)
                     else:
                         code, output, diagnostics = run(args.gtk, build, work, work, env, read_bounded, sha256, check)
                 check()
@@ -852,6 +917,7 @@ def capsule_cli():
     suite = sub.add_parser("open-suite", help="verify a complete portable suite and open one explicitly selected demo")
     suite.add_argument("demo", choices=("paced", "explorer"))
     joint = sub.add_parser("open-joint", allow_abbrev=False, help="verify and open the combined Explorer and Detail paper demo")
+    joint.add_argument("--review", action="store_true", help="select recorded Joint cuts manually (without a feed)")
     for command in (view, suite, joint):
         command.add_argument("capsule", type=Path)
         command.add_argument("capsule_sha256", help="independently retained hash of the complete capsule")

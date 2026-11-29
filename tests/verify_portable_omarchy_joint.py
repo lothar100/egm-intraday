@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 import time
 
 from verify_explorer_history import assert_prefix, fake
+from verify_joint_manual_review import HEAD as REVIEW_HEAD, GTK as REVIEW_GTK, read_plan as review_plan, verify_trace as review_trace
 from verify_joint_paper_operator import EXPECTED_SEMANTIC, RUN, compact, products
 from verify_native_reattach_gtk import queued
 from verify_portable_omarchy_demo import actual, digest, git, ordered, runtime_only, test_evidence
@@ -55,18 +56,21 @@ expected = {
     "synthetic-joint-same-run-paper": ("synthetic-quotes.jsonl", "synthetic-joint-paper-v1.json",
                                       "synthetic-joint-policy-v1.json", "synthetic-joint-receipts-v1.json"),
 }
-if mode in ("--native-joint-paper-plan", "--gtk-joint-paper"):
-    assert Path(sys.argv[1]).name == "Egm.Omarchy.Preview.dll" and len(args) == 6
-    fds = list(map(int, args[:2]))
-    assert min(fds) > 2 and len({(os.fstat(f).st_dev, os.fstat(f).st_ino) for f in fds}) == 2
-    assert all(stat.S_ISFIFO(os.fstat(f).st_mode) and fcntl.fcntl(f, fcntl.F_GETFL)&os.O_ACCMODE == os.O_RDONLY for f in fds)
-    assert tuple(args[2:]) == tuple(str(work/name) for name in
+if mode in ("--native-joint-paper-plan", "--gtk-joint-paper", "--native-joint-review-plan", "--gtk-joint-review"):
+    assert Path(sys.argv[1]).name == "Egm.Omarchy.Preview.dll"
+    if mode in ("--native-joint-paper-plan", "--gtk-joint-paper"):
+        assert len(args) == 6
+        fds = list(map(int, args[:2]))
+        assert min(fds) > 2 and len({(os.fstat(f).st_dev, os.fstat(f).st_ino) for f in fds}) == 2
+        assert all(stat.S_ISFIFO(os.fstat(f).st_mode) and fcntl.fcntl(f, fcntl.F_GETFL)&os.O_ACCMODE == os.O_RDONLY for f in fds)
+        args = args[2:]
+    assert tuple(args) == tuple(str(work/name) for name in
         ("native.frames", "native-quotes.json", "native-quote-clock.json", "joint.json"))
     pins = ("5c61047ae1141ad8280def9555ff251b95a6e42578ba7da2291caafd71159b31",
             "4a4419b47c39a326be597bc1549f073593812cdbbcb23dfe04888a22292e108c",
             "6f8b8c27ae81f288c491907b571e6e332631931f2ef53c7f1feb8cd2d3302e28",
             "3532c4a0d8a2b8002da309daa4c57be4547fe8d4aa87d095b719cda61bbaf3f8")
-    assert all(hashlib.sha256(Path(path).read_bytes()).hexdigest() == pin for path, pin in zip(args[2:], pins, strict=True))
+    assert all(hashlib.sha256(Path(path).read_bytes()).hexdigest() == pin for path, pin in zip(args, pins, strict=True))
 else:
     assert mode in expected and Path(sys.argv[1]).name == "Egm.Replay.dll"
     assert tuple(a for a in args if a.startswith("/")) == tuple(str(work/f) for f in expected[mode])
@@ -89,6 +93,11 @@ if fault == "corrupt-fourth" and mode == "synthetic-joint-same-run-paper":
     assert p.returncode == 0 and not p.stderr and len(p.stdout) == 11432
     assert hashlib.sha256(p.stdout).hexdigest() == "3532c4a0d8a2b8002da309daa4c57be4547fe8d4aa87d095b719cda61bbaf3f8"
     sys.stdout.buffer.write(p.stdout[:-1]+b"x")  # Same-length native corruption after correct package checks.
+    sys.exit(0)
+if fault == "review-extra-record" and mode == "--native-joint-review-plan":
+    p = subprocess.run([real, *sys.argv[1:]], capture_output=True, timeout=6)
+    assert p.returncode == 0 and not p.stderr and json.loads(p.stdout)["kind"] == "omarchyJointHistoricalReview"
+    sys.stdout.buffer.write(p.stdout + b'{}\n')
     sys.exit(0)
 if fault == "stall-producer" and mode == "snapshot-pipe":
     time.sleep(60)
@@ -399,6 +408,20 @@ def main(evidence, report):
         stable = normalize(result.stdout, proofs)
         assert stable == observed_checkout == normalize(observed_once(args, cwd, env, log, temp_dir, received.read_bytes()), proofs)
 
+        historical = actual([*args,"--review"], cwd, env)
+        assert historical.returncode == 0 and not historical.stderr
+        review_plan(historical.stdout, *proofs[1:])
+        facts(log, (*PRODUCERS, REVIEW_HEAD))
+        for wrong_kind in (legacy_copy, suite_copy):
+            wrong = opener(helper, wrong_kind, digest(wrong_kind.read_bytes()), buildpin, "--review")
+            refusal(actual(wrong,cwd,env)); assert not log.exists()
+        for operation in (("open",),("open-suite","paced")):
+            args_wrong=opener(helper, received, cap, buildpin, "--review", command=operation)
+            refusal(actual(args_wrong,cwd,env),message=b"usage:",code=2); assert not log.exists()
+        broken = dict(env, EGM_JOINT_CAPSULE_TEST_FAULT="corrupt-fourth")
+        refusal(actual([*args,"--review"],cwd,broken)); facts(log, PRODUCERS)
+        extra_result = dict(env, EGM_JOINT_CAPSULE_TEST_FAULT="review-extra-record")
+        refusal(actual([*args,"--review"],cwd,extra_result)); facts(log, (*PRODUCERS,REVIEW_HEAD))
         reject_all(helper, received, legacy_copy, suite_copy, cap, buildpin, cwd, env, log)
         for malformed in ((*args, "--gt"), opener(helper, received, cap, buildpin, command=("open-join",))):
             refusal(actual(malformed, cwd, env), message=b"usage:", code=2)
@@ -436,6 +459,14 @@ def main(evidence, report):
             "observed:3:0:6:4:33.3333%:33.3334%:33.3333%:-", "observed:4:1:0:0:-:-:-:-",
         ):
             assert observation in lines, (observation, lines)
+        review_abi=fake(root/"historical Joint ABI shim", compiler, "-DSTREAM_ADVISORY", "-DREVIEW_LAUNCHER")
+        historical_trace=recipient/"historical callback trace"
+        historical_env=dict(env,EGM_JOINT_REVIEW_ABI_TRACE=str(historical_trace))
+        historical_env.update({k:review_abi[k] for k in ("LD_LIBRARY_PATH","XDG_RUNTIME_DIR","WAYLAND_DISPLAY")})
+        reviewed=actual([*args,"--review","--gtk"],cwd,historical_env,timeout=12)
+        assert reviewed.returncode==0 and not reviewed.stderr and not reviewed.stdout,reviewed
+        facts(log,(*PRODUCERS,REVIEW_GTK))
+        review_trace(historical_trace)
         assert not list(temp_dir.iterdir()) and not list(cwd.iterdir()) and not log.exists()
         report.write_bytes(stable)
     print("PASS: distinct 12-slot portable Joint demo, 4 regenerated native proof phases, true SDK-free relocation and matching chart/rule/forecast callbacks.")
