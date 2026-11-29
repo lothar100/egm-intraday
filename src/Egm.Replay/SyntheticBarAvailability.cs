@@ -10,8 +10,8 @@ internal sealed class SyntheticBarRefusal(string message) : IOException(message)
 internal static class SyntheticBarAvailability
 {
     private const string TapeKind = "syntheticBarAvailabilityTape";
-    private const string Source = "synthetic-bar-fixture";
-    private const string Instrument = "BAR-DEMO";
+    internal const string Source = "synthetic-bar-fixture";
+    internal const string Instrument = "BAR-DEMO";
     private const int InputByteLimit = 128 << 10;
     private const int ReportByteLimit = 64 << 10;
     private const int ObservationLimit = 256;
@@ -22,18 +22,18 @@ internal static class SyntheticBarAvailability
     private const long MaxDenominator = 1_000_000_000;
 
     private enum RevisionState { Partial, Closed, Retracted }
-    private enum WindowState { NoObservation, Partial, Complete, CorrectedComplete, Retracted }
+    internal enum WindowState { NoObservation, Partial, Complete, CorrectedComplete, Retracted }
     private enum FeatureState { InsufficientEndedSlots, AdjacentPairUnavailable, Computed }
-    private sealed record Slot(string SessionId, long StartTick, long EndExclusiveTick);
+    internal sealed record Slot(string SessionId, long StartTick, long EndExclusiveTick);
     private sealed record Session(string Id, long StartTick, Slot[] Slots);
     private sealed record Calendar(long LastCutTick, Session[] Sessions, Dictionary<(string, long), Slot> BySlot);
-    private sealed record Ohlc(long OpenRaw, long HighRaw, long LowRaw, long CloseRaw);
+    internal sealed record Ohlc(long OpenRaw, long HighRaw, long LowRaw, long CloseRaw);
     private sealed record Revision(string SessionId, long BarStartTick, string VersionId, string? PriorVersionId,
         long SourcePublicationTick, RevisionState State, Ohlc? Prices);
     private sealed record FirstCapture(Revision Revision, long ReceiptTick, int Ordinal, bool CorrectedComplete);
-    private sealed record Origin(string VersionId, string? PriorVersionId,
+    internal sealed record Origin(string VersionId, string? PriorVersionId,
         long SourcePublicationTick, long FirstLocalReceiptTick, int FirstPhysicalOrdinal);
-    private sealed record VisibleBar(Slot Slot, bool EndedByCut, WindowState State, Origin? VisibleOrigin, Ohlc? CompletePrices);
+    internal sealed record VisibleBar(Slot Slot, bool EndedByCut, WindowState State, Origin? VisibleOrigin, Ohlc? CompletePrices);
     private sealed record CloseRatio(long NumeratorRaw, long DenominatorRaw);
     private sealed record AdjacentCloseChange(string SessionId, FeatureState State, Slot[] RequiredScheduledSlots,
         long? CloseDeltaRaw, CloseRatio? SimpleReturn);
@@ -44,6 +44,29 @@ internal static class SyntheticBarAvailability
     }
 
     internal static void Write(string path, string expectedSha256, string cutTick, string ordinal, Stream output)
+    {
+        var (calendar, denominator, captured, cut) = Capture(path, expectedSha256, cutTick, ordinal);
+        var report = Project(calendar, denominator, captured, cut);
+        var serialized = JsonSerializer.SerializeToUtf8Bytes(report, QuoteReplayReader.Json);
+        if (serialized.Length >= ReportByteLimit)
+            throw new SyntheticBarRefusal("bar availability report exceeded its byte budget");
+        output.Write(serialized);
+        output.WriteByte((byte)'\n');
+    }
+
+    // Typed reuse of the existing verifier and visibility fold; the opt-in
+    // feature never reads prices from an unverified serialized old report.
+    internal static (string SessionId, long PriceDenominator, long LocalReceiptTick, int ThroughPhysicalOrdinalAtTick,
+        VisibleBar[] Slots) LatestEndedWindow(string path, string expectedSha256, string cutTick, string ordinal, int count)
+    {
+        var (calendar, denominator, captured, cut) = Capture(path, expectedSha256, cutTick, ordinal);
+        var (bars, session) = VisibleAt(calendar, captured, cut);
+        var scheduled = bars.Where(b => b.EndedByCut && b.Slot.SessionId == session.Id).TakeLast(count).ToArray();
+        return (session.Id, denominator, cut.LocalReceiptTick, cut.ThroughPhysicalOrdinalAtTick, scheduled);
+    }
+
+    private static (Calendar Calendar, long Denominator, List<FirstCapture> Captured, Cut Cut)
+        Capture(string path, string expectedSha256, string cutTick, string ordinal)
     {
         if (!PinnedSyntheticInput.IsPin(expectedSha256))
             throw new SyntheticBarRefusal("expected an independently retained lowercase tape SHA-256");
@@ -62,12 +85,7 @@ internal static class SyntheticBarAvailability
         // Validate the entire input, including any suffix the projection cannot
         // expose. Invalid-input status is not an online/noninterference promise.
         var captured = ReadTape(root.GetProperty("observations"), calendar);
-        var report = Project(calendar, denominator, captured, cut);
-        var serialized = JsonSerializer.SerializeToUtf8Bytes(report, QuoteReplayReader.Json);
-        if (serialized.Length >= ReportByteLimit)
-            throw new SyntheticBarRefusal("bar availability report exceeded its byte budget");
-        output.Write(serialized);
-        output.WriteByte((byte)'\n');
+        return (calendar, denominator, captured, cut);
     }
 
     private static long ParseQuery(string token, long maximum)
@@ -226,7 +244,7 @@ internal static class SyntheticBarAvailability
         return new(session, start, id, prior, published, state, new(open, high, low, close));
     }
 
-    private static object Project(Calendar calendar, long priceDenominator, List<FirstCapture> captured, Cut cut)
+    private static (VisibleBar[] Bars, Session Latest) VisibleAt(Calendar calendar, List<FirstCapture> captured, Cut cut)
     {
         var newest = new Dictionary<(string, long), FirstCapture>();
         foreach (var row in captured)
@@ -239,7 +257,12 @@ internal static class SyntheticBarAvailability
         var startedSessions = calendar.Sessions.Where(s => s.StartTick <= cut.LocalReceiptTick).ToArray();
         var bars = startedSessions.SelectMany(s => s.Slots).Where(slot => slot.StartTick <= cut.LocalReceiptTick)
             .Select(slot => Show(slot, newest.GetValueOrDefault((slot.SessionId, slot.StartTick)), cut.LocalReceiptTick)).ToArray();
-        var session = startedSessions[^1];
+        return (bars, startedSessions[^1]);
+    }
+
+    private static object Project(Calendar calendar, long priceDenominator, List<FirstCapture> captured, Cut cut)
+    {
+        var (bars, session) = VisibleAt(calendar, captured, cut);
         // Select scheduled operands first: never choose two older available
         // values instead, and never cross a session boundary.
         var required = session.Slots.Where(s => s.EndExclusiveTick <= cut.LocalReceiptTick).TakeLast(2).ToArray();

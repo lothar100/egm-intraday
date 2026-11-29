@@ -354,6 +354,8 @@ The [portable Joint Omarchy capsule](egm/portable-omarchy-joint.md) opens that s
 
 The separate [synthetic bar-availability check](egm/synthetic-bar-availability.md) demonstrates historical receipt cuts through partial, corrected and retracted bars. Its adjacent close change never uses a missing slot, an incomplete bar or an intrabar fill assumption.
 
+The [rolling close-variation feature](egm/synthetic-rolling-bar-variation.md) measures the traveled price path, not just its endpoints. It only uses completed scheduled closes visible at that cut and preserves a missing window as unknown, not zero.
+
 The [strict-prior synthetic benchmark check](egm/synthetic-benchmark-context.md) compares two exact native bid endpoints per tape, withholding benchmark rows received at or after each target cut and separating stale or reused observations from a true zero move. This is descriptive and does not gate entries.
 
 Robinhood is the current preferred provider for a future quote-only feasibility check. The [Robinhood Crypto API fixture contract and single-attempt rehearsal](egm/robinhood-crypto-quote-fixture.md) test both documented best-price shapes and the fake request, timeout and redirect boundaries. There is no network, signing with live credentials, credential handling, account access or order path. The narrower Crypto API quote scope is distinct from Trading MCP.
