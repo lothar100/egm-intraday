@@ -186,6 +186,8 @@ The [synthetic reservation preflight](egm/synthetic-reservation-preflight.md) ev
 
 The [synthetic submission history classifier](egm/synthetic-submission-history.md) keeps a timed-out attempt unresolved until bounded matching evidence is observed, without making a new request.
 
+The separate [lost paper submit acknowledgment](egm/synthetic-lost-paper-submit.md) keeps the native fixture authority alive while its client loses the result, then verifies a fresh read-only lookup without retrying the submit.
+
 Use the [synthetic probability receipt rehearsal](egm/probability-receipt.md) to check the as-of, deadline, identity and numeric validation of captured example responses. It never calls a provider or authorizes a trade.
 
 The [frozen probability fixture lookup](egm/frozen-probability-fixture-lookup.md) tests full immutable request identity and historical visibility through the same validator, without calling an inference service.
