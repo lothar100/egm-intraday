@@ -335,7 +335,7 @@ The separate [historical synthetic account precheck](egm/omarchy-recorded-prefli
 
 The [historical protective-exit evidence window](egm/omarchy-recorded-protection.md) shows a recorded stop-crossing summary, the independently observed exit receipts, and any remaining coverage gap or unknown. It does not verify account flatness.
 
-The [synthetic replacement history](egm/synthetic-replacement-history.md) shows why staging, potential overlapping exposure, request acknowledgments and terminal order evidence change different parts of the recorded risk picture without sending orders.
+The [synthetic replacement history](egm/synthetic-replacement-history.md) shows why staging, potential overlapping exposure, request acknowledgments and terminal order evidence change different parts of the recorded risk picture without sending orders. The separate [native overlap rehearsal](egm/native-replacement-overlap.md) compares two actual paper slots under one combined cap while the original is cancel-pending.
 
 The [synthetic linked exit history](egm/synthetic-linked-exit-history.md) distinguishes two independently acknowledged exits, shows how both can execute before either cancellation is confirmed, and separates arithmetic excess from actual account position.
 
