@@ -1,0 +1,10 @@
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":1,"kind":"snapshot","eventAtUtc":"2026-01-05T14:30:00.95Z","receivedAtUtc":"2026-01-05T14:30:01.00Z","bid":100,"ask":101,"marketStatus":"open"}
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":2,"kind":"update","eventAtUtc":"2026-01-05T14:30:01.95Z","receivedAtUtc":"2026-01-05T14:30:02.00Z","bid":100,"ask":101,"marketStatus":"open"}
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":3,"kind":"update","eventAtUtc":"2026-01-05T14:30:02.95Z","receivedAtUtc":"2026-01-05T14:30:03.00Z","bid":102,"ask":103,"marketStatus":"open"}
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":4,"kind":"update","eventAtUtc":"2026-01-05T14:30:04.0000000Z","receivedAtUtc":"2026-01-05T14:30:04.05Z","bid":100,"ask":101,"marketStatus":"open"}
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":5,"kind":"update","eventAtUtc":"2026-01-05T14:30:04.06Z","receivedAtUtc":"2026-01-05T14:30:04.10Z","bid":100,"ask":101,"marketStatus":"open"}
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":6,"kind":"update","eventAtUtc":"2026-01-05T14:30:04.11Z","receivedAtUtc":"2026-01-05T14:30:04.15Z","bid":99,"ask":100,"marketStatus":"halted"}
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":7,"kind":"snapshot","eventAtUtc":"2026-01-05T14:30:04.16Z","receivedAtUtc":"2026-01-05T14:30:04.20Z","bid":98,"ask":99,"marketStatus":"open"}
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":8,"kind":"update","eventAtUtc":"2026-01-05T14:30:04.2000000Z","receivedAtUtc":"2026-01-05T14:30:04.24Z","bid":97,"ask":98,"marketStatus":"open"}
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":9,"kind":"update","eventAtUtc":"2026-01-05T14:30:04.25Z","receivedAtUtc":"2026-01-05T14:30:04.28Z","bid":96,"ask":97,"marketStatus":"open"}
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":10,"kind":"update","eventAtUtc":"2026-01-05T14:30:04.30Z","receivedAtUtc":"2026-01-05T14:30:04.33Z","bid":95,"ask":96,"marketStatus":"open"}

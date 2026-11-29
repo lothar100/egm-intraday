@@ -40,6 +40,7 @@ quality_project=src/Egm.ForecastQuality/Egm.ForecastQuality.csproj
 flatten_project=src/Egm.FlattenEvidence/Egm.FlattenEvidence.csproj
 loss_project=src/Egm.PaperLossStopEvidence/Egm.PaperLossStopEvidence.csproj
 time_project=src/Egm.PaperTimeStopEvidence/Egm.PaperTimeStopEvidence.csproj
+session_project=src/Egm.PaperSessionBoundaryEvidence/Egm.PaperSessionBoundaryEvidence.csproj
 entry_project=src/Egm.PaperAdvisoryEntryEvidence/Egm.PaperAdvisoryEntryEvidence.csproj
 preview_project=src/Egm.Omarchy.Preview/Egm.Omarchy.Preview.csproj
 suite=(
@@ -49,7 +50,7 @@ suite=(
     verify_capture_readiness verify_reconnect
     verify_snapshot_bridge
     verify_incremental_engine verify_retained_handoff verify_retained_artifact
-    verify_engine_checkpoint verify_exact_age_restart verify_checkpoint_timing verify_partial_fill_loss verify_synthetic_fenced_paper verify_synthetic_paper_controls verify_synthetic_flatten_evidence verify_synthetic_paper_marked_loss verify_synthetic_paper_marked_loss_restart verify_synthetic_paper_holding_time verify_synthetic_ordered_advisory verify_synthetic_paper_match verify_synthetic_shared_budget verify_paper_operational_envelope
+    verify_engine_checkpoint verify_exact_age_restart verify_checkpoint_timing verify_partial_fill_loss verify_synthetic_fenced_paper verify_synthetic_paper_controls verify_synthetic_flatten_evidence verify_synthetic_paper_marked_loss verify_synthetic_paper_marked_loss_restart verify_synthetic_paper_holding_time verify_synthetic_paper_session_boundary verify_synthetic_ordered_advisory verify_synthetic_paper_match verify_synthetic_shared_budget verify_paper_operational_envelope
     verify_dot_publication_crash
     verify_portable_checkpoint
     verify_omarchy_preview
@@ -131,6 +132,13 @@ dotnet build "$time_project" --configuration Release --no-restore --artifacts-pa
     --warnaserror -m:1 -nr:false -p:UseSharedCompilation=false -p:BuildProjectReferences=false | tee "$dest/time-stop-build.log"
 time_stop="$dest/build/bin/Egm.PaperTimeStopEvidence/release/Egm.PaperTimeStopEvidence.dll"
 cmp -- "$dll" "$(dirname -- "$time_stop")/Egm.Replay.dll"
+# The calendar rehearsal is a separate opt-in Release executable.
+dotnet restore "$session_project" --artifacts-path "$dest/build" --configfile "$dest/NuGet.Config" \
+    --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/session-boundary-restore.log"
+dotnet build "$session_project" --configuration Release --no-restore --artifacts-path "$dest/build" \
+    --warnaserror -m:1 -nr:false -p:UseSharedCompilation=false -p:BuildProjectReferences=false | tee "$dest/session-boundary-build.log"
+session_boundary="$dest/build/bin/Egm.PaperSessionBoundaryEvidence/release/Egm.PaperSessionBoundaryEvidence.dll"
+cmp -- "$dll" "$(dirname -- "$session_boundary")/Egm.Replay.dll"
 # Ordered decisions are an opt-in assay, outside the ordinary Replay or demos.
 dotnet restore "$entry_project" --artifacts-path "$dest/build" --configfile "$dest/NuGet.Config" \
     --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/ordered-entry-restore.log"
@@ -205,6 +213,7 @@ for tester in "${suite[@]}"; do
         verify_synthetic_paper_marked_loss) python3 "tests/$tester.py" "$loss" "$dll" "$d/synthetic-paper-marked-loss.json";;
         verify_synthetic_paper_marked_loss_restart) python3 "tests/$tester.py" "$loss" "$d/synthetic-paper-marked-loss-continuation.json";;
         verify_synthetic_paper_holding_time) python3 "tests/$tester.py" "$time_stop" "$dll" "$d/synthetic-paper-holding-time-stop.json";;
+        verify_synthetic_paper_session_boundary) python3 "tests/$tester.py" "$session_boundary" "$dll" "$d/synthetic-paper-session-boundary.json";;
         verify_synthetic_ordered_advisory) python3 "tests/$tester.py" "$entry" "$dll" "$d/synthetic-paper-ordered-advisory.json";;
         verify_synthetic_paper_match) python3 "tests/$tester.py" "$dll" "$d/synthetic-paper-match.json";;
         verify_synthetic_shared_budget) python3 "tests/$tester.py" "$dll" "$d/synthetic-shared-budget.json";;
