@@ -344,6 +344,7 @@ for tester in "${suite[@]}"; do
         verify_omarchy_paper_launcher) python3 "tests/$tester.py" "$dest" "$d/omarchy-paper-launcher.json";;
         verify_paper_hour)
             python3 "tests/$tester.py" "$dest" "$d/paper-hour.json"
+            python3 tests/strategy_timeline_guard.py "$dest" "$d/strategy-timeline.json"
             python3 tests/symbol_explorer_guard.py "$dest" "$d/symbol-explorer.json"
             ;;
         verify_offline_focus) python3 "tests/$tester.py" "$dest";;

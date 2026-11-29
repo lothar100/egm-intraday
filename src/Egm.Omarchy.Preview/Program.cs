@@ -3,6 +3,9 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
+if (StrategyTimelineProjection.IsMode(args.FirstOrDefault()))
+    return StrategyTimelineProjection.Run(args);
+
 if (RecordedWatchlistPresentation.IsMode(args.FirstOrDefault()))
     return RecordedWatchlistPresentation.Run(args);
 

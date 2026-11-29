@@ -2,6 +2,13 @@ using System.Text.Json;
 using Egm.Replay;
 using Egm.Snapshot;
 
+if (args is ["capture-synthetic-strategy-timeline"])
+{
+    try { using var sink = Console.OpenStandardOutput(); StrategyTimeline.Write(sink); return 0; }
+    catch (Exception e) when (e is InvalidDataException or JsonException or IOException or ArgumentException or OverflowException)
+    { Console.Error.WriteLine("Synthetic strategy timeline could not verify complete native receipts."); return 1; }
+}
+
 if (args is ["capture-synthetic-symbol-explorer"])
 {
     try { using var sink = Console.OpenStandardOutput(); SymbolExplorerTape.Write(sink); return 0; }
