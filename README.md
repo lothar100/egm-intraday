@@ -168,7 +168,7 @@ To freeze a bounded cohort of code-backed strategies before scoring and retain r
 
 The [paper strategy browser](egm/paper-strategy-browser.md) opens a verified historical cohort in a headless plan or separate local GTK Paper Strategies and Detail windows. It shows lineage, rejections, skips, and matched results without presenting a candidate as active or promoting it.
 
-The separate [Strategies timeline proof](egm/strategy-timeline-proof.md) covers list-first selected-cut stage views, exact native fill ownership, and observed quote fault/recovery. It is headless evidence for the next UI, not another graphical launcher or an active strategy.
+The separate [Strategies TEST rehearsal](egm/strategy-timeline-proof.md) has a list-first native roster and optional app-menu entry, with explicit row-selected Detail, exact native fill ownership, and observed quote fault/recovery. It is a short synthetic scene, not a live strategy.
 
 The [bounded paper evaluation queue](egm/paper-evaluation-queue.md) plans a local run across multiple sealed cohorts, limits simultaneous cohort processes separately from reserved versions, and verifies the historical results without starting active strategies.
 

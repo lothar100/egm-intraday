@@ -3,8 +3,8 @@
 This offline rehearsal produces and verifies one short, separately sealed
 synthetic TEST scenario. It is not the one-hour recording, the stock and
 crypto Explorer charts, an active strategy engine, live Jev or market
-data, a return estimate, or a finished graphical Strategies feature.
-It delivers a list-first presentation contract for future native windows.
+data, a return estimate, or a portfolio strategy roster. It also has a
+separate native Strategies view of this short rehearsal.
 
 Use a trusted checkout and its complete offline build:
 
@@ -20,7 +20,47 @@ The reports accept a selected physical cut from 0 through 15. The list
 starts with no selected row and no automatic Detail. An explicit full
 strategy key, `momentum` or `range`, projects that row's Detail for the
 same cut. Both strategies use TEST and the same five-second fixture
-clock. There is no timer or graphical installer in this proof.
+clock. These headless entries do not start a timer or open a window.
+
+## Open the short Strategies rehearsal on Omarchy
+
+After the trusted offline build has finished, keep the separate
+Strategies manifest digest somewhere outside the evidence directory:
+
+```sh
+(umask 077; set -o noclobber; sha256sum "$evidence/strategies-timeline-build.sha256" | cut -d' ' -f1 > "$strategies_pin")
+python3 -B "$checkout/ops/omarchy_paper_hour.py" "$evidence" "$(cat "$strategies_pin")" --strategies --gtk
+```
+
+Or add **EGM Strategies TEST** to the app menu without changing any
+existing paper review, Hour or Explorer entry:
+
+```sh
+python3 -I -B "$checkout/ops/omarchy_paper_launcher.py" install --strategies \
+  --checkout "$checkout" --evidence "$evidence" --saved-pin "$strategies_pin" --dotnet "$dotnet_root"
+```
+
+The pin binds the native scene, the actual completed graphical guard and
+its whole-suite transcript. A prior Explorer-only build cannot stand
+in for this proof. Use GTK3 in your native Linux Wayland session.
+
+Only **Strategies** opens initially. Click **Open Momentum Watch
+Detail** or **Open Range Guard Detail** to open their independent Detail
+window. Clicking a different row updates that window; closing Detail
+doesn't reopen it until you choose a row again. **Playback** can pause,
+resume or restart the 75-second TEST scene, with one cut per five
+unpaused real seconds. This is a bounded short scene, not the one-hour
+Explorer playback or a live strategy process.
+
+Status and current-stage text are always shown. Healthy progress and
+verified active quote faults use app-local green and red where GTK's
+effective theme has adequate contrast. Expected native cap/slot vetoes
+are labeled separately, without implying a quote-feed fault or a
+warning. A blocked age uses recorded fixture time, not your desktop
+clock or a heartbeat.
+The fixed timeline labels mark only actual recorded stages, and the
+Detail shows the actual native cap bar exactly where it was evaluated.
+No invented P&L, Jev percentages, or alert bell is part of this view.
 
 - A row's fixed nodes are **Quote**, **Decision**, **Native admission**,
   **Hard rule**, **Paper order**, and **Fill receipt**. Only observed
@@ -47,5 +87,9 @@ clock. There is no timer or graphical installer in this proof.
 
 The guard verifies this native producer, its actual explicit list and
 Detail entries, ordering, cut-bound health, ownership, future exclusion
-and refusal of tampered data without UI. Older Hour, Symbol Explorer and
-portable releases retain their own launch routes and proof scopes.
+and refusal of tampered data. The graphical guard drives the actual
+managed GTK callbacks through a controlled local ABI and tests the
+separate GIO entry through real native preflight without a compositor.
+This is not visual acceptance on your Omarchy desktop. Older Hour,
+Symbol Explorer and portable releases retain their own launch routes
+and proof scopes.

@@ -41,7 +41,8 @@ internal static partial class GtkDesktop
 
     internal static NativeAbiProbe Probe(bool includeScrollable = false, bool includeJev = false,
         bool includeRecordedQuotes = false, bool includeRecordedForecastBars = false, bool includePlaybackVisibility = false,
-        bool includeStreamViewport = false, bool includeExplorerHistory = false, bool includeSymbolExplorer = false)
+        bool includeStreamViewport = false, bool includeExplorerHistory = false, bool includeSymbolExplorer = false,
+        bool includeStrategies = false)
     {
         NativeLibraryCheck[] libs =
         [
@@ -56,7 +57,8 @@ internal static partial class GtkDesktop
                 .. (includeRecordedQuotes ? GtkRecordedQuotes.GtkExports : []),
                 .. (includeExplorerHistory ? new[] { "gtk_widget_queue_draw" } : []),
                 .. (includeSymbolExplorer ? new[] { "gtk_entry_new", "gtk_entry_get_text", "gtk_entry_set_text",
-                    "gtk_entry_set_max_length", "gtk_entry_set_placeholder_text", "gtk_button_new_with_label", "gtk_button_set_label" } : []) ]),
+                    "gtk_entry_set_max_length", "gtk_entry_set_placeholder_text", "gtk_button_new_with_label", "gtk_button_set_label" } : []),
+                .. (includeStrategies ? new[] { "gtk_button_new_with_label", "gtk_button_set_label", "gtk_label_set_markup" } : []) ]),
             Inspect(GObject, "g_signal_connect_data"),
             Inspect(Gdk, "gdk_set_allowed_backends"),
             Inspect(GLib, "g_timeout_add", "g_source_remove"),
@@ -102,6 +104,9 @@ internal static partial class GtkDesktop
     internal static int RunPaperHour(PaperHourMode hour, SymbolExplorer? symbols=null) =>
         Run(hour.View(new HourPlayback(),symbols).InitialWindows, null, hour: hour, symbols: symbols);
 
+    internal static int RunStrategies(StrategyTimelineProjection.Gui strategies) =>
+        Run(strategies.Windows(0,"Playing",null),null,strategies:strategies);
+
     internal static int RunPaperOrderTelemetry(PaperOrderTelemetry telemetry, INativeFeed feed) =>
         Run(telemetry.Build(feed.Latest).InitialWindows, feed, paperTelemetry: telemetry);
 
@@ -114,7 +119,8 @@ internal static partial class GtkDesktop
         RecordedUnitCapSection? recordedRule = null, CurrentStreamAdvisory? currentAdvisory = null,
         CurrentExplorerHistory? explorerHistory = null,
         Func<NativeFeedUpdate, NativeWindowPlan>? joint = null, PaperOrderTelemetry? paperTelemetry = null,
-        IReadOnlyList<NativeWindowPlan>? historicalReview = null, PaperHourMode? hour = null, SymbolExplorer? symbols = null)
+        IReadOnlyList<NativeWindowPlan>? historicalReview = null, PaperHourMode? hour = null, SymbolExplorer? symbols = null,
+        StrategyTimelineProjection.Gui? strategies = null)
     {
         if (!HasDisplayEnvironment())
         {
@@ -125,7 +131,7 @@ internal static partial class GtkDesktop
         if (scrollable && feed is not null) throw new InvalidOperationException("Scrollable text is for static archives only.");
         bool review = historicalReview is not null;
         bool changingChart = explorerHistory is not null || review || hour is not null;
-        bool changingAdvisory = currentAdvisory is not null || review || hour is not null;
+        bool changingAdvisory = currentAdvisory is not null || review || hour is not null || strategies is not null;
         bool chart = changingChart || specs.Any(x => x.RecordedQuotes is not null);
         bool recordedBars = specs.Any(x => x.RecordedForecast is { Rows.Length: > 0 } ||
             x.RecordedNativeRule?.Percent is not null);
@@ -135,7 +141,8 @@ internal static partial class GtkDesktop
             throw new InvalidOperationException("A current projection requires an exact verified paper feed and mode.");
         if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, recordedBars || changingAdvisory,
             includePlaybackVisibility: changingAdvisory, includeStreamViewport: changingAdvisory,
-            includeExplorerHistory: changingChart,includeSymbolExplorer:symbols is not null).ExportsAvailable)
+            includeExplorerHistory: changingChart,includeSymbolExplorer:symbols is not null,
+            includeStrategies:strategies is not null).ExportsAvailable)
         {
             Console.Error.WriteLine("Required GTK 3 native exports unavailable; no display initialized.");
             return 3;
@@ -160,10 +167,28 @@ internal static partial class GtkDesktop
         bool renderFailed = false;
         int chosenRevision = 0;
         var hourPlay = new HourPlayback();
+        var strategyPlay = strategies is null ? null : new StrategyPlayback(strategies.Last,strategies.StepMs);
+        string? picked = null;
         Timer? timer = null;
         foreach (var spec in specs) Open(spec.Role);
         try
         {
+            if (strategies is not null && strategyPlay is not null)
+            {
+                strategyPlay.Restart(Stopwatch.GetTimestamp());
+                timer = _ =>
+                {
+                    try
+                    {
+                        if (strategyPlay.Tick(Stopwatch.GetTimestamp()))
+                            PaintPlan(strategies.Windows(strategyPlay.Index,strategyPlay.Status,picked));
+                    }
+                    catch (Exception) { FailProjection(); }
+                    if (renderFailed || strategyPlay.Status=="Complete") { timerId=0;return 0; }
+                    return 1;
+                };
+                StartHourTimer();
+            }
             if (hour is not null)
             {
                 hourPlay.Restart(Stopwatch.GetTimestamp());
@@ -233,6 +258,27 @@ internal static partial class GtkDesktop
 
         void HourControl(string command)
         {
+            if (strategies is not null && strategyPlay is not null)
+            {
+                bool updated;
+                if(command=="Pause playback")
+                {
+                    updated=strategyPlay.Pause();
+                    if(updated && timerId!=0) { g_source_remove(timerId);timerId=0; }
+                }
+                else if(command=="Resume playback")
+                {
+                    updated=strategyPlay.Resume(Stopwatch.GetTimestamp());
+                    if(updated) StartHourTimer();
+                }
+                else
+                {
+                    strategyPlay.Restart(Stopwatch.GetTimestamp());
+                    StartHourTimer();updated=true;
+                }
+                if(updated) PaintPlan(strategies.Windows(strategyPlay.Index,strategyPlay.Status,picked));
+                return;
+            }
             if (hour is null) return;
             bool changed;
             if (command == "Pause playback")
@@ -295,6 +341,7 @@ internal static partial class GtkDesktop
                     gtk_widget_queue_draw(chartState.Area);
                 }
                 if (slot.Explorer is { } browser) PaintSymbolControls(browser);
+                if (slot.StrategyRows is { } rowsForStrategy) PaintStrategyRows(rowsForStrategy);
             }
             specs = nextSpecs;
         }
@@ -402,6 +449,71 @@ internal static partial class GtkDesktop
             });
         }
 
+        void PaintStrategyRows(StrategyWidgets[] widgets)
+        {
+            if (strategies is null || strategyPlay is null) return;
+            foreach(var row in strategies.Rows(strategyPlay.Index))
+            {
+                var w=widgets.Single(x=>x.Key==row.Key);
+                gtk_button_set_label(w.Button,$"Open {row.Name} Detail · {row.Symbol}");
+                string age=row.BlockedForMs is long ms
+                    ? FormattableString.Invariant($" · blocked {ms/1000m:0.##} fixture seconds") : "";
+                var tone=strategies.Tone(strategyPlay.Index,row);
+                string tag=tone=="fault"?"Quote fault":tone=="veto"?"Native veto":"Normal";
+                SetStrategyStatus(w.Status,$"{tag} · {row.Status}{age}. {row.StatusReason}",tone);
+                gtk_label_set_text(w.Facts,$"Held {row.HeldUnits} · Working leaves {row.WorkingLeaves} · Paper P&L unavailable");
+                for(int i=0;i<w.Nodes.Length;i++)
+                {
+                    var node=row.Nodes[i];
+                    bool current=node.Key==row.CurrentStage;
+                    string value=$"{node.Label}\n{(current?"Current: ":"")}{StrategyTimelineProjection.DisplayNode(node)}";
+                    if(current) SetStrategyStatus(w.Nodes[i],value,tone);
+                    else gtk_label_set_text(w.Nodes[i],value);
+                }
+            }
+        }
+
+        void AddStrategyRows(NativeSlot owner,nint box)
+        {
+            var session=strategies ?? throw new InvalidOperationException("Missing strategy fixture.");
+            var clock=strategyPlay ?? throw new InvalidOperationException("Missing strategy playback.");
+            List<StrategyWidgets> rendered=[];
+            foreach(var row in session.Rows(clock.Index))
+            {
+                nint section=gtk_box_new(1,4), stages=gtk_box_new(0,5);
+                nint button=gtk_button_new_with_label($"Open {row.Name} Detail · {row.Symbol}");
+                nint status=gtk_label_new(""), facts=gtk_label_new("");
+                if(new[]{section,stages,button,status,facts}.Contains(0))
+                    throw new InvalidOperationException("Could not create a strategy row.");
+                foreach(var label in new[]{status,facts})
+                {
+                    gtk_label_set_line_wrap(label,1);
+                    gtk_label_set_xalign(label,0);
+                }
+                foreach(var child in new[]{button,status,stages,facts}) gtk_box_pack_start(section,child,0,1,0);
+                List<nint> nodes=[];
+                foreach (var _ in row.Nodes)
+                {
+                    nint label=gtk_label_new("");
+                    if(label==0) throw new InvalidOperationException("Could not create a strategy stage node.");
+                    gtk_label_set_line_wrap(label,1);
+                    gtk_box_pack_start(stages,label,1,1,0);
+                    nodes.Add(label);
+                }
+                gtk_box_pack_start(box,section,0,1,0);
+                rendered.Add(new(row.Key,button,status,facts,nodes.ToArray()));
+                Bind(owner,button,"clicked",()=>MenuOperation(()=>
+                {
+                    if(!windows.TryGetValue("strategies",out var current) || !ReferenceEquals(current,owner) ||
+                       !session.IsKey(row.Key)) return;
+                    picked=row.Key;
+                    PaintPlan(session.Windows(clock.Index,clock.Status,picked));
+                    Open("detail");
+                }));
+            }
+            owner.StrategyRows=rendered.ToArray();
+        }
+
         void FailProjection()
         {
             renderFailed = true;
@@ -482,6 +594,8 @@ internal static partial class GtkDesktop
             gtk_menu_shell_append(bar, root);
             foreach (var target in specs)
             {
+                // Detail is selected only by an explicit row, never a stale view menu.
+                if (strategies is not null && target.Role!="strategies") continue;
                 string name = target.MenuLabel ?? (target.Role switch
                 {
                     "explorer" => "Explorer", "paper" => "Paper", "detail" => target.Scrollable ? "Order lifecycle" : "Detail",
@@ -501,7 +615,7 @@ internal static partial class GtkDesktop
                     if (latestOnMenu) RefreshFeed(force: true);
                 }));
             }
-            if (hour is not null)
+            if (hour is not null || strategies is not null)
             {
                 nint controls = gtk_menu_item_new_with_label("Playback"), menuItems = gtk_menu_new();
                 if (controls==0 || menuItems==0) throw new InvalidOperationException("GTK could not create playback controls.");
@@ -624,6 +738,7 @@ internal static partial class GtkDesktop
                     RenderJev(slot, spec);
                 }
             }
+            if (strategies is not null && role=="strategies") AddStrategyRows(slot,box);
             if (streamChart || spec.RecordedQuotes is not null)
             {
                 nint area = GtkRecordedQuotes.Create();
@@ -666,7 +781,14 @@ internal static partial class GtkDesktop
             Bind(slot, window, "destroy", () =>
             {
                 if (windows.TryGetValue(spec.Role, out var current) && current.Handle == window)
+                {
                     windows.Remove(spec.Role);
+                    if (strategies is not null && strategyPlay is not null && spec.Role=="detail")
+                    {
+                        picked=null;
+                        specs=strategies.Windows(strategyPlay.Index,strategyPlay.Status,null);
+                    }
+                }
                 if (windows.Count == 0 && gtk_main_level() != 0)
                 {
                     feed?.Stop();
@@ -675,9 +797,33 @@ internal static partial class GtkDesktop
             });
             gtk_widget_show_all(window);
             if (slot.Explorer is { } browser) PaintSymbolControls(browser);
+            if (slot.StrategyRows is { } rowsForStrategy) PaintStrategyRows(rowsForStrategy);
             if (slot.CurrentAdvisories is { } currentRows) PaintCurrentAdvisories(currentRows, spec);
             if (spec.Jev is not null) RenderJev(slot, spec);
         }
+    }
+
+    private static void SetStrategyStatus(nint widget,string value,string tone)
+    {
+        if(tone=="veto" || GtkQuotePalette.EffectiveDark(widget) is not bool dark)
+        {
+            gtk_label_set_text(widget,value);return;
+        }
+        var background=GtkQuotePalette.Read(widget,null).Background;
+        var color=(tone,dark) switch
+        {
+            ("fault",true)=>new GtkQuoteColor(1,.57,.55),
+            ("fault",false)=>new GtkQuoteColor(.64,.13,.11),
+            ("normal",true)=>new GtkQuoteColor(.49,.90,.63),
+            _=>new GtkQuoteColor(.08,.37,.17)
+        };
+        if(color.Contrast(background)<4.5)
+        {
+            gtk_label_set_text(widget,value);return;
+        }
+        static string Hex(double c)=>((int)Math.Round(c*255)).ToString("X2",System.Globalization.CultureInfo.InvariantCulture);
+        gtk_label_set_markup(widget,$"<span foreground=\"#{Hex(color.Red)}{Hex(color.Green)}{Hex(color.Blue)}\">"+
+            System.Security.SecurityElement.Escape(value)+"</span>");
     }
 
     private static CurrentAdvisoryWidget AddCurrentAdvisory(nint box, OmarchyPalette? theme)
@@ -845,9 +991,11 @@ internal static partial class GtkDesktop
         internal GtkRecordedQuotes.Draw? Draw { get; set; }
         internal StreamQuoteChart? StreamChart { get; set; }
         internal SymbolControls? Explorer { get; set; }
+        internal StrategyWidgets[]? StrategyRows { get; set; }
     }
     private sealed record SymbolControls(nint Filter,nint Favorite,nint Status,nint Recent,nint RecentLabel,
         (SymbolExplorer.Entry Entry,nint Widget)[] Rows);
+    private sealed record StrategyWidgets(string Key,nint Button,nint Status,nint Facts,nint[] Nodes);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Signal(nint widget, nint data);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Timer(nint data);
 
@@ -863,6 +1011,8 @@ internal static partial class GtkDesktop
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern nint gtk_label_new([MarshalAs(UnmanagedType.LPUTF8Str)] string text);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_label_set_text(nint label,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string text);
+    [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_label_set_markup(nint label,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string markup);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_label_set_xalign(nint label, float align);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_label_set_line_wrap(nint label, int wrap);
     [DllImport(Gtk, CallingConvention = CallingConvention.Cdecl)] private static extern void gtk_label_set_selectable(nint label, int selectable);

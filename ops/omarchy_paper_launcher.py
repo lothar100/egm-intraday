@@ -18,6 +18,10 @@ EXPLORER_ID="egm-paper-symbol-explorer"
 EXPLORER_MANIFEST="paper-hour-explorer-build.sha256"
 EXPLORER_REPORT="1ce59761c7b4b958f83bc2f85c9f1870523d3574231f37396c48df588a009ae4"
 EXPLORER_PASS="Verified Symbol Explorer guard: "+EXPLORER_REPORT
+STRATEGIES_ID="egm-strategies-test"
+STRATEGIES_MANIFEST="strategies-timeline-build.sha256"
+STRATEGIES_REPORT="b294f397252bf44897f8dae8e214a46f715697d8a7fcf7a5b628e37cbadd2bad"
+STRATEGIES_PASS="Verified Strategies GTK guard: "+STRATEGIES_REPORT
 THIS=Path(__file__).resolve()
 PIN=re.compile(r"[0-9a-f]{64}\n\Z")
 MARKER=re.compile(r"PASS: ([1-9][0-9]{0,2}) synthetic suites; no real-market, brokerage, service or desktop verification\.\n\Z")
@@ -65,7 +69,7 @@ def read(p,limit,private=False,*,dir_fd=None):
     return payload
 
 
-def require_transcript(checkout,evidence,*,hour=False,symbols=False):
+def require_transcript(checkout,evidence,*,hour=False,symbols=False,strategies=False):
     complete=MARKER.fullmatch(read(evidence/"PASS",160).decode("ascii"))
     need(complete,"Evidence has no complete offline PASS marker.")
     runner=read(checkout/"tests/run_offline.sh",80<<10).decode("utf-8")
@@ -75,31 +79,38 @@ def require_transcript(checkout,evidence,*,hour=False,symbols=False):
     names=transcript.decode("utf-8")
     markers=list(SECTION.finditer(names)); listed=[m[1] for m in markers]
     roster=hashlib.sha256(("\n".join(listed)+"\n").encode("ascii")).hexdigest()
-    old_manual=not (hour or symbols) and MANUAL_ROSTERS.get(len(listed))==roster
+    old_manual=not (hour or symbols or strategies) and MANUAL_ROSTERS.get(len(listed))==roster
     need(expected and expected[-1]=="verify_offline_focus" and len(expected)==len(set(expected)) and
          (listed==expected or old_manual) and int(complete[1])==len(listed) and names[markers[-1].end():].strip()==TERMINAL and
          all(names[m.end():markers[i+1].start() if i+1<len(markers) else len(names)].strip()
              for i,m in enumerate(markers)),"Offline suite transcript is missing, truncated, duplicated, or from another guard.")
-    if symbols:
+    if symbols or strategies:
         i=listed.index("verify_paper_hour")
         section=names[markers[i].end():markers[i+1].start()].strip().splitlines()
-        need(section and section[-1]==EXPLORER_PASS and names.count(EXPLORER_PASS)==1,
-             "This completed offline transcript does not contain the required Symbol Explorer guard.")
+        if symbols:
+            need(section and section[-1]==EXPLORER_PASS and names.count(EXPLORER_PASS)==1,
+                 "This completed offline transcript does not contain the required Symbol Explorer guard.")
+        else:
+            need(section.count(STRATEGIES_PASS)==1 and names.count(STRATEGIES_PASS)==1,
+                 "This completed offline transcript does not contain the required Strategies GTK guard.")
     return hashlib.sha256(transcript).hexdigest()
 
 
-def require_tested(checkout,evidence,saved_pin,*,hour=False,symbols=False):
+def require_tested(checkout,evidence,saved_pin,*,hour=False,symbols=False,strategies=False):
     raw=read(saved_pin,65).decode("ascii")
     need(PIN.fullmatch(raw),"Saved build pin must contain a single lowercase SHA-256 and newline.")
     pin=raw[:-1]
-    trace=require_transcript(checkout,evidence,hour=hour,symbols=symbols)
-    manifest=read(evidence/(EXPLORER_MANIFEST if symbols else "paper-hour-build.sha256" if hour else "demo-build.sha256"),4096)
+    trace=require_transcript(checkout,evidence,hour=hour,symbols=symbols,strategies=strategies)
+    filename=STRATEGIES_MANIFEST if strategies else EXPLORER_MANIFEST if symbols else "paper-hour-build.sha256" if hour else "demo-build.sha256"
+    manifest=read(evidence/filename,4096)
     need(hashlib.sha256(manifest).hexdigest()==pin,
          "The independently saved build pin does not match the offline build manifest.")
-    if symbols:
-        suffix=f"{EXPLORER_REPORT}  reports/symbol-explorer.json\n{trace}  suites.log\n".encode("ascii")
-        need(manifest.endswith(suffix) and hashlib.sha256(read(evidence/"reports/symbol-explorer.json",2048)).hexdigest()==EXPLORER_REPORT,
-             "The saved Explorer manifest does not bind the verified report and complete offline transcript.")
+    if symbols or strategies:
+        expected,leaf,limit=(STRATEGIES_REPORT,"reports/strategy-timeline.json",1<<17) if strategies else (
+            EXPLORER_REPORT,"reports/symbol-explorer.json",2048)
+        suffix=f"{expected}  {leaf}\n{trace}  suites.log\n".encode("ascii")
+        need(manifest.endswith(suffix) and hashlib.sha256(read(evidence/leaf,limit)).hexdigest()==expected,
+             "The saved manifest does not bind the verified report and complete offline transcript.")
     return pin
 
 
@@ -169,14 +180,15 @@ def desktop_arg(path):
     return '"'+s.replace("\\","\\\\")+'"'
 
 
-def profile(hour=False,symbols=False):
+def profile(hour=False,symbols=False,strategies=False):
+    if strategies:return STRATEGIES_ID,"EGM Strategies TEST","Open the short sealed TEST strategy timeline","launch-strategies"
     if symbols:return EXPLORER_ID,"EGM Paper Explorer TEST","Browse the fictional stock and crypto charts in the recorded paper hour","launch-symbols"
     if hour:return HOUR_ID,"EGM Paper Test Hour","Watch a one-hour recorded synthetic paper session","launch-hour"
     return ID,"EGM Paper Review","Open the four read-only synthetic paper review windows","launch"
 
 
-def desktop(py,config,*,hour=False,symbols=False):
-    _,title,comment,cmd=profile(hour,symbols)
+def desktop(py,config,*,hour=False,symbols=False,strategies=False):
+    _,title,comment,cmd=profile(hour,symbols,strategies)
     return ("[Desktop Entry]\nType=Application\nName="+title+"\n"
             "Comment="+comment+"\n"
             "Terminal=false\nCategories=Utility;\nExec="+desktop_arg(py)+" -I -B "+desktop_arg(THIS)
@@ -206,19 +218,19 @@ def publish(where,name,raw,mode):
     os.fsync(fd);stable(path,fd)
 
 
-def install(checkout,evidence,saved_pin,dotnet,*,hour=False,symbols=False):
+def install(checkout,evidence,saved_pin,dotnet,*,hour=False,symbols=False,strategies=False):
     parts=valid_paths(checkout,evidence,saved_pin,dotnet)
-    require_tested(*parts[:3],hour=hour,symbols=symbols)
-    if hour or symbols:canonical(parts[0]/"ops/omarchy_paper_hour.py","file")
+    require_tested(*parts[:3],hour=hour,symbols=symbols,strategies=strategies)
+    if hour or symbols or strategies:canonical(parts[0]/"ops/omarchy_paper_hour.py","file")
     _,config,data,_=home_and_xdg()
-    name,title,_,_=profile(hour,symbols)
+    name,title,_,_=profile(hour,symbols,strategies)
     cfg_folder=config/name;desktop_folder=data/"applications"
     clean_destinations(cfg_folder,desktop_folder)
     cfg=cfg_folder/"launch.json";target=desktop_folder/(name+".desktop")
     py=Path(sys.executable).resolve(strict=True)
     conf=(json.dumps(dict(zip(("checkout","evidence","pin","dotnet"),map(str,parts))),
           ensure_ascii=True,separators=(",",":"))+"\n").encode("ascii")
-    blob=desktop(py,cfg,hour=hour,symbols=symbols)
+    blob=desktop(py,cfg,hour=hour,symbols=symbols,strategies=strategies)
     with tree_dir(cfg_folder,True) as c, tree_dir(desktop_folder,True) as t:
         need((os.fstat(c[1]).st_dev,os.fstat(c[1]).st_ino)!=(os.fstat(t[1]).st_dev,os.fstat(t[1]).st_ino),
              "Config and desktop directories must be separate.")
@@ -272,8 +284,8 @@ def session(dotnet,home,config_root):
     return env
 
 
-def log_stream(state,*,hour=False,symbols=False):
-    p=state/profile(hour,symbols)[0]
+def log_stream(state,*,hour=False,symbols=False,strategies=False):
+    p=state/profile(hour,symbols,strategies)[0]
     clean_destinations(p)
     with tree_dir(p,True) as where:
         path,parent=where
@@ -289,9 +301,9 @@ def log_stream(state,*,hour=False,symbols=False):
             raise
 
 
-def launch(config,*,hour=False,symbols=False):
+def launch(config,*,hour=False,symbols=False,strategies=False):
     home,config_root,_,state=home_and_xdg()
-    with log_stream(state,hour=hour,symbols=symbols) as log:
+    with log_stream(state,hour=hour,symbols=symbols,strategies=strategies) as log:
         child=None; first_signal=None
         def forward(sig,_):
             nonlocal first_signal
@@ -301,17 +313,18 @@ def launch(config,*,hour=False,symbols=False):
                 except ProcessLookupError:pass
         old={s:signal.signal(s,forward) for s in (signal.SIGINT,signal.SIGTERM)}
         def status(rc):
-            label="EGM paper Explorer" if symbols else "EGM paper review"
+            label="EGM Strategies" if strategies else "EGM paper Explorer" if symbols else "EGM paper review"
             log.write(f"{label} exit: {rc}\n".encode("ascii"))
             return rc
         try:
             c,e,s,d=config_args(config)
-            pin=require_tested(c,e,s,hour=hour,symbols=symbols)
+            pin=require_tested(c,e,s,hour=hour,symbols=symbols,strategies=strategies)
             env=session(d,home,config_root)
-            if hour or symbols:
+            if hour or symbols or strategies:
                 route=canonical(c/"ops/omarchy_paper_hour.py","file")
                 argv=[sys.executable,"-E","-s","-B",str(route),str(e),pin,"--gtk"]
                 if symbols:argv.append("--symbols")
+                if strategies:argv.append("--strategies")
             else:
                 argv=[sys.executable,"-E","-s","-B",str(c/"ops/omarchy_joint_paper.py"),str(e),pin,"--review","--gtk"]
             if first_signal:return status(128+first_signal)
@@ -336,12 +349,14 @@ def main():
     mode=i.add_mutually_exclusive_group()
     mode.add_argument("--hour",action="store_true",help="install separate EGM Paper Test Hour launcher")
     mode.add_argument("--symbols",action="store_true",help="install separate EGM Paper Explorer TEST launcher")
-    for command in ("launch","launch-hour","launch-symbols"):
+    mode.add_argument("--strategies",action="store_true",help="install separate EGM Strategies TEST launcher")
+    for command in ("launch","launch-hour","launch-symbols","launch-strategies"):
         s.add_parser(command,allow_abbrev=False).add_argument("config",type=Path)
     a=p.parse_args()
     try:
-        if a.command=="install":return install(a.checkout,a.evidence,a.saved_pin,a.dotnet,hour=a.hour,symbols=a.symbols)
-        return launch(a.config,hour=a.command=="launch-hour",symbols=a.command=="launch-symbols")
+        if a.command=="install":return install(a.checkout,a.evidence,a.saved_pin,a.dotnet,hour=a.hour,symbols=a.symbols,
+            strategies=a.strategies)
+        return launch(a.config,hour=a.command=="launch-hour",symbols=a.command=="launch-symbols",strategies=a.command=="launch-strategies")
     except (OSError,ValueError,TypeError) as e:
         print(f"{ERROR}: {e}",file=sys.stderr);return 2 if a.command!="install" else 1
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Diagnostics;
 using Egm.Snapshot;
 
 namespace Egm.Omarchy.Preview;
@@ -23,13 +24,13 @@ internal static class StrategyTimelineProjection
         long? FaultSinceMs,Health? HealthEvent,Cycle[] Cycles,Book[] Owners,bool Complete);
     private sealed record Document(int SchemaVersion,string Kind,bool SyntheticOnly,string RunId,string QuoteSha256,string PlanSha256,
         DateTimeOffset OriginUtc,int StepMs,string Instrument,bool NativeTerminal,Strategy[] Strategies,Cut[] Cuts);
-    private sealed record NodeView(string Key,string Label,bool Observed,string? State,string? Reason);
-    private sealed record StrategyRow(string Key,string Name,string Symbol,string Status,string? CurrentStage,
+    internal sealed record NodeView(string Key,string Label,bool Observed,string? State,string? Reason);
+    internal sealed record StrategyRow(string Key,string Name,string Symbol,string Status,string? CurrentStage,
         string StatusReason,long? BlockedForMs,int HeldUnits,string? WorkingOrderId,int WorkingLeaves,string PaperPnl,
         NodeView[] Nodes);
 
     internal static bool IsMode(string? mode) =>
-        mode is "--native-strategies-timeline-plan" or "--native-strategy-timeline-detail";
+        mode is "--native-strategies-timeline-plan" or "--native-strategy-timeline-detail" or "--gtk-strategies-timeline";
 
     private static void Need(bool yes)
     {
@@ -157,6 +158,18 @@ internal static class StrategyTimelineProjection
 
     internal static int Run(string[] args)
     {
+        if(args[0]=="--gtk-strategies-timeline")
+        {
+            if(args.Length!=2) return 2;
+            try { return GtkDesktop.RunStrategies(Gui.Capture(args[1])); }
+            catch(Exception failure) when(failure is IOException or InvalidDataException or UnauthorizedAccessException or
+                JsonException or InvalidOperationException or ArgumentException or OverflowException or
+                DllNotFoundException or EntryPointNotFoundException)
+            {
+                Console.Error.WriteLine("Strategies timeline refused: expected the exact sealed fixture before GTK.");
+                return 1;
+            }
+        }
         bool detail=args[0]=="--native-strategy-timeline-detail";
         if(args.Length!=(detail?4:3) || !int.TryParse(args[2],NumberStyles.None,CultureInfo.InvariantCulture,out int index))
             return 2;
@@ -192,5 +205,88 @@ internal static class StrategyTimelineProjection
             Console.Error.WriteLine("Strategies timeline refused: expected the exact sealed fixture and explicit selected row.");
             return 1;
         }
+    }
+
+    internal sealed class Gui
+    {
+        private readonly Document doc;
+        private Gui(Document doc) => this.doc=doc;
+        internal static Gui Capture(string path)=>new(Open(path));
+        internal int Last=>doc.Cuts.Length-1;
+        internal long StepMs=>doc.StepMs;
+        internal StrategyRow[] Rows(int index)=>doc.Strategies.Select(s=>Row(s,doc.Cuts[index])).ToArray();
+        internal bool IsKey(string key)=>doc.Strategies.Any(s=>s.Key==key);
+        internal string Tone(int index,StrategyRow row)
+        {
+            var cut=doc.Cuts[index];
+            if(cut.ActiveFault is not null) return "fault";
+            return row.Status.StartsWith("Blocked",StringComparison.Ordinal)?"veto":"normal";
+        }
+
+        internal NativeWindow[] Windows(int index,string playback,string? selected)
+        {
+            var cut=doc.Cuts[index];
+            static string Time(long milliseconds)=>TimeSpan.FromMilliseconds(milliseconds).ToString(@"mm\:ss",CultureInfo.InvariantCulture);
+            string elapsed=$"{Time(cut.CutMs)} / {Time(doc.Cuts[^1].CutMs)}";
+            string progress=$"{playback} · TEST · {elapsed}";
+            string recovery=cut.HealthEvent is { Event:"recovery" }
+                ? "\nQuote input recovered on a verified native Ready receipt." : "";
+            var roster=new NativeWindow("strategies","EGM | Strategies | TEST",880,460,
+                $"SYNTHETIC TEST · Strategies\n{progress}{recovery}\n{Scope}\nSelect a row for its separate Detail. Paper P&L is unavailable.",
+                MenuLabel:"Strategies");
+            if(selected is null) return [roster];
+            var s=doc.Strategies.Single(x=>x.Key==selected);
+            var r=Row(s,cut);
+            var cycle=cut.Cycles.Single(c=>c.Owner==selected);
+            string brief=$"Offline synthetic paper\nSYNTHETIC PAPER TEST · {r.Name} · {progress}\nWhat happened? {r.Status}\nWhy? {r.StatusReason}";
+            string age=r.BlockedForMs is long ms
+                ? FormattableString.Invariant($"\nQuote interruption age: {ms/1000m:0.##} fixture seconds.")
+                : "";
+            string stages=string.Join('\n',r.Nodes.Select(n=>$"{n.Label}: {DisplayNode(n)}"));
+            string working=r.WorkingOrderId is null?"none":$"{r.WorkingOrderId} ({r.WorkingLeaves} units remaining)";
+            string native=cycle.Native is { } a ? $"Native {a.Type} · {a.Outcome} · {a.Id}":
+                "No native order action at this cut.";
+            string body=$"{brief}{age}\n\nSelected run: {doc.RunId}\nSelected strategy: {r.Name} ({r.Symbol})\n" +
+                $"Cycle: {cycle.Id}\n{ClockScope}\n\n{stages}\n\n{native}\n" +
+                $"Held units: {r.HeldUnits}\nWorking order: {working}\nPaper P&L: {r.PaperPnl}\nNo Jev probabilities in this fixture.";
+            RecordedNativeRule? rule=cycle.Native?.UnitCap is { } cap
+                ? new("Native unit cap",cap.Passed?"Pass":"Block","Exact native check",cap.Passed?100:0)
+                : null;
+            var detail=new NativeWindow("detail","EGM | Strategy Detail | TEST",750,490,body,MenuLabel:"Strategy Detail",
+                RecordedNativeRule:rule){ StreamDetail=new(brief,body) };
+            return [roster,detail];
+        }
+    }
+
+    internal static string DisplayNode(NodeView n)=>n.Observed?n.State switch
+    {
+        "noTrade"=>"No trade","manage"=>"Manage","ready"=>"Ready","blocked"=>"Blocked","candidate"=>"Candidate",
+        "passed"=>"Passed","accepted"=>"Accepted",_=>"Observed"
+    }:"Not reached";
+}
+
+internal sealed class StrategyPlayback(int last,long stepMs)
+{
+    private readonly long dwell=checked(Stopwatch.Frequency*stepMs/1000);
+    private long next;
+    internal int Index { get;private set; }
+    internal string Status { get;private set; }="Playing";
+    internal void Restart(long now){Index=0;Status="Playing";next=checked(now+dwell);}
+    internal bool Tick(long now)
+    {
+        if(Status!="Playing" || now<next) return false;
+        Index++;
+        if(Index==last) Status="Complete";
+        next=checked(now+dwell);return true;
+    }
+    internal bool Pause()
+    {
+        if(Status!="Playing") return false;
+        Status="Paused";return true;
+    }
+    internal bool Resume(long now)
+    {
+        if(Status!="Paused") return false;
+        Status="Playing";next=checked(now+dwell);return true;
     }
 }

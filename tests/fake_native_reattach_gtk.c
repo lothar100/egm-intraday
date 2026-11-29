@@ -15,7 +15,7 @@
 typedef void (*callback)(void *, void *);
 typedef int (*tick_cb)(void *);
 typedef void (*closure_cb)(void *, void *);
-#ifdef SYMBOL_EXPLORER
+#if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
 struct search_widget {
     void *id, *on_click_data, *on_change_data;
     char kind, text[512];
@@ -46,8 +46,8 @@ struct window {
     unsigned writes, presents, menus;
     int open;
     struct menu menu[10];
-#ifdef SYMBOL_EXPLORER
-    struct search_widget browser[16];
+#if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
+    struct search_widget browser[32];
     unsigned browser_count;
 #endif
 #ifdef EXPLORER_HISTORY
@@ -88,7 +88,7 @@ static struct window *lookup(void *w)
     for (unsigned i = 0; i < window_count; i++) if (windows[i].widget == w) return &windows[i];
     abort();
 }
-#ifdef SYMBOL_EXPLORER
+#if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
 static struct search_widget *browser_item(void *w)
 {
     for (unsigned i=0; i<window_count; ++i)
@@ -96,10 +96,17 @@ static struct search_widget *browser_item(void *w)
             if(windows[i].browser[j].id==w){if(!windows[i].open)abort();return &windows[i].browser[j];}
     return NULL;
 }
-static int building_explorer(void) { return building && strstr(building->title,"Explorer"); }
+static int building_explorer(void)
+{
+    if (!building) return 0;
+#ifdef STRATEGIES_GTK
+    if (strstr(building->title,"Strategies")) return 1;
+#endif
+    return strstr(building->title,"Explorer")!=NULL;
+}
 static struct search_widget *browser_new(char kind,const char *caption)
 {
-    if(!building_explorer() || building->browser_count>=16)abort();
+    if(!building_explorer() || building->browser_count>=sizeof building->browser/sizeof *building->browser)abort();
     struct search_widget *s=&building->browser[building->browser_count++];
     s->kind=kind;s->id=make();
     text(s->text,sizeof s->text,caption);
@@ -125,7 +132,7 @@ static void hex(const char *str)
 }
 #endif
 void gdk_set_allowed_backends(const char *s) {
-#if defined(REVIEW_LAUNCHER) || defined(SYMBOL_EXPLORER_AUTOTEST)
+#if defined(REVIEW_LAUNCHER) || defined(SYMBOL_EXPLORER_AUTOTEST) || defined(STRATEGIES_AUTOTEST)
     if (strcmp(s,"wayland")) abort();
 #else
     printf("backend:%s\n", s);
@@ -137,7 +144,7 @@ int gtk_init_check(void *a, void *b) {
     // Already verified in the managed presenter; callbacks must not reopen any product.
     const char *const paths[]={"native.frames","native-quotes.json","native-quote-clock.json","joint.json"};
     for (unsigned i=0;i<4;++i) if (unlink(paths[i])) abort();
-#elif !defined(SYMBOL_EXPLORER_AUTOTEST)
+#elif !defined(SYMBOL_EXPLORER_AUTOTEST) && !defined(STRATEGIES_AUTOTEST)
     puts("init");
 #endif
     return 1;
@@ -159,7 +166,7 @@ void *gtk_box_new(int o, int s)
     if (!building) abort();
     struct box *box;
     if (!building->layout.id) box = &building->layout;
-#ifdef SYMBOL_EXPLORER
+#if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
     else if (building_explorer()) return browser_new('X',"")->id;
 #endif
     else {
@@ -181,7 +188,7 @@ void gtk_box_pack_start(void *b, void *c, int a, int f, unsigned p)
         ++building->area_packed;
     }
 #endif
-#ifdef SYMBOL_EXPLORER
+#if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
     struct search_widget *s=browser_item(b);
     if(s){if(s->kind!='X'||!browser_item(c))abort();return;}
 #endif
@@ -307,7 +314,7 @@ void gtk_container_set_border_width(void *b, unsigned w) { (void)b; (void)w; }
 void *gtk_label_new(const char *s)
 {
     if (!building) abort();
-#ifdef SYMBOL_EXPLORER
+#if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
     if(building->label && building_explorer())return browser_new('L',s)->id;
 #endif
 #ifdef STREAM_ADVISORY
@@ -329,7 +336,7 @@ void *gtk_label_new(const char *s)
 }
 void gtk_label_set_text(void *w, const char *s)
 {
-#ifdef SYMBOL_EXPLORER
+#if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
     struct search_widget *browser=browser_item(w);
     if(browser){if(browser->kind!='L')abort();text(browser->text,sizeof browser->text,s);return;}
 #endif
@@ -356,6 +363,13 @@ void gtk_label_set_text(void *w, const char *s)
     }
     abort();
 }
+#ifdef STRATEGIES_GTK
+void gtk_label_set_markup(void *w,const char *s)
+{
+    if(strncmp(s,"<span foreground=\"#",19)!=0 || strstr(s,"</span>")==NULL)abort();
+    gtk_label_set_text(w,s);
+}
+#endif
 void gtk_label_set_xalign(void *w, float x) { (void)w; (void)x; }
 void gtk_label_set_line_wrap(void *w, int v) { (void)w; (void)v; }
 void gtk_label_set_selectable(void *w, int v) { (void)w; (void)v; }
@@ -381,7 +395,7 @@ void gtk_widget_show_all(void *w)
 {
     struct window *x=lookup(w);
     if (!x->open) abort();
-#ifdef SYMBOL_EXPLORER
+#if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
     for(unsigned j=0;j<x->browser_count;++j)x->browser[j].shown=!x->browser[j].no_show;
 #endif
 #ifdef STREAM_ADVISORY
@@ -424,7 +438,7 @@ void gtk_progress_bar_set_show_text(void *w, int value)
 { int c; struct advisory *a=optional_row(w,&c); if (c) abort(); a->show_text=value; }
 void gtk_widget_set_no_show_all(void *w, int hide)
 {
-#ifdef SYMBOL_EXPLORER
+#if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
     struct search_widget *s=browser_item(w);if(s){s->no_show=hide;return;}
 #endif
     int c; struct advisory *a=optional_row(w,&c);
@@ -434,7 +448,7 @@ void gtk_widget_set_no_show_all(void *w, int hide)
 }
 static void show(void *w, int visible)
 {
-#ifdef SYMBOL_EXPLORER
+#if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
     struct search_widget *s=browser_item(w);if(s){s->shown=visible;return;}
 #endif
     int c; struct advisory *a=optional_row(w,&c);
@@ -490,6 +504,9 @@ static const char *palette_mode(void) { const char *m=getenv("EGM_CAIRO_THEME_CA
 static int dark_palette(void) { return !strcmp(palette_mode(),"dark") || !strcmp(palette_mode(),"missing"); }
 void *gtk_widget_get_style_context(void *w)
 {
+#ifdef STRATEGIES_GTK
+    if (browser_item(w)) return w;
+#endif
 #ifdef OMARCHY_FILE_PROBE
     for (unsigned i=0;i<window_count;++i) {
         struct window *q=&windows[i];
@@ -620,7 +637,7 @@ unsigned long g_signal_connect_data(void *w, const char *name, callback cb, void
         x->context = data;
         return 1;
     }
-#ifdef SYMBOL_EXPLORER
+#if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
     struct search_widget *s=browser_item(w);
     if(s && s->kind=='E' && !strcmp(name,"changed")){
         if(s->on_change)abort();
@@ -645,7 +662,7 @@ unsigned long g_signal_connect_data(void *w, const char *name, callback cb, void
 unsigned int gtk_main_level(void) { return level; }
 void gtk_main_quit(void) {
     level = 0;
-#if !defined(REVIEW_LAUNCHER) && !defined(SYMBOL_EXPLORER_AUTOTEST)
+#if !defined(REVIEW_LAUNCHER) && !defined(SYMBOL_EXPLORER_AUTOTEST) && !defined(STRATEGIES_AUTOTEST)
     puts("quit");
 #endif
 }
@@ -653,7 +670,7 @@ unsigned int g_timeout_add(unsigned int dt, tick_cb callback_, void *data)
 {
     if (timer) abort();
     timer = callback_; timer_context = data;
-#ifndef SYMBOL_EXPLORER_AUTOTEST
+#if !defined(SYMBOL_EXPLORER_AUTOTEST) && !defined(STRATEGIES_AUTOTEST)
     printf("timer-install:%u\n", dt);
 #else
     if (dt!=100) abort();
@@ -664,7 +681,7 @@ int g_source_remove(unsigned int id)
 {
     if (!timer || id != 23) abort();
     timer = NULL;
-#ifndef SYMBOL_EXPLORER_AUTOTEST
+#if !defined(SYMBOL_EXPLORER_AUTOTEST) && !defined(STRATEGIES_AUTOTEST)
     printf("timer-remove:%u\n", id);
     fflush(stdout);
 #endif
@@ -906,6 +923,30 @@ static void manual_review(void)
 void gtk_main(void)
 {
     level = 1;
+#ifdef STRATEGIES_AUTOTEST
+    {
+    if(window_count!=1 || !strstr(windows[0].title,"Strategies") || !timer)abort();
+    struct window *row=&windows[0];
+    struct search_widget *first=NULL,*second=NULL;
+    for(unsigned n=0;n<row->browser_count;++n){
+        struct search_widget *s=&row->browser[n];
+        if(s->kind=='B'&&strstr(s->text,"Momentum Watch"))first=s;
+        if(s->kind=='B'&&strstr(s->text,"Range Guard"))second=s;
+    }
+    if(!first||!second||!first->on_click||!second->on_click)abort();
+    first->on_click(first->id,first->on_click_data);
+    if(window_count!=2||!strstr(windows[1].title,"Strategy Detail")||!strstr(windows[1].body,"Momentum Watch"))abort();
+    second->on_click(second->id,second->on_click_data);
+    if(window_count!=2||!strstr(windows[1].body,"Range Guard")||strstr(windows[1].body,"Momentum Watch"))abort();
+    for(unsigned i=0;i<window_count;++i){
+        struct window *w=&windows[i];
+        if(!w->open||!w->destroy)abort();
+        w->open=0;w->destroy(w->widget,w->context);
+    }
+    if(level)abort();
+    return;
+    }
+#endif
 #ifdef SYMBOL_EXPLORER_AUTOTEST
     {
     if (window_count!=4 || !timer) abort();
@@ -954,7 +995,14 @@ void gtk_main(void)
         unsigned id;
         int offset = 0;
         if (!strcmp(command, "tick")) {
-            if (!timer || timer(timer_context) != 1) abort();
+            if (!timer) abort();
+            int again=timer(timer_context);
+#ifdef STRATEGIES_GTK
+            if (again==0){timer=NULL;puts("timer-complete");}
+            else if(again!=1)abort();
+#else
+            if(again!=1)abort();
+#endif
 #ifdef EXPLORER_HISTORY
         } else if (!strcmp(command,"areas")) {
             for (unsigned i=0; i<window_count; ++i)
@@ -983,7 +1031,13 @@ void gtk_main(void)
                 printf(":%.8f,%.8f",x->positions[j][0],x->positions[j][1]);
             putchar('\n');
 #endif
-#ifdef SYMBOL_EXPLORER
+#if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
+#ifdef STRATEGIES_GTK
+        } else if (sscanf(command,"menus %u",&id)==1 && id<window_count) {
+            struct window *x=&windows[id];if(!x->open)abort();
+            for(unsigned j=0;j<x->menus;++j)
+                if(x->menu[j].activate) printf("menu:%s\n",x->menu[j].name);
+#endif
         } else if (sscanf(command,"browser %u",&id)==1 && id<window_count) {
             struct window *x=&windows[id];if(!x->open)abort();
             for(unsigned j=0;j<x->browser_count;++j){
