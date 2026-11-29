@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "kind": "syntheticBenchmarkPlan",
+  "clock": "authoredSharedUtc100ns",
+  "target": {
+    "source": "synthetic-target-feed",
+    "instrument": "TARGET-DEMO",
+    "sha256": "0ca21824b8eb259c062c9e0318c8bb5a3d97580599e54c5746edb4d08e754848"
+  },
+  "benchmark": {
+    "source": "synthetic-benchmark-feed",
+    "instrument": "BENCH-DEMO",
+    "sha256": "17fdda1ec0703e6235e3e792abd1688a2e9c01bcef268c50234eae0fd4db00aa"
+  },
+  "nativeMaxQuoteAgeMs": 100,
+  "benchmarkAge": {
+    "maxSourceAgeTicks": 900000,
+    "maxReceiptAgeTicks": 900000
+  },
+  "reference": {
+    "physicalLine": 1,
+    "sequence": 10,
+    "sourceAtUtc": "2026-01-02T14:30:00.0280000Z",
+    "receiptAtUtc": "2026-01-02T14:30:00.0300000Z"
+  },
+  "decision": {
+    "physicalLine": 2,
+    "sequence": 11,
+    "sourceAtUtc": "2026-01-02T14:30:00.0790000Z",
+    "receiptAtUtc": "2026-01-02T14:30:00.0800000Z"
+  }
+}

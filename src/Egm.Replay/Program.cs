@@ -452,6 +452,31 @@ if (args.FirstOrDefault() == "synthetic-bar-availability" && args is not [_, "--
     }
 }
 
+if (args.FirstOrDefault() == "synthetic-benchmark-context" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var benchmarkPlan, var benchmarkPlanPin, var contextTarget, var contextTargetPin,
+        var contextBenchmark, var contextBenchmarkPin])
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-benchmark-context <plan.json> <plan-sha256> <target.jsonl> <target-sha256> <benchmark.jsonl> <benchmark-sha256>");
+        return 2;
+    }
+    try
+    {
+        SyntheticBenchmarkContext.Write(benchmarkPlan, benchmarkPlanPin, contextTarget, contextTargetPin,
+            contextBenchmark, contextBenchmarkPin, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException
+        or EntryPointNotFoundException or DllNotFoundException)
+    {
+        Console.Error.WriteLine(error is SyntheticBenchmarkRefusal or CostStudyRefusal
+            ? $"Synthetic benchmark context failed: {error.Message}"
+            : "Synthetic benchmark context failed: invalid fixture or local I/O failure.");
+        return 1;
+    }
+}
+
 const string eventWindowUsage = "Usage: Egm.Replay synthetic-event-window-review <event-window-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-event-window-review" && args is not [_, "--max-quote-age-ms", _])

@@ -304,6 +304,8 @@ After preparation, [inspect the observed window and clock gaps](egm/recorded-quo
 
 The separate [synthetic bar-availability check](egm/synthetic-bar-availability.md) demonstrates historical receipt cuts through partial, corrected and retracted bars. Its adjacent close change never uses a missing slot, an incomplete bar or an intrabar fill assumption.
 
+The [strict-prior synthetic benchmark check](egm/synthetic-benchmark-context.md) compares two exact native bid endpoints per tape, withholding benchmark rows received at or after each target cut and separating stale or reused observations from a true zero move. This is descriptive and does not gate entries.
+
 Robinhood is the current preferred provider for a future quote-only feasibility check. The [Robinhood Crypto API fixture contract and single-attempt rehearsal](egm/robinhood-crypto-quote-fixture.md) test both documented best-price shapes and the fake request, timeout and redirect boundaries. There is no network, signing with live credentials, credential handling, account access or order path. The narrower Crypto API quote scope is distinct from Trading MCP.
 
 The [protected quote relay fixture](egm/protected-quote-relay-fixture.md) separately tests a single-use trigger shared by competing callers and sanitized results from a fixed signed mock quote. Its local SQLite rehearsal also verifies that a committed one-use claim survives a process interruption before signing. These tests use only a public test vector and do not establish a real signer host, cloud-wide claim or provider connection.
