@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "protocol": "joint-paper-forecast-v1",
+  "cases": [
+    {
+      "actionId": "too-large",
+      "requestId": "candidate-1",
+      "inputCutoffOffset": 1,
+      "requestOffset": 2,
+      "deadlineOffset": 8,
+      "applicationOffset": 10,
+      "capture": {
+        "observerReceivedOffset": 7,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-1\",\"inputSha256\":\"16e226c785d5f21202a4b5e5844cf2ea3720a4dd316dfd5073d827d453592e06\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":500000,\"stopFirst\":500000,\"timeout\":0}}"
+      }
+    },
+    {
+      "actionId": "within-cap",
+      "requestId": "candidate-2",
+      "inputCutoffOffset": 31,
+      "requestOffset": 32,
+      "deadlineOffset": 38,
+      "applicationOffset": 40,
+      "capture": {
+        "observerReceivedOffset": 38,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-2\",\"inputSha256\":\"fcb24b106fa5ba31489925471d585a6a4ac7e460f70b63eb7f4a5e47aad9db48\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":600000,\"stopFirst\":200000,\"timeout\":200000}}"
+      }
+    },
+    {
+      "actionId": "working-order",
+      "requestId": "candidate-3",
+      "inputCutoffOffset": 61,
+      "requestOffset": 62,
+      "deadlineOffset": 68,
+      "applicationOffset": 70,
+      "capture": {
+        "observerReceivedOffset": 64,
+        "rawPayload": "{\"schemaVersion\":1,\"requestId\":\"candidate-3\",\"inputSha256\":\"7fbb77ba9c4e3da340a81b2e6cd9cc5be8688932ef41732de17ca8f9ed5730b7\",\"task\":\"paper-candidate-competing-outcomes-fixture-v1\",\"basis\":\"exclusive-target-stop-timeout-v1\",\"origin\":\"synthetic-observer-receipt\",\"instrument\":\"DEMO\",\"side\":\"long\",\"prompt\":\"paper-candidate-fixture-prompt-v1\",\"artifact\":\"authored-paper-candidate-fixture-v1\",\"calibrationProfile\":\"same-run-synthetic-compatibility-v1\",\"horizonTicks\":20,\"distributionPpm\":{\"targetFirst\":333333,\"stopFirst\":333334,\"timeout\":333333}}"
+      }
+    }
+  ],
+  "samples": []
+}

@@ -17,19 +17,22 @@ internal sealed class CurrentExplorerHistory
     private sealed record PriceCut(RecordedQuotePlot Plot, string Caption);
     private readonly SnapshotFrame[] frames;
     private readonly IReadOnlyDictionary<int, PriceCut> cuts;
+    private readonly (RecordedQuoteReceipt Tape, RecordedQuoteClock Clock)? jointProof;
 
-    private CurrentExplorerHistory(SnapshotFrame[] frames, IReadOnlyDictionary<int, PriceCut> cuts)
-        => (this.frames, this.cuts) = (frames, cuts);
+    private CurrentExplorerHistory(SnapshotFrame[] frames, IReadOnlyDictionary<int, PriceCut> cuts,
+        (RecordedQuoteReceipt Tape, RecordedQuoteClock Clock)? jointProof)
+        => (this.frames, this.cuts, this.jointProof) = (frames, cuts, jointProof);
 
-    internal static CurrentExplorerHistory Capture(string framePath, string receiptPath, string clockPath)
+    internal static CurrentExplorerHistory Capture(string framePath, string receiptPath, string clockPath, bool joint = false)
     {
         var tape = RecordedQuoteReceiptCodec.Decode(Pin(receiptPath, 2903, ReceiptSha), ReceiptSha);
         var clock = RecordedQuoteClockCodec.Decode(Pin(clockPath, 3348, ClockSha), ClockSha, tape, ReceiptSha);
         if (tape.QuoteSha256 != Quote || tape.MaxQuoteAgeMs != 250 || tape.Source != "synthetic" ||
             tape.Instrument != "DEMO" || tape.Rows.Length != 23)
             throw new InvalidDataException("The recorded quote receipt is not the exact scoped fixture.");
-        using var bytes = new MemoryStream(Pin(framePath, 8163, FrameSha), writable: false);
-        var exact = new SnapshotFrame[FrameCount];
+        using var bytes = new MemoryStream(Pin(framePath, joint ? JointOperatorMode.FrameBytes : 8163,
+            joint ? JointOperatorMode.FrameSha : FrameSha), writable: false);
+        var exact = new SnapshotFrame[joint ? 5 : FrameCount];
         var cutViews = new Dictionary<int, PriceCut>();
         int previousCut = 0;
         for (int i = 0; i < exact.Length; i++)
@@ -41,16 +44,16 @@ internal sealed class CurrentExplorerHistory
             exact[i] = decoded;
             var snapshot = decoded.Snapshot;
             var state = snapshot.State;
-            if (snapshot.RunId != Run || snapshot.Epoch != Epoch || snapshot.Revision != i ||
-                state.QuoteSha256 != tape.QuoteSha256 || state.ScenarioSha256 != Scenario ||
-                state.MaxPotentialUnits != 4 || state.Complete != (i == FrameCount - 1))
+            if (snapshot.RunId != (joint ? JointOperatorMode.RunId : Run) || snapshot.Epoch != Epoch || snapshot.Revision != i ||
+                state.QuoteSha256 != tape.QuoteSha256 || state.ScenarioSha256 != (joint ? JointOperatorMode.ScenarioSha : Scenario) ||
+                state.MaxPotentialUnits != 4 || state.Complete != (i == exact.Length - 1))
                 throw new InvalidDataException("The cut witness does not name the expected native paper authority.");
             if (i == 0)
             {
                 if (state.LastAction is not null)
                     throw new InvalidDataException("The genesis cursor cannot imply a quote cut.");
             }
-            else if (i == FrameCount - 1)
+            else if (i == exact.Length - 1)
             {
                 if (state != (exact[i - 1].Snapshot.State with { Complete = true }))
                     throw new InvalidDataException("Completion is not another cut or a new action.");
@@ -58,7 +61,8 @@ internal sealed class CurrentExplorerHistory
             else
             {
                 if (state.LastAction is not { } action || action.Index != i ||
-                    action.Line < 1 || action.Line < previousCut || action.Line > tape.Rows.Length)
+                    action.Line < 1 || action.Line < previousCut || action.Line > tape.Rows.Length ||
+                    joint && action.Line != JointOperatorMode.ExpectedLine(i - 1))
                     throw new InvalidDataException("The exact native action has no approved physical cut.");
                 previousCut = checked((int)action.Line);
                 if (!cutViews.ContainsKey(previousCut))
@@ -67,7 +71,51 @@ internal sealed class CurrentExplorerHistory
         }
         if (SnapshotFraming.Read(bytes).Status != FrameReadStatus.EndOfStream)
             throw new InvalidDataException("The exact finite native cut witness did not end cleanly.");
-        return new(exact, cutViews);
+        return new(exact, cutViews, joint ? (tape, clock) : null);
+    }
+
+    internal void VerifyJointFrames(SnapshotFrame supplied)
+    {
+        if (jointProof is null || supplied.Snapshot.Revision is < 0 or > 4 ||
+            supplied != frames[supplied.Snapshot.Revision])
+            throw new InvalidDataException("The advisory and chart must use the exact same native frame.");
+    }
+
+    internal void VerifyJointQuote(int caseIndex, JsonElement input)
+    {
+        var quote = input.GetProperty("quote");
+        if (jointProof is not { } source)
+            throw new InvalidDataException("Expected the joint native quote witness.");
+        int line = JointOperatorMode.ExpectedLine(caseIndex);
+        var row = source.Tape.Rows[line - 1];
+        var stamp = source.Clock.Rows[line - 1];
+        long eventTick = quote.GetProperty("eventTick").GetInt64();
+        long receivedTick = quote.GetProperty("receivedTick").GetInt64();
+        long cutoff = input.GetProperty("inputCutoffTick").GetInt64();
+        long request = input.GetProperty("requestTick").GetInt64();
+        long deadline = input.GetProperty("deadlineTick").GetInt64();
+        long application = input.GetProperty("applicationCutTick").GetInt64();
+        long nextPhysicalReceipt = source.Clock.Rows[line].ReceivedAtUtc.UtcTicks;
+        var action = input.GetProperty("action");
+        if (!(receivedTick < cutoff && cutoff < request && request < deadline && deadline <= application &&
+              application < nextPhysicalReceipt) ||
+            action.GetProperty("line").GetInt64() != line || action.GetProperty("type").GetString() != "submit" ||
+            action.GetProperty("side").GetString() != "buy")
+            throw new InvalidDataException("Joint advisory cuts must precede the next actual native quote receipt.");
+        // The receipt and clock codecs do not carry raw-line SHA. These
+        // independent compiled raw-line pins cover the immutable tape bytes.
+        if (quote.GetProperty("line").GetInt64() != line || quote.GetProperty("sequence").GetInt64() != row.Sequence ||
+            quote.GetProperty("source").GetString() != source.Tape.Source ||
+            quote.GetProperty("instrument").GetString() != source.Tape.Instrument ||
+            quote.GetProperty("kind").GetString() != (line == 3 ? "update" : "snapshot") ||
+            quote.GetProperty("marketStatus").GetString() != "open" ||
+            quote.GetProperty("lineSha256").GetString() != JointOperatorMode.ExpectedLineSha(caseIndex) ||
+            quote.GetProperty("result").GetString() != row.Result || row.Result != "ready" ||
+            quote.GetProperty("bidCents").GetInt32() != row.Bid * 100 ||
+            quote.GetProperty("askCents").GetInt32() != row.Ask * 100 ||
+            eventTick != stamp.EventAtUtc.UtcTicks || receivedTick != stamp.ReceivedAtUtc.UtcTicks ||
+            checked(receivedTick - eventTick) != stamp.SignedAgeTicks)
+            throw new InvalidDataException("The advisory and chart do not bind the same exact native quote evidence.");
     }
 
     private static byte[] Pin(string path, int size, string expected)

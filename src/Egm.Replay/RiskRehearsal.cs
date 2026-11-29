@@ -6,9 +6,11 @@ namespace Egm.Replay;
 
 internal sealed record RiskPolicy(string QuoteSha256, string ScenarioSha256, int MaxPotentialUnits, string PolicySha256)
 {
-    public static RiskPolicy Load(string path)
+    public static RiskPolicy Load(string path) =>
+        DecodeCaptured(PaperScenario.ReadBounded(path, "policyByteLimit", 4096));
+
+    internal static RiskPolicy DecodeCaptured(byte[] bytes)
     {
-        var bytes = PaperScenario.ReadBounded(path, "policyByteLimit", 4096);
         try
         {
             using var doc = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });

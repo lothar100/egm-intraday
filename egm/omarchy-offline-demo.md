@@ -48,3 +48,5 @@ GTK receives frames about 1.5 seconds apart. This is pacing of presentation afte
 Use only your trusted checkout, local runtime and matching offline build directory. No build, restore, network, account, provider or real trading is needed or started. The guarded tests invoke the real launcher, managed processes and inherited pipes; their GTK ABI double exercises callbacks, not real Omarchy graphics or compositor behavior.
 
 See [portable Omarchy handoff](portable-omarchy-demo.md) to open this same demo on a Linux computer with the runtime but without the checkout, SDK, or original offline evidence directory.
+
+For the separate checkout-only demo with the chart and bars following **one** native paper run, see [joint Explorer and Detail](omarchy-joint-paper.md).

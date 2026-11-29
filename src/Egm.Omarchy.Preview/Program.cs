@@ -3,6 +3,9 @@ using System.Text.Json;
 using Egm.Snapshot;
 using Egm.Omarchy.Preview;
 
+if (JointOperatorMode.IsMode(args.FirstOrDefault()))
+    return JointOperatorMode.Run(args);
+
 if (CurrentExplorerHistoryEntry.IsMode(args.FirstOrDefault()))
     return CurrentExplorerHistoryEntry.Run(args);
 

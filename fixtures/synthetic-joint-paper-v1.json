@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "quoteSha256": "4de38f3d6b514920ac9db453c1fd8bad07fdeb7b717b4dd6b3d4707551187d4e",
+  "actions": [
+    {
+      "line": 2,
+      "type": "submit",
+      "id": "too-large",
+      "orderId": "paper-x",
+      "side": "buy",
+      "units": 5
+    },
+    {
+      "line": 3,
+      "type": "submit",
+      "id": "within-cap",
+      "orderId": "paper-y",
+      "side": "buy",
+      "units": 4
+    },
+    {
+      "line": 7,
+      "type": "submit",
+      "id": "working-order",
+      "orderId": "paper-z",
+      "side": "buy",
+      "units": 1
+    }
+  ]
+}

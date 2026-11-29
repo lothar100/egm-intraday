@@ -77,6 +77,60 @@ internal static class SameRunPaperPresentation
         return new CurrentStreamAdvisory(rows.MoveToImmutable(), protocol);
     }
 
+    internal static CurrentStreamAdvisory ReadJointStream(string path, CurrentExplorerHistory history)
+    {
+        using var file = PinnedAdvisoryFile.Open(path, JointOperatorMode.ReportBytes);
+        var bytes = new byte[JointOperatorMode.ReportBytes + 1];
+        int count = file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
+        if (count != JointOperatorMode.ReportBytes ||
+            SnapshotCodec.Hash(bytes.AsSpan(0, count)) != JointOperatorMode.ReportSha)
+            throw new InvalidDataException("Expected the exact independently pinned joint advisory report.");
+        using var doc = JsonDocument.Parse(bytes.AsMemory(0, count), new JsonDocumentOptions { AllowDuplicateProperties = false });
+        var root = doc.RootElement;
+        if (root.GetProperty("schemaVersion").GetInt32() != 1 ||
+            Text(root, "kind") != "syntheticJointSameRunPaperEvidence" ||
+            Text(root, "protocol") != JointOperatorMode.Protocol || Text(root, "runId") != JointOperatorMode.RunId ||
+            Text(root, "epoch") != CurrentExplorerHistory.Epoch || Text(root, "quoteSha256") != JointOperatorMode.QuoteSha ||
+            Text(root, "scenarioSha256") != JointOperatorMode.ScenarioSha ||
+            Text(root, "policySha256") != JointOperatorMode.PolicySha ||
+            Text(root, "finalRiskReportSha256") != JointOperatorMode.RiskSha ||
+            !root.GetProperty("syntheticOnly").GetBoolean() || !root.GetProperty("paperOnly").GetBoolean() ||
+            root.GetProperty("controlsAvailable").GetBoolean() || root.GetProperty("forecastInfluencedPaper").GetBoolean())
+            throw new InvalidDataException("Expected the closed joint operator convention with no authority.");
+        var candidates = root.GetProperty("candidates");
+        if (candidates.GetArrayLength() != 3)
+            throw new InvalidDataException("Expected three exact joint candidates.");
+        var rows = ImmutableArray.CreateBuilder<CurrentStreamAdvisoryRow>(3);
+        foreach (var row in candidates.EnumerateArray())
+        {
+            string id = Text(row.GetProperty("paperRule"), "actionId");
+            var (plan, before, after) = Candidate(root, row, id);
+            var input = row.GetProperty("input");
+            var witness = input.GetProperty("quote");
+            var clock = ReadQuoteClock(witness);
+            var identity = new CurrentStreamForecastIdentity(Text(input, "task"), Text(input, "basis"),
+                Text(input, "origin"), Text(input, "artifact"), input.GetProperty("horizonTicks").GetInt32());
+            string strategy = Text(input, "strategyRevision");
+            int index = rows.Count;
+            if (before.Snapshot.Revision != index || after.Snapshot.Revision != index + 1 ||
+                after.Snapshot.State.LastAction is not { } action || action.Line != clock.Line ||
+                action.Index != index + 1 || action.Id != id || strategy != "fixed-buy-candidates-v1" ||
+                Text(input, "protocol") != JointOperatorMode.Protocol || Text(input, "policySha256") != JointOperatorMode.PolicySha ||
+                identity is not { HorizonTicks: > 0, Origin: "synthetic-observer-receipt" })
+                throw new InvalidDataException("The joint advisory row did not bind the exact native action.");
+            history.VerifyJointFrames(before);
+            history.VerifyJointFrames(after);
+            history.VerifyJointQuote(index, input);
+            var window = plan.InitialWindows[0];
+            rows.Add(new(after, strategy, clock.Describe(), window.Body, window.RecordedForecast!, window.RecordedNativeRule!, identity));
+        }
+        var final = DecodeFrame(root.GetProperty("final"));
+        if (!final.Snapshot.State.Complete || final.Snapshot.Revision != 4)
+            throw new InvalidDataException("The joined operator evidence did not complete.");
+        history.VerifyJointFrames(final);
+        return new(rows.MoveToImmutable(), JointOperatorMode.Protocol);
+    }
+
     private static SameRunPaperPlaybackPlan BuildPlayback(JsonElement root, bool quoteClockDetail)
     {
         RequireArtifact(root);

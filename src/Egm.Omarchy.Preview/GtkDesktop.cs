@@ -83,6 +83,12 @@ internal static partial class GtkDesktop
     internal static int RunExplorerHistory(CurrentExplorerHistory history, INativeFeed feed) =>
         Run(history.Build(feed.Latest).InitialWindows, feed, explorerHistory: history);
 
+    internal static int RunJointOperator(CurrentExplorerHistory history, CurrentStreamAdvisory advisory, INativeFeed feed)
+    {
+        NativeWindowPlan Project(NativeFeedUpdate update) => JointOperatorMode.Build(history, advisory, update);
+        return Run(Project(feed.Latest).InitialWindows, feed, currentAdvisory: advisory, explorerHistory: history, joint: Project);
+    }
+
     internal static int Run(NativeWindow[] specs) => Run(specs, null);
 
     internal static int RunJev(NativeWindow[] specs, RecordedUnitCapSection? recordedRule) =>
@@ -90,7 +96,8 @@ internal static partial class GtkDesktop
 
     private static int Run(NativeWindow[] specs, INativeFeed? feed, bool syntheticJev = false,
         RecordedUnitCapSection? recordedRule = null, CurrentStreamAdvisory? currentAdvisory = null,
-        CurrentExplorerHistory? explorerHistory = null)
+        CurrentExplorerHistory? explorerHistory = null,
+        Func<NativeFeedUpdate, NativeWindowPlan>? joint = null)
     {
         if (!HasDisplayEnvironment())
         {
@@ -103,8 +110,8 @@ internal static partial class GtkDesktop
         bool recordedBars = specs.Any(x => x.RecordedForecast is { Rows.Length: > 0 } ||
             x.RecordedNativeRule?.Percent is not null);
         bool latestOnMenu = currentAdvisory is not null || explorerHistory is not null;
-        if (latestOnMenu && feed is null || currentAdvisory is not null && explorerHistory is not null)
-            throw new InvalidOperationException("A current projection requires one verified paper feed and one mode.");
+        if (latestOnMenu && feed is null || (currentAdvisory is not null && explorerHistory is not null) != (joint is not null))
+            throw new InvalidOperationException("A current projection requires an exact verified paper feed and mode.");
         if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, recordedBars || currentAdvisory is not null,
             includePlaybackVisibility: currentAdvisory is not null, includeStreamViewport: currentAdvisory is not null,
             includeExplorerHistory: explorerHistory is not null).ExportsAvailable)
@@ -179,7 +186,7 @@ internal static partial class GtkDesktop
         {
             var next = feed!.Latest; // Capture exactly one immutable mailbox value per paint.
             if (!force && next.Version == renderedVersion) return;
-            var projected = currentAdvisory?.Build(next) ?? explorerHistory?.Build(next) ??
+            var projected = joint?.Invoke(next) ?? currentAdvisory?.Build(next) ?? explorerHistory?.Build(next) ??
                 NativePresentation.Build(next.Projection, next.EndReason);
             foreach (var spec in projected.InitialWindows)
             {

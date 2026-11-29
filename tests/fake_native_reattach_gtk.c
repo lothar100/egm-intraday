@@ -47,7 +47,7 @@ struct window {
     struct box layout;
     char summary[4096];
     void *menu_bar, *scroller, *view, *buffer, *viewport_child;
-    unsigned captions, bars, lines, buffer_writes;
+    unsigned captions, bars, stream_lines, buffer_writes;
     int hpolicy, vpolicy, propagate_set, propagate, wrap, editable_set, editable, focus, caret;
     void *window_child;
 #endif
@@ -95,8 +95,8 @@ void *gtk_box_new(int o, int s)
     struct box *box;
     if (!building->layout.id) box = &building->layout;
     else {
-        if (building->lines >= 4) abort();
-        box = &building->advisory[building->lines++].line;
+        if (building->stream_lines >= 4) abort();
+        box = &building->advisory[building->stream_lines++].line;
     }
     box->orientation = o;
     box->spacing = s;
@@ -117,7 +117,7 @@ void gtk_box_pack_start(void *b, void *c, int a, int f, unsigned p)
     struct box *box = &building->layout;
     if (box->id != b) {
         box = NULL;
-        for (unsigned i=0; i<building->lines; ++i)
+        for (unsigned i=0; i<building->stream_lines; ++i)
             if (building->advisory[i].line.id == b) box = &building->advisory[i].line;
     }
     if (!box || box->count >= sizeof box->child / sizeof *box->child) abort();
@@ -204,7 +204,7 @@ void gtk_text_buffer_set_text(void *b, const char *s, int count)
 static void verify_stream_layout(const struct window *x)
 {
     if (!x->window_child || x->window_child != x->layout.id || x->layout.orientation != 1 ||
-        x->layout.count != 7 || x->lines != 4 || x->bars != 4 || x->captions != 4 ||
+        x->layout.count != 7 || x->stream_lines != 4 || x->bars != 4 || x->captions != 4 ||
         x->layout.child[0].child != x->menu_bar || x->layout.child[1].child != x->label ||
         x->layout.child[6].child != x->scroller || x->viewport_child != x->view ||
         !x->view || !x->buffer || !x->buffer_writes || x->hpolicy != 2 || x->vpolicy != 1 ||
@@ -593,7 +593,24 @@ static void paced_explorer(void)
         if (place) (void)sscanf(place,"Revision: %d",&rev);
         int stale=strstr(status,"Local input ended: endOfStream")!=NULL;
         if (rev!=previous || stale!=last_stale) {
+#ifdef JOINT_OPERATOR
+            struct window *detail=&windows[2];
+            verify_stream_layout(detail);
+            int detail_rev=-1;
+            const char *detail_place=strstr(detail->body,"Revision: ");
+            if (detail_place) (void)sscanf(detail_place,"Revision: %d",&detail_rev);
+            if (detail_rev!=rev || (strstr(detail->body,"Local input ended: endOfStream")!=NULL)!=stale) abort();
+            fprintf(log,"observed:%d:%d:%u:%u",rev,stale,windows[0].dots,windows[0].lines);
+            for (unsigned j=0; j<4; ++j) {
+                const struct advisory *a=&detail->advisory[j];
+                if (!a->caption_no_show_all || !a->bar_no_show_all || a->caption_visible!=a->bar_visible ||
+                    a->bar_visible!=a->show_text || (!a->bar_visible && (a->fraction || *a->caption_text || *a->bar_text))) abort();
+                fprintf(log,":%s",a->bar_visible ? a->bar_text : "-");
+            }
+            fputc('\n',log);
+#else
             fprintf(log,"observed:%d:%d:%u:%u\n",rev,stale,windows[0].dots,windows[0].lines);
+#endif
             fflush(log);
             previous=rev;
             last_stale=stale;
@@ -672,7 +689,7 @@ void gtk_main(void)
                     printf("viewport:%u:%lu:%u:", i, (unsigned long)(uintptr_t)x->buffer, x->buffer_writes);
                     hex(x->summary); putchar('\n');
                 } else {
-                    if (x->lines || x->bars || x->scroller || x->view) abort();
+                    if (x->stream_lines || x->bars || x->scroller || x->view) abort();
                     printf("plain:%u\n", i);
                 }
             }

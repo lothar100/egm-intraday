@@ -166,6 +166,27 @@ if (args.FirstOrDefault() == "synthetic-same-run-paper" && args is not [_, "--ma
     }
 }
 
+if (args.FirstOrDefault() == "synthetic-joint-same-run-paper" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, var jointQuotes, var jointScenario, var jointPolicy, var jointFixture])
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-joint-same-run-paper <quotes> <scenario> <policy> <sealed-receipts>");
+        return 2;
+    }
+    try
+    {
+        SyntheticSameRunPaper.Write(jointQuotes, jointScenario, jointPolicy, jointFixture, "recorded",
+            Console.OpenStandardOutput(), joint: true);
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or OverflowException or InvalidOperationException)
+    {
+        Console.Error.WriteLine("Joint synthetic paper evidence could not be verified.");
+        return 1;
+    }
+}
+
 if (args.FirstOrDefault() == "synthetic-advisory-observation" && args is not [_, "--max-quote-age-ms", _])
 {
     if (args is not [_, var observationFixture, var observationSample, "--cut", var observationCut] ||

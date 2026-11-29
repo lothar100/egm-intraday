@@ -308,6 +308,8 @@ For an authorized **local historical file** handoff, the [MBP-1 sample protocol]
 For a separate vendor-neutral workflow, [prepare a pinned local quote recording](egm/local-quote-recording-preparation.md). It keeps all supplied rows, exact units and separate clocks in a private evidence packet, without turning them into native replay input.
 After preparation, [inspect the observed window and clock gaps](egm/recorded-quote-observations.md) without converting the packet to replay input or claiming capture completeness.
 
+The [joint synthetic Omarchy demo](egm/omarchy-joint-paper.md) puts native bid/ask history in Explorer and separate authored forecasts and actual binary paper rules in Detail, all at the same verified paper cursor.
+
 The separate [synthetic bar-availability check](egm/synthetic-bar-availability.md) demonstrates historical receipt cuts through partial, corrected and retracted bars. Its adjacent close change never uses a missing slot, an incomplete bar or an intrabar fill assumption.
 
 The [strict-prior synthetic benchmark check](egm/synthetic-benchmark-context.md) compares two exact native bid endpoints per tape, withholding benchmark rows received at or after each target cut and separating stale or reused observations from a true zero move. This is descriptive and does not gate entries.
