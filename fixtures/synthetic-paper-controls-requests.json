@@ -1,0 +1,615 @@
+{
+  "schemaVersion": 1,
+  "domain": "egm-synthetic-paper-controls-v1",
+  "cases": [
+    {
+      "id": "pause-unresolved",
+      "attempts": [
+        {
+          "captureId": "reader",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-reader",
+          "intent": {
+            "commandId": "reader-probe",
+            "actor": "fixture-viewer",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-unresolved",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "spoof-model",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-unresolved",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "apply",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-unresolved",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "retry-now",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-unresolved",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "retry-later",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-unresolved",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "changed-digest",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-unresolved",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "06575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "stale-new",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-stale",
+          "intent": {
+            "commandId": "stale",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-unresolved",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "foreign-epoch",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-unresolved",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "revoked",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-unresolved",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        }
+      ]
+    },
+    {
+      "id": "drain-reduces",
+      "attempts": [
+        {
+          "captureId": "reader",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-reader",
+          "intent": {
+            "commandId": "reader-probe",
+            "actor": "fixture-viewer",
+            "capability": "drainRequest",
+            "action": "drain",
+            "target": "drain-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "spoof-model",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "drainRequest",
+            "action": "drain",
+            "target": "drain-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "apply",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "drainRequest",
+            "action": "drain",
+            "target": "drain-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "retry-now",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "drainRequest",
+            "action": "drain",
+            "target": "drain-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "retry-later",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "drainRequest",
+            "action": "drain",
+            "target": "drain-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "changed-digest",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "drainRequest",
+            "action": "drain",
+            "target": "drain-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "06575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "stale-new",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-stale",
+          "intent": {
+            "commandId": "stale",
+            "actor": "fixture-operator",
+            "capability": "drainRequest",
+            "action": "drain",
+            "target": "drain-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "foreign-epoch",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "drainRequest",
+            "action": "drain",
+            "target": "drain-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        },
+        {
+          "captureId": "revoked",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "drainRequest",
+            "action": "drain",
+            "target": "drain-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pause-reconciles-and-reduces",
+      "attempts": [
+        {
+          "captureId": "reader",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-reader",
+          "intent": {
+            "commandId": "reader-probe",
+            "actor": "fixture-viewer",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-reconciles-and-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "57654be30660671ab0c2443300dc91d56b61996e7e2225218b85cd06940462fd",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "75d43654bf7879ca5efc15ea501cc0bf8aae73aeb449574a8b18c865df75dcd6"
+          }
+        },
+        {
+          "captureId": "spoof-model",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-reconciles-and-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "57654be30660671ab0c2443300dc91d56b61996e7e2225218b85cd06940462fd",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "75d43654bf7879ca5efc15ea501cc0bf8aae73aeb449574a8b18c865df75dcd6"
+          }
+        },
+        {
+          "captureId": "apply",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-reconciles-and-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "57654be30660671ab0c2443300dc91d56b61996e7e2225218b85cd06940462fd",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "75d43654bf7879ca5efc15ea501cc0bf8aae73aeb449574a8b18c865df75dcd6"
+          }
+        },
+        {
+          "captureId": "retry-now",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-reconciles-and-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "57654be30660671ab0c2443300dc91d56b61996e7e2225218b85cd06940462fd",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "75d43654bf7879ca5efc15ea501cc0bf8aae73aeb449574a8b18c865df75dcd6"
+          }
+        },
+        {
+          "captureId": "retry-later",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-reconciles-and-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "57654be30660671ab0c2443300dc91d56b61996e7e2225218b85cd06940462fd",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "75d43654bf7879ca5efc15ea501cc0bf8aae73aeb449574a8b18c865df75dcd6"
+          }
+        },
+        {
+          "captureId": "changed-digest",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-reconciles-and-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "57654be30660671ab0c2443300dc91d56b61996e7e2225218b85cd06940462fd",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "05d43654bf7879ca5efc15ea501cc0bf8aae73aeb449574a8b18c865df75dcd6"
+          }
+        },
+        {
+          "captureId": "stale-new",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-stale",
+          "intent": {
+            "commandId": "stale",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-reconciles-and-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "57654be30660671ab0c2443300dc91d56b61996e7e2225218b85cd06940462fd",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "75d43654bf7879ca5efc15ea501cc0bf8aae73aeb449574a8b18c865df75dcd6"
+          }
+        },
+        {
+          "captureId": "foreign-epoch",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-reconciles-and-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "57654be30660671ab0c2443300dc91d56b61996e7e2225218b85cd06940462fd",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "75d43654bf7879ca5efc15ea501cc0bf8aae73aeb449574a8b18c865df75dcd6"
+          }
+        },
+        {
+          "captureId": "revoked",
+          "claimedProvenance": "boundPrincipal",
+          "confirmationRef": "exact-original",
+          "intent": {
+            "commandId": "original",
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "action": "pause",
+            "target": "pause-reconciles-and-reduces",
+            "mode": "syntheticPaper",
+            "expectedEpoch": 1,
+            "expectedRevision": 0,
+            "reasonCode": "operatorRequested"
+          },
+          "expectedNative": {
+            "runId": "57654be30660671ab0c2443300dc91d56b61996e7e2225218b85cd06940462fd",
+            "epoch": "incremental-fixture-epoch",
+            "revision": 2,
+            "snapshotSha256": "75d43654bf7879ca5efc15ea501cc0bf8aae73aeb449574a8b18c865df75dcd6"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -602,6 +602,27 @@ if (args.FirstOrDefault() == "synthetic-fenced-paper" && args is not [_, "--max-
     }
 }
 
+if (args.FirstOrDefault() == "synthetic-paper-controls" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args.Length != 9 || !SyntheticCommandEvidenceReview.HasNativeRequestPin(args[^1]))
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-paper-controls <quotes> <primary-scenario> <primary-policy> <continuation-scenario> <continuation-policy> <authored-trust> <requests> <requests-sha256>");
+        return 2;
+    }
+    try
+    {
+        SyntheticCommandEvidenceReview.WriteNative(args[1..], Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or InvalidOperationException or OverflowException
+        or KeyNotFoundException or NullReferenceException or EntryPointNotFoundException or DllNotFoundException)
+    {
+        Console.Error.WriteLine("Synthetic paper controls refused: invalid or unavailable fixture evidence.");
+        return 1;
+    }
+}
+
 const string eventWindowUsage = "Usage: Egm.Replay synthetic-event-window-review <event-window-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-event-window-review" && args is not [_, "--max-quote-age-ms", _])

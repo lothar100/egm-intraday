@@ -1,0 +1,563 @@
+{
+  "schemaVersion": 1,
+  "domain": "egm-synthetic-paper-controls-v1",
+  "quoteSha256": "4de38f3d6b514920ac9db453c1fd8bad07fdeb7b717b4dd6b3d4707551187d4e",
+  "maxQuoteAgeMs": 250,
+  "cases": [
+    {
+      "id": "pause-unresolved",
+      "action": "pause",
+      "scenarioSha256": "5cb1591b46acbb8c0404c52cfee0ca109e09cb149cacda439c8e20dda99ad663",
+      "policySha256": "8e8d2556846c399b061188fefd74bde5c8ba39e34b32bd64589ed0b31de26774",
+      "opening": {
+        "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+        "epoch": "incremental-fixture-epoch",
+        "revision": 2,
+        "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+      },
+      "decisionFacts": {
+        "id": "pause-unresolved",
+        "target": "pause-unresolved",
+        "openingEpoch": 1,
+        "openingRevision": 0,
+        "captures": [
+          {
+            "captureId": "reader",
+            "observerTick": 1,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-viewer",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "spoof-model",
+            "observerTick": 2,
+            "currentEpoch": 1,
+            "provenance": "modelOutput",
+            "boundActor": null,
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "apply",
+            "observerTick": 3,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": true
+          },
+          {
+            "captureId": "retry-now",
+            "observerTick": 4,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "retry-later",
+            "observerTick": 5,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "changed-digest",
+            "observerTick": 6,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "stale-new",
+            "observerTick": 7,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "foreign-epoch",
+            "observerTick": 8,
+            "currentEpoch": 2,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "revoked",
+            "observerTick": 9,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          }
+        ],
+        "grants": [
+          {
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "target": "pause-unresolved",
+            "mode": "syntheticPaper",
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": 9
+          },
+          {
+            "actor": "fixture-viewer",
+            "capability": "stateRead",
+            "target": "pause-unresolved",
+            "mode": "syntheticPaper",
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": null
+          }
+        ],
+        "confirmations": [
+          {
+            "id": "exact-original",
+            "intent": {
+              "commandId": "original",
+              "actor": "fixture-operator",
+              "capability": "pauseRequest",
+              "action": "pause",
+              "target": "pause-unresolved",
+              "mode": "syntheticPaper",
+              "expectedEpoch": 1,
+              "expectedRevision": 0,
+              "reasonCode": "operatorRequested"
+            },
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": null
+          },
+          {
+            "id": "exact-stale",
+            "intent": {
+              "commandId": "stale",
+              "actor": "fixture-operator",
+              "capability": "pauseRequest",
+              "action": "pause",
+              "target": "pause-unresolved",
+              "mode": "syntheticPaper",
+              "expectedEpoch": 1,
+              "expectedRevision": 0,
+              "reasonCode": "operatorRequested"
+            },
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": null
+          },
+          {
+            "id": "exact-reader",
+            "intent": {
+              "commandId": "reader-probe",
+              "actor": "fixture-viewer",
+              "capability": "pauseRequest",
+              "action": "pause",
+              "target": "pause-unresolved",
+              "mode": "syntheticPaper",
+              "expectedEpoch": 1,
+              "expectedRevision": 0,
+              "reasonCode": "operatorRequested"
+            },
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": null
+          }
+        ]
+      },
+      "afterActions": [
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "id": "drain-reduces",
+      "action": "drain",
+      "scenarioSha256": "5cb1591b46acbb8c0404c52cfee0ca109e09cb149cacda439c8e20dda99ad663",
+      "policySha256": "8e8d2556846c399b061188fefd74bde5c8ba39e34b32bd64589ed0b31de26774",
+      "opening": {
+        "runId": "32fb61757e4d6bb078bef0307bc3854dbf5256e07abf8256f278e829ffcfe385",
+        "epoch": "incremental-fixture-epoch",
+        "revision": 2,
+        "snapshotSha256": "a6575a9b426a0c3e61f7ff532f1cbc8eaa95526ab0b50267e4f32efc6f05299e"
+      },
+      "decisionFacts": {
+        "id": "drain-reduces",
+        "target": "drain-reduces",
+        "openingEpoch": 1,
+        "openingRevision": 0,
+        "captures": [
+          {
+            "captureId": "reader",
+            "observerTick": 1,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-viewer",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "spoof-model",
+            "observerTick": 2,
+            "currentEpoch": 1,
+            "provenance": "modelOutput",
+            "boundActor": null,
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "apply",
+            "observerTick": 3,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "retry-now",
+            "observerTick": 4,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "retry-later",
+            "observerTick": 5,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "changed-digest",
+            "observerTick": 6,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "stale-new",
+            "observerTick": 7,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "foreign-epoch",
+            "observerTick": 8,
+            "currentEpoch": 2,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "revoked",
+            "observerTick": 9,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          }
+        ],
+        "grants": [
+          {
+            "actor": "fixture-operator",
+            "capability": "drainRequest",
+            "target": "drain-reduces",
+            "mode": "syntheticPaper",
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": 9
+          },
+          {
+            "actor": "fixture-viewer",
+            "capability": "stateRead",
+            "target": "drain-reduces",
+            "mode": "syntheticPaper",
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": null
+          }
+        ],
+        "confirmations": [
+          {
+            "id": "exact-original",
+            "intent": {
+              "commandId": "original",
+              "actor": "fixture-operator",
+              "capability": "drainRequest",
+              "action": "drain",
+              "target": "drain-reduces",
+              "mode": "syntheticPaper",
+              "expectedEpoch": 1,
+              "expectedRevision": 0,
+              "reasonCode": "operatorRequested"
+            },
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": null
+          },
+          {
+            "id": "exact-stale",
+            "intent": {
+              "commandId": "stale",
+              "actor": "fixture-operator",
+              "capability": "drainRequest",
+              "action": "drain",
+              "target": "drain-reduces",
+              "mode": "syntheticPaper",
+              "expectedEpoch": 1,
+              "expectedRevision": 0,
+              "reasonCode": "operatorRequested"
+            },
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": null
+          },
+          {
+            "id": "exact-reader",
+            "intent": {
+              "commandId": "reader-probe",
+              "actor": "fixture-viewer",
+              "capability": "drainRequest",
+              "action": "drain",
+              "target": "drain-reduces",
+              "mode": "syntheticPaper",
+              "expectedEpoch": 1,
+              "expectedRevision": 0,
+              "reasonCode": "operatorRequested"
+            },
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": null
+          }
+        ]
+      },
+      "afterActions": [
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "id": "pause-reconciles-and-reduces",
+      "action": "pause",
+      "scenarioSha256": "cd3d8a6b76e10381800b4eae79038c091db3deb4d38248822ea4429b2eb3e940",
+      "policySha256": "fd2a8e8736e261314f868571fb609263893a3f9fb05c5d80e60e0daea2b0df13",
+      "opening": {
+        "runId": "57654be30660671ab0c2443300dc91d56b61996e7e2225218b85cd06940462fd",
+        "epoch": "incremental-fixture-epoch",
+        "revision": 2,
+        "snapshotSha256": "75d43654bf7879ca5efc15ea501cc0bf8aae73aeb449574a8b18c865df75dcd6"
+      },
+      "decisionFacts": {
+        "id": "pause-reconciles-and-reduces",
+        "target": "pause-reconciles-and-reduces",
+        "openingEpoch": 1,
+        "openingRevision": 0,
+        "captures": [
+          {
+            "captureId": "reader",
+            "observerTick": 1,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-viewer",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "spoof-model",
+            "observerTick": 2,
+            "currentEpoch": 1,
+            "provenance": "modelOutput",
+            "boundActor": null,
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "apply",
+            "observerTick": 3,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "retry-now",
+            "observerTick": 4,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "retry-later",
+            "observerTick": 5,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "changed-digest",
+            "observerTick": 6,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "stale-new",
+            "observerTick": 7,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "foreign-epoch",
+            "observerTick": 8,
+            "currentEpoch": 2,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          },
+          {
+            "captureId": "revoked",
+            "observerTick": 9,
+            "currentEpoch": 1,
+            "provenance": "boundPrincipal",
+            "boundActor": "fixture-operator",
+            "revisionEvidenceCurrent": true,
+            "loseAcknowledgment": false
+          }
+        ],
+        "grants": [
+          {
+            "actor": "fixture-operator",
+            "capability": "pauseRequest",
+            "target": "pause-reconciles-and-reduces",
+            "mode": "syntheticPaper",
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": 9
+          },
+          {
+            "actor": "fixture-viewer",
+            "capability": "stateRead",
+            "target": "pause-reconciles-and-reduces",
+            "mode": "syntheticPaper",
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": null
+          }
+        ],
+        "confirmations": [
+          {
+            "id": "exact-original",
+            "intent": {
+              "commandId": "original",
+              "actor": "fixture-operator",
+              "capability": "pauseRequest",
+              "action": "pause",
+              "target": "pause-reconciles-and-reduces",
+              "mode": "syntheticPaper",
+              "expectedEpoch": 1,
+              "expectedRevision": 0,
+              "reasonCode": "operatorRequested"
+            },
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": null
+          },
+          {
+            "id": "exact-stale",
+            "intent": {
+              "commandId": "stale",
+              "actor": "fixture-operator",
+              "capability": "pauseRequest",
+              "action": "pause",
+              "target": "pause-reconciles-and-reduces",
+              "mode": "syntheticPaper",
+              "expectedEpoch": 1,
+              "expectedRevision": 0,
+              "reasonCode": "operatorRequested"
+            },
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": null
+          },
+          {
+            "id": "exact-reader",
+            "intent": {
+              "commandId": "reader-probe",
+              "actor": "fixture-viewer",
+              "capability": "pauseRequest",
+              "action": "pause",
+              "target": "pause-reconciles-and-reduces",
+              "mode": "syntheticPaper",
+              "expectedEpoch": 1,
+              "expectedRevision": 0,
+              "reasonCode": "operatorRequested"
+            },
+            "fromTick": 1,
+            "expiresBeforeTick": 11,
+            "revokedAtTick": null
+          }
+        ]
+      },
+      "afterActions": [
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    }
+  ]
+}

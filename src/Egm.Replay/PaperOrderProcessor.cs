@@ -4,6 +4,9 @@ namespace Egm.Replay;
 
 internal sealed record DrainBoundary(int AfterActions, Action<string, PaperOrder?, int> Started);
 
+internal enum PaperEntryControl { Open, Paused, Draining }
+internal sealed record PaperControlState(PaperEntryControl EntryControl, int HeldUnits, PaperOrder? WorkingOrder);
+
 internal readonly record struct EvaluatedPaperAction(int Index, PaperAction Action, QuoteAudit Audit,
     string Outcome, string? Reason, PaperUnitCapEvaluation? UnitCap, int HeldAfter, int ReservedBuyAfter, bool Filled);
 
@@ -14,7 +17,7 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
     private string? workingOrderId;
     private int position;
     private int fillCount;
-    private bool draining;
+    private PaperEntryControl entryControl;
     private PaperOrder? WorkingOrder => workingOrderId is null ? null : orders[workingOrderId];
 
     public void Run(PaperScenario scenario, QuoteReplayReader reader, int maxQuoteAgeMs, DrainBoundary? drain = null,
@@ -61,7 +64,20 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
 
     private void StartDrain(DrainBoundary drain)
     {
-        draining = true;
+        var disposition = ApplyEntryControl(PaperEntryControl.Draining);
+        drain.Started(disposition, WorkingOrder, position);
+    }
+
+    internal PaperControlState ReadControlState() => new(entryControl, position, WorkingOrder);
+
+    // Both stop modes close the entry gate before any change to the working order.
+    // Only Drain requests cancellation; Pause does not alter either side's order.
+    internal string ApplyEntryControl(PaperEntryControl next)
+    {
+        if (entryControl != PaperEntryControl.Open || next is not (PaperEntryControl.Paused or PaperEntryControl.Draining))
+            throw new InvalidOperationException("Expected a one-way paper entry stop.");
+        entryControl = next;
+        if (next == PaperEntryControl.Paused) return "workingOrderUnchanged";
         var working = WorkingOrder;
         var disposition = working switch
         {
@@ -72,7 +88,7 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
         };
         if (working is { Side: "buy", CancelPending: false })
             orders[working.OrderId] = WithCancelRequested(working);
-        drain.Started(disposition, WorkingOrder, position);
+        return disposition;
     }
 
     private static PaperOrder WithCancelRequested(PaperOrder order) => order with { CancelPending = true };
@@ -157,7 +173,8 @@ internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialU
         if (action.Type == "submit")
         {
             if (order is not null) return "orderIdUsed";
-            if (draining && action.Side == "buy") return "entriesDraining";
+            if (entryControl != PaperEntryControl.Open && action.Side == "buy")
+                return entryControl == PaperEntryControl.Paused ? "entriesPaused" : "entriesDraining";
             if (workingOrderId is not null) return "workingOrderExists";
             if (!ready) return "quoteNotReady";
             if (action.Side == "sell" && action.Units > position) return "insufficientPosition";

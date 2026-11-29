@@ -12,6 +12,7 @@ internal sealed class IncrementalRiskAuthority : IDisposable
     private readonly StringWriter riskRows = new(CultureInfo.InvariantCulture);
     private readonly QuoteReplayReader reader;
     private readonly ProjectionLedger ledger;
+    private readonly PaperOrderProcessor processor;
     private readonly IEnumerator<EvaluatedPaperAction?> steps;
     private bool faulted;
 
@@ -33,10 +34,20 @@ internal sealed class IncrementalRiskAuthority : IDisposable
         Current = new(1, run, "incremental-fixture-epoch", 0, new(
             scenario.QuoteSha256, scenario.ScenarioSha256!, false, 0, 0, 0, policy.MaxPotentialUnits, null, null));
         ledger = new ProjectionLedger(riskRows, policy.MaxPotentialUnits, Current);
-        steps = new PaperOrderProcessor(ledger, policy.MaxPotentialUnits).Walk(scenario, reader, age).GetEnumerator();
+        processor = new(ledger, policy.MaxPotentialUnits);
+        steps = processor.Walk(scenario, reader, age).GetEnumerator();
     }
 
     internal byte[]? Read() => faulted ? null : SnapshotCodec.Encode(Current);
+
+    internal PaperControlState ReadFixtureControlState() => processor.ReadControlState();
+
+    internal string ApplyFixtureEntryControl(PaperEntryControl control)
+    {
+        if (faulted || Current.State.Complete)
+            throw new InvalidOperationException("The paper fixture is no longer running.");
+        return processor.ApplyEntryControl(control);
+    }
 
     internal void RebindEpoch(string epoch)
     {
