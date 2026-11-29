@@ -158,7 +158,7 @@ class LaunchFailed(OSError):
     pass
 
 
-def measure_child(args, cwd, environment, limits, stopped):
+def measure_child(args, cwd, environment, limits, stopped, *, before_exec=None):
     """Own only this child PID. Do not call Popen.poll/wait/communicate."""
     start = time.monotonic_ns()
     deadline = start + limits["childWallMs"] * 1_000_000
@@ -171,7 +171,7 @@ def measure_child(args, cwd, environment, limits, stopped):
     try:
         child = subprocess.Popen(args, cwd=cwd, env=environment, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
-                                 close_fds=True, bufsize=0)
+                                 close_fds=True, bufsize=0, preexec_fn=before_exec)
     except OSError as exc:
         raise LaunchFailed() from exc
 
