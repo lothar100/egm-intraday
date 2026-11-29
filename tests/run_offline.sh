@@ -38,6 +38,7 @@ d="$dest/reports"
 exe=src/Egm.Replay/Egm.Replay.csproj
 quality_project=src/Egm.ForecastQuality/Egm.ForecastQuality.csproj
 flatten_project=src/Egm.FlattenEvidence/Egm.FlattenEvidence.csproj
+flow_drawdown_project=src/Egm.PaperFlowDrawdownEvidence/Egm.PaperFlowDrawdownEvidence.csproj
 loss_project=src/Egm.PaperLossStopEvidence/Egm.PaperLossStopEvidence.csproj
 time_project=src/Egm.PaperTimeStopEvidence/Egm.PaperTimeStopEvidence.csproj
 session_project=src/Egm.PaperSessionBoundaryEvidence/Egm.PaperSessionBoundaryEvidence.csproj
@@ -47,7 +48,7 @@ submit_recovery_project=src/Egm.PaperSubmitRecoveryEvidence/Egm.PaperSubmitRecov
 entry_project=src/Egm.PaperAdvisoryEntryEvidence/Egm.PaperAdvisoryEntryEvidence.csproj
 preview_project=src/Egm.Omarchy.Preview/Egm.Omarchy.Preview.csproj
 suite=(
-    verify_quotes verify_replay_technical verify_paper verify_cash_report verify_ledger verify_execution_amendments verify_protective_exit verify_linked_exit_history verify_replacement_history verify_submission_history verify_paper_submit_recovery verify_risk_rehearsal verify_risk_exposure_audit verify_account_reservation verify_account_equity verify_account_continuity verify_reservation_preflight verify_marked_opening verify_portfolio_exposure verify_portfolio_scenario_cap verify_portfolio_cohorts
+    verify_quotes verify_replay_technical verify_paper verify_cash_report verify_ledger verify_execution_amendments verify_protective_exit verify_linked_exit_history verify_replacement_history verify_submission_history verify_paper_submit_recovery verify_risk_rehearsal verify_risk_exposure_audit verify_account_reservation verify_account_equity verify_native_flow_drawdown verify_account_continuity verify_reservation_preflight verify_marked_opening verify_portfolio_exposure verify_portfolio_scenario_cap verify_portfolio_cohorts
     verify_quote_tokens verify_native_quote_precision verify_risk_restart verify_drain verify_strategy_study verify_strategy_cost_sensitivity verify_strategy_entry_latency verify_strategy_exit_audit verify_strategy_matched verify_block_omission verify_strategy_selector verify_probability_receipt verify_fixture_lookup verify_advisory_observation verify_event_window verify_synthetic_bar_availability verify_synthetic_benchmark_context verify_synthetic_advisory_budget verify_synthetic_paper_cost_basis verify_synthetic_paper_campaign verify_trading_status verify_command_evidence verify_command_loss verify_split_audit verify_context_paper verify_research_look verify_matched_quantity verify_adaptive_envelope verify_barrier_labels verify_synthetic_brier verify_synthetic_forecast_quality
     verify_evaluation_packet verify_strategy_batch verify_strategy_lifecycle verify_paper_strategy_browser verify_paper_evaluation_queue verify_synthetic_release verify_sealed_strategy_holdout
     verify_capture_readiness verify_reconnect
@@ -163,6 +164,13 @@ dotnet build "$submit_recovery_project" --configuration Release --no-restore --a
     --warnaserror -m:1 -nr:false -p:UseSharedCompilation=false -p:BuildProjectReferences=false | tee "$dest/paper-submit-recovery-build.log"
 submit_recovery="$dest/build/bin/Egm.PaperSubmitRecoveryEvidence/release/Egm.PaperSubmitRecoveryEvidence.dll"
 cmp -- "$dll" "$(dirname -- "$submit_recovery")/Egm.Replay.dll"
+# The evidence-only drawdown folds the same native fills without changing Replay modes.
+dotnet restore "$flow_drawdown_project" --artifacts-path "$dest/build" --configfile "$dest/NuGet.Config" \
+    --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/flow-drawdown-restore.log"
+dotnet build "$flow_drawdown_project" --configuration Release --no-restore --artifacts-path "$dest/build" \
+    --warnaserror -m:1 -nr:false -p:UseSharedCompilation=false -p:BuildProjectReferences=false | tee "$dest/flow-drawdown-build.log"
+flow_drawdown="$dest/build/bin/Egm.PaperFlowDrawdownEvidence/release/Egm.PaperFlowDrawdownEvidence.dll"
+cmp -- "$dll" "$(dirname -- "$flow_drawdown")/Egm.Replay.dll"
 # Ordered decisions are an opt-in assay, outside the ordinary Replay or demos.
 dotnet restore "$entry_project" --artifacts-path "$dest/build" --configfile "$dest/NuGet.Config" \
     --source "$dest/empty-feed" -p:NuGetAudit=false | tee "$dest/ordered-entry-restore.log"
@@ -232,6 +240,7 @@ for tester in "${suite[@]}"; do
         verify_retained_handoff) python3 "tests/$tester.py" "$dll" "$d";;
         verify_retained_artifact) python3 "tests/$tester.py" "$dll" "$d";;
         verify_partial_fill_loss) python3 "tests/$tester.py" "$dll" "$d";;
+        verify_native_flow_drawdown) python3 "tests/$tester.py" "$flow_drawdown" "$dll" "$d/native-flow-drawdown.json";;
         verify_paper_submit_recovery) python3 "tests/$tester.py" "$dll" "$submit_recovery" "$d/lost-paper-submit.json";;
         verify_synthetic_fenced_paper) python3 "tests/$tester.py" "$dll" "$d/synthetic-fenced-paper.jsonl";;
         verify_synthetic_paper_controls) python3 "tests/$tester.py" "$dll" "$d/synthetic-paper-controls.json";;

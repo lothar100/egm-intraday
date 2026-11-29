@@ -83,6 +83,8 @@ The [first milestone design](egm/offline-replay-and-access.md) covers quote repl
 
 The separate [synthetic marked-loss stop rehearsal](egm/synthetic-paper-marked-loss.md) shows the native entry stop at a quote or fill cut, even if quotes later recover. A pending buy can still fill before cancellation is confirmed, and reducing sells still use the native quote gate.
 
+The [synthetic contribution-neutral drawdown diagnostic](egm/synthetic-paper-flow-drawdown.md) shows how native paper fills and exact current bids affect observed drawdown without treating fixture deposits or withdrawals as gains or losses. It preserves missing marks as gaps and does not change entry or exit rules.
+
 The separate [synthetic holding-time stop](egm/synthetic-paper-holding-time.md) starts at the first native fill and demonstrates an observed deadline, pending cancellation and a later reducing order without relying on a wall clock.
 
 The separate [synthetic session close versus hold](egm/synthetic-paper-session-boundary.md) compares two policies behind one native entry cutoff without hiding cancel-pending or unfilled exposure.
