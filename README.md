@@ -81,6 +81,8 @@ In `egm-intraday-trading-bundle.zip`, start with `README.md`, `concepts_brief.md
 
 The [first milestone design](egm/offline-replay-and-access.md) covers quote replay and [its review verification](egm/review_verification.md). Astra 6.2 also led the [paper design review and verification](egm/paper-review/review_verification.md). Decision-grade testing will need an agreed market and session, quote age budget, fill and cost assumptions, and risk limits.
 
+The separate [synthetic marked-loss stop rehearsal](egm/synthetic-paper-marked-loss.md) shows the native entry stop at a quote or fill cut, even if quotes later recover. A pending buy can still fill before cancellation is confirmed, and reducing sells still use the native quote gate.
+
 ### Rehearse a paper exposure limit
 
 The synthetic policy caps holdings plus the outstanding buy quantity at four units. Run the frozen example with the .NET 10 SDK:
