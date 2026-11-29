@@ -186,6 +186,8 @@ The [synthetic split audit](egm/synthetic-split-audit.md) checks whole-session c
 
 The [synthetic context-to-paper rehearsal](egm/synthetic-context-paper-rehearsal.md) exercises a required context veto against the existing paper processor and separately checks that eligible reducing actions and recorded cancellation evidence still work.
 
+The [synthetic shared dispatch budget](egm/synthetic-shared-budget.md) exercises ordinary and reconciliation requests at one bottleneck. It shows when an explicit reserve keeps a local reconciliation slot open without bypassing the shared cap or throttling inbound evidence.
+
 The [synthetic advisory-budget rehearsal](egm/synthetic-advisory-budget.md) enforces an explicit fixture-only quota before actually entering its sealed in-process callback. An exhausted quota cannot charge a retry, call a model, or stop the separate authored paper management path.
 
 The [synthetic research-look audit](egm/synthetic-research-look-audit.md) preserves attempts and aborts separately from observed decision occurrences, copies, and unknown observation coverage across two authored batches.

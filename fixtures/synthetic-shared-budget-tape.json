@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "domain": "egm-synthetic-shared-budget-v1/tape",
+  "quoteSha256": "940dc82d589c19f44b7c68f3764c84647ec5c17a5c215278f38baf7bc1ece035",
+  "openingSha256": "7ac08bbb9c8255d2dc63744cc5faf2fbbfcfdd743946c23386885c61aae3a8c8",
+  "rows": [
+    {
+      "observerTick": 1100000,
+      "kind": "request",
+      "request": {
+        "id": "O1",
+        "operation": "ordinaryFixture",
+        "originalTick": 1100000,
+        "targetOrderId": null,
+        "deadlineTick": null
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 1200000,
+      "kind": "request",
+      "request": {
+        "id": "O2",
+        "operation": "ordinaryFixture",
+        "originalTick": 1200000,
+        "targetOrderId": null,
+        "deadlineTick": null
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 1300000,
+      "kind": "request",
+      "request": {
+        "id": "O3",
+        "operation": "ordinaryFixture",
+        "originalTick": 1300000,
+        "targetOrderId": null,
+        "deadlineTick": null
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 1400000,
+      "kind": "request",
+      "request": {
+        "id": "P1",
+        "operation": "reconcileWorkingSell",
+        "originalTick": 1400000,
+        "targetOrderId": "working-sell",
+        "deadlineTick": 1900000
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 1500000,
+      "kind": "request",
+      "request": {
+        "id": "P2",
+        "operation": "reconcileWorkingSell",
+        "originalTick": 1500000,
+        "targetOrderId": "working-sell",
+        "deadlineTick": 1990000
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 1800000,
+      "kind": "reply",
+      "request": null,
+      "reply": {
+        "requestId": "P1",
+        "requestSha256": "3c8d94563d441a57e3112569e38193a1d26b814a3e5e1081762624210fb437ef",
+        "kind": "execution",
+        "execution": {
+          "id": "E1",
+          "orderId": "working-sell",
+          "units": 1,
+          "quoteLine": 4,
+          "rawQuoteSha256": "5607850e54c77f9590efb7999a7cdf5410f2bc120141dc4a08cf012148afce34"
+        }
+      },
+      "inbound": null
+    },
+    {
+      "observerTick": 2000000,
+      "kind": "request",
+      "request": {
+        "id": "P3",
+        "operation": "reconcileWorkingSell",
+        "originalTick": 2000000,
+        "targetOrderId": "working-sell",
+        "deadlineTick": 2600000
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 2010000,
+      "kind": "request",
+      "request": {
+        "id": "O4",
+        "operation": "ordinaryFixture",
+        "originalTick": 2010000,
+        "targetOrderId": null,
+        "deadlineTick": null
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 2020000,
+      "kind": "request",
+      "request": {
+        "id": "O5",
+        "operation": "ordinaryFixture",
+        "originalTick": 2020000,
+        "targetOrderId": null,
+        "deadlineTick": null
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 2030000,
+      "kind": "request",
+      "request": {
+        "id": "O6",
+        "operation": "ordinaryFixture",
+        "originalTick": 2030000,
+        "targetOrderId": null,
+        "deadlineTick": null
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 2300000,
+      "kind": "reply",
+      "request": null,
+      "reply": {
+        "requestId": "P3",
+        "requestSha256": "de7c50f1718605628eeb40883018236b02aa2f27d18b0f65fefae8618abe768b",
+        "kind": "error",
+        "execution": null
+      },
+      "inbound": null
+    },
+    {
+      "observerTick": 2450000,
+      "kind": "request",
+      "request": {
+        "id": "P1",
+        "operation": "reconcileWorkingSell",
+        "originalTick": 1400000,
+        "targetOrderId": "working-sell",
+        "deadlineTick": 1900000
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 3000000,
+      "kind": "request",
+      "request": {
+        "id": "P3",
+        "operation": "reconcileWorkingSell",
+        "originalTick": 2000000,
+        "targetOrderId": "working-sell",
+        "deadlineTick": 2600000
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 3010000,
+      "kind": "request",
+      "request": {
+        "id": "P4",
+        "operation": "reconcileWorkingSell",
+        "originalTick": 3010000,
+        "targetOrderId": "working-sell",
+        "deadlineTick": 3450000
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 3010000,
+      "kind": "request",
+      "request": {
+        "id": "P5",
+        "operation": "reconcileWorkingSell",
+        "originalTick": 3010000,
+        "targetOrderId": "working-sell",
+        "deadlineTick": 3450000
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 3010000,
+      "kind": "request",
+      "request": {
+        "id": "P6",
+        "operation": "reconcileWorkingSell",
+        "originalTick": 3010000,
+        "targetOrderId": "working-sell",
+        "deadlineTick": 3450000
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 3010000,
+      "kind": "request",
+      "request": {
+        "id": "P7",
+        "operation": "reconcileWorkingSell",
+        "originalTick": 3010000,
+        "targetOrderId": "working-sell",
+        "deadlineTick": 3450000
+      },
+      "reply": null,
+      "inbound": null
+    },
+    {
+      "observerTick": 3300000,
+      "kind": "reply",
+      "request": null,
+      "reply": {
+        "requestId": "P4",
+        "requestSha256": "5a96b29c3f7615f530ebcbb76fae3df8175434bdeacbfb15bb5aae42446c17a2",
+        "kind": "noExecutionObserved",
+        "execution": null
+      },
+      "inbound": null
+    }
+  ]
+}

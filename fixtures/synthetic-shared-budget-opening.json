@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "domain": "egm-synthetic-shared-budget-v1/opening",
+  "quoteSha256": "940dc82d589c19f44b7c68f3764c84647ec5c17a5c215278f38baf7bc1ece035",
+  "nativeScenario": {
+    "schemaVersion": 1,
+    "quoteSha256": "940dc82d589c19f44b7c68f3764c84647ec5c17a5c215278f38baf7bc1ece035",
+    "actions": [
+      {
+        "line": 1,
+        "type": "submit",
+        "id": "open-entry",
+        "orderId": "opening-buy",
+        "side": "buy",
+        "units": 3
+      },
+      {
+        "line": 2,
+        "type": "fill",
+        "id": "opening-fill",
+        "orderId": "opening-buy",
+        "units": 3
+      },
+      {
+        "line": 3,
+        "type": "submit",
+        "id": "open-reducing",
+        "orderId": "working-sell",
+        "side": "sell",
+        "units": 2
+      }
+    ]
+  },
+  "nativeLedgerSha256": "522607d68b6c4f7d608ce1854e39973dc84e722a79f6c251db52b37b2983cca3"
+}

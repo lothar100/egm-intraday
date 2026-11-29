@@ -645,6 +645,28 @@ if (args.FirstOrDefault() == "synthetic-paper-match" && args is not [_, "--max-q
     }
 }
 
+if (args.FirstOrDefault() == "synthetic-shared-budget" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args.Length != 9 || !PinnedSyntheticInput.IsPin(args[2]) || !PinnedSyntheticInput.IsPin(args[4]) ||
+        !PinnedSyntheticInput.IsPin(args[6]) || !PinnedSyntheticInput.IsPin(args[8]))
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay synthetic-shared-budget <quotes> <quotes-sha256> <opening> <opening-sha256> <tape> <tape-sha256> <plan> <plan-sha256>");
+        return 2;
+    }
+    try
+    {
+        SyntheticSharedBudget.Write(args[1..], Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or InvalidOperationException or OverflowException
+        or KeyNotFoundException or EntryPointNotFoundException or DllNotFoundException)
+    {
+        Console.Error.WriteLine("Synthetic shared budget refused: invalid or unavailable fixture evidence.");
+        return 1;
+    }
+}
+
 const string eventWindowUsage = "Usage: Egm.Replay synthetic-event-window-review <event-window-fixture.json>";
 
 if (args.FirstOrDefault() == "synthetic-event-window-review" && args is not [_, "--max-quote-age-ms", _])

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "domain": "egm-synthetic-shared-budget-v1/plan",
+  "quoteSha256": "940dc82d589c19f44b7c68f3764c84647ec5c17a5c215278f38baf7bc1ece035",
+  "openingSha256": "7ac08bbb9c8255d2dc63744cc5faf2fbbfcfdd743946c23386885c61aae3a8c8",
+  "tapeSha256": "893ab847376a5562d542eb46693b3ce874e3d13947384d8b54511b3bbcc0d9de",
+  "windowTicks": 1000000,
+  "sharedStarts": 3,
+  "protectedReserves": [
+    0,
+    1
+  ]
+}
