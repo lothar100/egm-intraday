@@ -152,6 +152,8 @@ The [paper strategy browser](egm/paper-strategy-browser.md) opens a verified his
 
 The [bounded paper evaluation queue](egm/paper-evaluation-queue.md) plans a local run across multiple sealed cohorts, limits simultaneous cohort processes separately from reserved versions, and verifies the historical results without starting active strategies.
 
+The [sealed synthetic holdout workflow](egm/sealed-strategy-holdout.md) separates development input from one native aggregate-only evaluation in a local private journal. It does not certify a real blind holdout or promote a strategy.
+
 The [local strategy lifecycle journal](egm/strategy-lifecycle.md) preserves a sealed cohort and its verified historical fixture evidence across process interruption without rescoring or promoting a strategy.
 
 Use the [synthetic account reservation rehearsal](egm/account-reservation.md) to check how simultaneous strategy signals and existing pending orders affect two distinct account caps, without submitting any orders.

@@ -40,7 +40,7 @@ preview_project=src/Egm.Omarchy.Preview/Egm.Omarchy.Preview.csproj
 suite=(
     verify_quotes verify_replay_technical verify_paper verify_cash_report verify_ledger verify_execution_amendments verify_protective_exit verify_linked_exit_history verify_replacement_history verify_submission_history verify_risk_rehearsal verify_risk_exposure_audit verify_account_reservation verify_account_equity verify_account_continuity verify_reservation_preflight verify_marked_opening verify_portfolio_exposure verify_portfolio_scenario_cap
     verify_quote_tokens verify_risk_restart verify_drain verify_strategy_study verify_strategy_cost_sensitivity verify_strategy_entry_latency verify_strategy_exit_audit verify_strategy_matched verify_block_omission verify_strategy_selector verify_probability_receipt verify_fixture_lookup verify_advisory_observation verify_event_window verify_synthetic_bar_availability verify_synthetic_benchmark_context verify_synthetic_advisory_budget verify_synthetic_paper_cost_basis verify_synthetic_paper_campaign verify_trading_status verify_command_evidence verify_command_loss verify_split_audit verify_context_paper verify_research_look verify_matched_quantity verify_adaptive_envelope verify_barrier_labels verify_synthetic_brier
-    verify_evaluation_packet verify_strategy_batch verify_strategy_lifecycle verify_paper_strategy_browser verify_paper_evaluation_queue verify_synthetic_release
+    verify_evaluation_packet verify_strategy_batch verify_strategy_lifecycle verify_paper_strategy_browser verify_paper_evaluation_queue verify_synthetic_release verify_sealed_strategy_holdout
     verify_capture_readiness verify_reconnect
     verify_snapshot_bridge
     verify_incremental_engine verify_retained_handoff verify_retained_artifact
@@ -162,6 +162,7 @@ for tester in "${suite[@]}"; do
         verify_synthetic_shared_budget) python3 "tests/$tester.py" "$dll" "$d/synthetic-shared-budget.json";;
         verify_paper_operational_envelope) python3 "tests/$tester.py" "$(dirname -- "$dll")" "$d/paper-operational-envelope.json";;
         verify_synthetic_release) python3 "tests/$tester.py" "$d";;
+        verify_sealed_strategy_holdout) python3 "tests/$tester.py" "$(dirname -- "$dll")" "$d/sealed-strategy-holdout.json";;
         verify_dot_publication_crash|verify_portable_checkpoint) python3 "tests/$tester.py" "$dll" "$d";;
         verify_omarchy_preview) python3 "tests/$tester.py" "$dll" "$preview" "$d/omarchy-preview.json";;
         verify_archived_paper_recap) python3 "tests/$tester.py" "$dll" "$preview" "$d";;

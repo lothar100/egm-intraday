@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "protocol": "synthetic-sealed-strategy-phases-v1",
+  "cutoffAtUtc": "2026-01-05T14:30:30.000Z",
+  "development": [
+    {
+      "id": "dev-rise",
+      "startAtUtc": "2026-01-05T14:30:00.000Z"
+    },
+    {
+      "id": "dev-gap",
+      "startAtUtc": "2026-01-05T14:30:15.000Z"
+    }
+  ],
+  "holdout": [
+    {
+      "id": "eval-follow",
+      "startAtUtc": "2026-01-05T14:30:30.000Z"
+    },
+    {
+      "id": "eval-chop",
+      "startAtUtc": "2026-01-05T14:30:45.000Z"
+    },
+    {
+      "id": "eval-halt",
+      "startAtUtc": "2026-01-05T14:31:00.000Z"
+    },
+    {
+      "id": "eval-expiry",
+      "startAtUtc": "2026-01-05T14:31:15.000Z"
+    }
+  ]
+}

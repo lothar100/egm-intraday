@@ -1008,6 +1008,28 @@ if (args.FirstOrDefault() == "strategy-cost-sensitivity" && args is not [_, "--m
     }
 }
 
+if (args.FirstOrDefault() == "strategy-sealed-phase" && args is not [_, "--max-quote-age-ms", _])
+{
+    if (args is not [_, "development" or "holdout", var phaseInput, var phasePin, var phaseCalendar, var phaseCalendarPin] ||
+        !PinnedSyntheticInput.IsPin(phasePin) || !PinnedSyntheticInput.IsPin(phaseCalendarPin))
+    {
+        Console.Error.WriteLine("Usage: Egm.Replay strategy-sealed-phase development|holdout <study> <study-sha256> <calendar> <calendar-sha256>");
+        return 2;
+    }
+    try
+    {
+        StrategyStudy.WriteSealedPhase(args[1], phaseInput, phasePin, phaseCalendar, phaseCalendarPin, Console.OpenStandardOutput());
+        return 0;
+    }
+    catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException or InvalidDataException
+        or ArgumentException or InvalidOperationException or OverflowException or KeyNotFoundException
+        or EntryPointNotFoundException or DllNotFoundException)
+    {
+        Console.Error.WriteLine("Synthetic sealed strategy phase refused: invalid or unavailable fixture evidence.");
+        return 1;
+    }
+}
+
 if (args is ["strategy-study", _] || args.FirstOrDefault() is "strategy-exit-audit" or "strategy-matched-report" or "strategy-selector-report")
 {
     var (projection, title, help) = args[0] switch
