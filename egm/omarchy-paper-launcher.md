@@ -12,6 +12,28 @@ After a successful guarded run you can retain the manifest digest in an unused t
 
 The offline build uses the [pinned .NET 10 SDK family](../global.json). If another SDK (including .NET 11) is first on PATH, explicitly select your .NET 10 SDK for the offline build, or consult its SDK inventory from a temporary working directory **outside** this checkout so `global.json` cannot influence SDK selection. The desktop launcher does not use the SDK, change PATH system-wide, alter SDK resolution or work around native startup policy. It runs the chosen runtime directly through a private PATH and hands the existing presenter the absolute evidence path and independently recorded pin.
 
+The offline runner checks the selected host's physical .NET 10 inventory
+before it creates any evidence directory, runs the SDK, or starts a
+build. A PATH symlink that resolves to the real `dotnet` executable
+is fine. Its `host/fxr` and `shared/Microsoft.NETCore.App` directories
+must each contain exactly one physical 10.x version with ordinary,
+non-symlinked payload files. This requirement is on the selected
+runtime root, not all the SDKs installed on your system.
+
+If the runner reports **Offline .NET preflight refused**, pick a
+known physical .NET 10 SDK installation, such as a user-owned
+materialized copy. Select it just for this run, not system-wide:
+
+```sh
+PATH="$dotnet_root:$PATH" bash tests/run_offline.sh
+```
+
+Here `dotnet_root` is the absolute directory containing that SDK's
+real `dotnet` executable. A correct version string alone does not
+make a shim or symlinked runtime payload eligible. The later native
+checks still reread and verify the actual inventory. This change
+does not require changing a working setup or published launcher.
+
 ## Install without sudo
 
 ```sh

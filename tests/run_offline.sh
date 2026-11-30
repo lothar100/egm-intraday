@@ -11,21 +11,61 @@ if [[ $# -gt 1 || ${1:-} == --help ]]; then
     exit 2
 fi
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-command -v dotnet >/dev/null || { echo 'Install/select a local .NET 10 SDK first.' >&2; exit 2; }
-python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
-    { echo 'Select Python 3.11 or later first.' >&2; exit 2; }
 if [[ $# -eq 1 ]]; then
     parent=$(cd -- "$(dirname -- "$1")" && pwd -P)
     dest="$parent/$(basename -- "$1")"
     case "$dest" in "$root"|"$root"/*) echo 'Evidence must be outside the checkout.' >&2; exit 2;; esac
-    mkdir -- "$dest"  # Fail for any existing file, directory or symlink.
+    if [[ -e "$dest" || -L "$dest" ]]; then
+        printf 'Evidence destination already exists: %s\n' "$dest" >&2
+        exit 1
+    fi
 else
     parent=$(cd -- "${TMPDIR:-/tmp}" && pwd -P)
     case "$parent" in "$root"|"$root"/*) echo 'Evidence must be outside the checkout.' >&2; exit 2;; esac
+fi
+cd -- "$root"
+python3 -I -B -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
+    { echo 'Select Python 3.11 or later first.' >&2; exit 2; }
+
+# Resolve the same PATH executable the later native guard uses. Resolve
+# a symlink to a good physical host, not symlinked files inside its runtime.
+if ! dotnet_host=$(python3 -I -B - <<'PYTHON'
+from pathlib import Path
+import shutil
+import sys
+
+host = shutil.which("dotnet")
+if host is None:
+    sys.exit(1)
+try:
+    path = Path(host).resolve(strict=True)
+except (OSError, RuntimeError):
+    sys.exit(1)
+if any(ord(c) < 32 or ord(c) == 127 for c in str(path)):
+    sys.exit(1)
+print(path)
+PYTHON
+); then
+    echo 'Offline .NET preflight: put a physical local .NET 10 SDK dotnet host on PATH (not a shim). No build started.' >&2
+    exit 2
+fi
+if ! python3 -I -B "$root/ops/paper_clocked_pilot.py" runtime-inventory "$dotnet_host" >/dev/null 2>&1; then
+    printf 'Offline .NET preflight refused the selected host: %s\n' "$dotnet_host" >&2
+    echo 'Use a physical .NET 10 SDK root with exactly one 10.x host/fxr and one 10.x shared/Microsoft.NETCore.App runtime. Their directories and payload files must not be symlinks.' >&2
+    echo 'Select it for this command only: PATH="/your/physical/dotnet-root:$PATH" bash tests/run_offline.sh' >&2
+    echo 'No build or evidence directory was started.' >&2
+    exit 2
+fi
+
+# This local shell uses the validated physical executable. Subprocess guards
+# keep their original PATH selection and independently reread the inventory.
+dotnet() { command "$dotnet_host" "$@"; }
+if [[ $# -eq 1 ]]; then
+    mkdir -- "$dest"  # Still use exclusive mkdir in case the path changed.
+else
     dest=$(mktemp -d "$parent/egm-offline.XXXXXXXX")
 fi
 printf 'Writing evidence in %s\n' "$dest"
-cd -- "$root"
 
 export DOTNET_CLI_HOME="$dest/cli-home" NUGET_PACKAGES="$dest/packages"
 export XDG_DATA_HOME="$dest/data" XDG_CONFIG_HOME="$dest/config" XDG_CACHE_HOME="$dest/cache" XDG_RUNTIME_DIR="$dest/run"
@@ -292,6 +332,7 @@ for tester in "${suite[@]}"; do
         verify_synthetic_shared_budget) python3 "tests/$tester.py" "$dll" "$d/synthetic-shared-budget.json";;
         verify_paper_operational_envelope) python3 "tests/$tester.py" "$(dirname -- "$dll")" "$d/paper-operational-envelope.json";;
         verify_paper_clocked_pilot)
+            python3 tests/runtime_preflight_guard.py
             python3 "tests/$tester.py" "$(dirname -- "$dll")" "$d/paper-clocked-pilot.json"
             python3 tests/paper_witnessed_pilot_guard.py "$(dirname -- "$dll")" "$d/paper-witnessed-pilot.json"
             ;;
