@@ -291,7 +291,10 @@ for tester in "${suite[@]}"; do
         verify_synthetic_paper_match) python3 "tests/$tester.py" "$dll" "$d/synthetic-paper-match.json";;
         verify_synthetic_shared_budget) python3 "tests/$tester.py" "$dll" "$d/synthetic-shared-budget.json";;
         verify_paper_operational_envelope) python3 "tests/$tester.py" "$(dirname -- "$dll")" "$d/paper-operational-envelope.json";;
-        verify_paper_clocked_pilot) python3 "tests/$tester.py" "$(dirname -- "$dll")" "$d/paper-clocked-pilot.json";;
+        verify_paper_clocked_pilot)
+            python3 "tests/$tester.py" "$(dirname -- "$dll")" "$d/paper-clocked-pilot.json"
+            python3 tests/paper_witnessed_pilot_guard.py "$(dirname -- "$dll")" "$d/paper-witnessed-pilot.json"
+            ;;
         verify_paper_active_roster) python3 "tests/$tester.py" "$(dirname -- "$dll")" "$d/paper-active-roster.json";;
         verify_synthetic_release) python3 "tests/$tester.py" "$d";;
         verify_sealed_strategy_holdout) python3 "tests/$tester.py" "$(dirname -- "$dll")" "$d/sealed-strategy-holdout.json";;

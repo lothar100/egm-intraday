@@ -429,6 +429,8 @@ The [sealed paper entry sizing exercise](egm/synthetic-entry-sizing.md) sizes a 
 
 The [short clocked paper observer](egm/paper-clocked-pilot.md) runs three verified synthetic slots on one actual Linux clock grid, with no claim of full-day uptime.
 
+The separate [sparse cross-invocation paper witness](egm/paper-witnessed-pilot.md) binds one physical local intent and independently registered native claim, then witnesses two cuts. It is not a 24-hour run, persistent service, or continuous observation.
+
 On Omarchy, optionally add the same preview to your application menu with the [per-user EGM Paper Review launcher](egm/omarchy-paper-launcher.md).
 
 In manual review, start with the [plain recorded paper decision and system-themed chart](egm/omarchy-joint-paper.md#read-the-decision-before-looking-at-the-percentages).
