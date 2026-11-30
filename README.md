@@ -168,6 +168,8 @@ To freeze a bounded cohort of code-backed strategies before scoring and retain r
 
 To generate a small frozen set rather than hand-write every proposal, use the [synthetic strategy candidate family](egm/strategy-candidate-family.md). It keeps rejected attempts and compares the routes with the same native paper baseline sessions; it does not choose or promote a strategy.
 
+For a fixed recipe scored on separate chronological synthetic dates, use the [chronological paper evaluation](egm/strategy-chronological-folds.md). It keeps complete, held/unresolved, and explicitly empty dates separate.
+
 The [paper strategy browser](egm/paper-strategy-browser.md) opens a verified historical cohort in a headless plan or separate local GTK Paper Strategies and Detail windows. It shows lineage, rejections, skips, and matched results without presenting a candidate as active or promoting it.
 
 The separate [Strategies TEST rehearsal](egm/strategy-timeline-proof.md) has a list-first native roster, optional app-menu entry and local notifications, with explicit row-selected Detail, exact native fill ownership, and observed quote fault/recovery. The optional, separately pinned P&L menu adds per-strategy realized and marked synthetic quote units. It is a short synthetic scene, not a live strategy.
