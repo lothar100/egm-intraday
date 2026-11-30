@@ -45,7 +45,7 @@ Save successful seal and terminal digests independently. An inspector without th
 With two independently built matching Replay Releases and the local verified runtime:
 
 ```sh
-python3 -EB tests/verify_strategy_chronological_folds.py "$origin_release" "$receiver_release" \
+python3 -EB tests/strategy_chronological_folds_guard.py "$origin_release" "$receiver_release" \
   "$trusted_absolute_dotnet" "$new_proof"
 ```
 

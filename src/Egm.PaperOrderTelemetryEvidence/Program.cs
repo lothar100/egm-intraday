@@ -2,6 +2,28 @@ using System.Text.Json;
 using Egm.Replay;
 using Egm.Snapshot;
 
+if (args is ["local-paper-stop", ..])
+{
+    if (args is not [_, _, _, _])
+    {
+        Console.Error.WriteLine("Expected the three frozen local paper-stop inputs.");
+        return 2;
+    }
+    try
+    {
+        using var source = Console.OpenStandardInput();
+        using var sink = Console.OpenStandardOutput();
+        await LocalPaperStop.RunAsync(args[1..], source, sink);
+        return 0;
+    }
+    catch (Exception failure) when (failure is JsonException or IOException or InvalidDataException or UnauthorizedAccessException
+        or ArgumentException or InvalidOperationException or ArithmeticException or OperationCanceledException)
+    {
+        Console.Error.WriteLine("Local synthetic paper-stop evidence refused.");
+        return 1;
+    }
+}
+
 if (args is ["capture-synthetic-strategy-timeline" or "capture-synthetic-strategy-economics"])
 {
     try { using var sink = Console.OpenStandardOutput(); StrategyTimeline.Write(sink,args[0]=="capture-synthetic-strategy-economics"); return 0; }

@@ -53,6 +53,6 @@ The new private evaluation bundle reserves its destination without clobbering, w
 Build the two clean local Release roots following the reproducible Release guide, then run this separate guard. It does not change the ordered main-suite or previous package profiles:
 
 ```sh
-python3 -EB tests/verify_strategy_candidate_family.py "$origin_release" "$receiver_release" \
+python3 -EB tests/strategy_candidate_family_guard.py "$origin_release" "$receiver_release" \
   "$trusted_absolute_dotnet" "$new_guard_evidence"
 ```
