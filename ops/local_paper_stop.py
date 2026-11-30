@@ -1,5 +1,7 @@
 """Own one finite, interactive local synthetic paper-stop session."""
 import argparse
+from contextlib import nullcontext
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -241,50 +243,114 @@ def running(child):
         need(not watch.select(0))
 
 
-def operate(build, build_pin, host, host_pin, runtime_pin):
-    attempted=False
-    fd=sys.stdin.fileno()
-    try:
-        terminal_device=foreground_terminal(fd,sys.stdout.fileno())
-        materials=inputs(build,build_pin)
-        context=dict(runtimeHostSha256=host_pin,runtimeInventorySha256=runtime_pin)
-        ready_runtime(host,context)
-        with TemporaryDirectory(prefix=".egm-local-stop-") as workspace:
-            stage=Path(workspace)
-            for name,raw in materials.items():
-                (stage/name).write_bytes(raw)
-            env=ENV | dict(HOME=workspace,DOTNET_CLI_HOME=workspace,DOTNET_ROOT=str(host.parent),
-                           DOTNET_ROLL_FORWARD="Disable",PATH="/usr/bin:/bin")
-            command=[host,"exec","--fx-version","10.0.14",stage/(ASSEMBLY+".dll"),"local-paper-stop"]
-            command.extend(stage/n for n in FIXTURES)
-            with subprocess.Popen(command,cwd=stage,env=env,stdin=subprocess.PIPE,
-                                  stdout=subprocess.PIPE,stderr=subprocess.PIPE,close_fds=True) as child:
+@dataclass
+class StopProgress:
+    attempted: bool = False
+    child_reaped: bool = False
+
+
+# Keep the public unrecorded path and verifier behavior; the opt-in recorded
+# path adds its own publication and exact-native-wire requirements.
+FAILURES = (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError,
+            subprocess.TimeoutExpired, KeyboardInterrupt)
+
+
+def pipe_identity(pipe):
+    fd = pipe.fileno()
+    item = os.fstat(fd)
+    need(stat.S_ISFIFO(item.st_mode))
+    return fd, item.st_dev, item.st_ino
+
+
+def run_child(stage, materials, host, runtime, terminal_device, progress, case):
+    for name, raw in materials.items():
+        (stage/name).write_bytes(raw)
+    env = ENV | dict(HOME=str(stage), DOTNET_CLI_HOME=str(stage), DOTNET_ROOT=str(host.parent),
+                     DOTNET_ROLL_FORWARD="Disable", PATH="/usr/bin:/bin")
+    command = [host, "exec", "--fx-version", "10.0.14", stage/(ASSEMBLY+".dll"), "local-paper-stop"]
+    command.extend(stage/n for n in FIXTURES)
+    mode = {"bufsize": 0} if case else {}
+    with subprocess.Popen(command, cwd=stage, env=env, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, close_fds=True, **mode) as child:
+        original_pipe = child.stdin
+        try:
+            origin = pipe_identity(original_pipe) if case else None
+            raw_opening = read_pipe(child, time.monotonic()+START_SECONDS, opening=True)
+            expiration = time.monotonic()+DECISION_SECONDS
+            live = preview(raw_opening)
+            fd = sys.stdin.fileno()
+            if case:
+                case.opening(raw_opening+b"\n")
+                need(foreground_terminal(fd, sys.stdout.fileno()) == terminal_device)
+                need(time.monotonic() < expiration)
+            print("SYNTHETIC PAPER ONLY. Scripted Buy B and F1 already occurred.", flush=True)
+            print("Current revision 2: entries open. Held 2; reserved buy 2. Buy B partially filled, cancel not pending.", flush=True)
+            action = choose(fd, expiration)
+            sent = request(live["nonce"], action)
+            ipc = sent+b"\n"
+            if case:
+                case.intent(action, ipc)
+                need(child.stdin is original_pipe and pipe_identity(original_pipe) == origin)
+                need(len(ipc) <= os.fpathconf(origin[0], "PC_PIPE_BUF"))
+            running(child)
+            need(foreground_terminal(fd, sys.stdout.fileno()) == terminal_device)
+            need(time.monotonic() < expiration)
+            # Nothing between this last admission check and the single admitted write
+            # except its conservative ambiguity flag. The native deadline is separate.
+            progress.attempted = True
+            n = os.write(origin[0], ipc) if case else child.stdin.write(ipc)
+            need(n == len(ipc))
+            original_pipe.close()  # Actual EOF; no re-emission in the recorded mode.
+            raw_final = read_pipe(child, time.monotonic()+COLLECTION_SECONDS)
+            final = terminal(raw_final, live, action, sent)
+            ready_runtime(host, runtime)
+        finally:
+            if child.poll() is None:
+                child.kill()
+            if not original_pipe.closed:
                 try:
-                    live=preview(read_pipe(child,time.monotonic()+START_SECONDS,opening=True))
-                    expiration=time.monotonic()+DECISION_SECONDS
-                    print("SYNTHETIC PAPER ONLY. Scripted Buy B and F1 already occurred.",flush=True)
-                    print("Current revision 2: entries open. Held 2; reserved buy 2. Buy B partially filled, cancel not pending.",flush=True)
-                    action=choose(fd,expiration)
-                    running(child)
-                    sent=request(live["nonce"],action)
-                    need(foreground_terminal(fd,sys.stdout.fileno())==terminal_device)
-                    need(time.monotonic()<expiration)
-                    attempted=True # Any partial IPC write after here is unknown, never redrive.
-                    n=child.stdin.write(sent+b"\n")
-                    need(n==len(sent)+1)
-                    child.stdin.close() # EOF belongs to this single owner.
-                    final=terminal(read_pipe(child,time.monotonic()+COLLECTION_SECONDS),live,action,sent)
-                    ready_runtime(host,context)
-                finally:
-                    if child.poll() is None:
-                        child.kill()
-                    if not child.stdin.closed:
-                        try:
-                            child.stdin.close()
-                        except BrokenPipeError:
-                            pass
-                    child.wait(timeout=COLLECTION_SECONDS)
-        if final["action"]=="pause":
+                    original_pipe.close()
+                except BrokenPipeError:
+                    # A recorded pipe is unbuffered, and it is never retried.
+                    pass
+            child.wait(timeout=COLLECTION_SECONDS)
+            progress.child_reaped = True
+    return final, raw_final+b"\n"
+
+
+def saved_case(pin_value):
+    print(f"Local Stop Case terminal envelope SHA-256: {pin_value}", flush=True)
+
+
+def operate(build, build_pin, host, host_pin, runtime_pin, record=None):
+    progress = StopProgress()
+    case = None
+    reserving = False
+    try:
+        terminal_device = foreground_terminal(sys.stdin.fileno(), sys.stdout.fileno())
+        materials = inputs(build, build_pin)
+        runtime = dict(runtimeHostSha256=host_pin, runtimeInventorySha256=runtime_pin)
+        ready_runtime(host, runtime)
+        context = nullcontext()
+        if record is not None:
+            from local_paper_stop_case import reserve
+            context = reserve(record, build_pin, host_pin, runtime_pin)
+        reserving = record is not None
+        with context as case:
+            reserving = False
+            if case:
+                print(f"Local Stop Case {case.id} reserved. This does not establish child start.", flush=True)
+            try:
+                with TemporaryDirectory(prefix=".egm-local-stop-") as workspace:
+                    final, native_line = run_child(Path(workspace), materials, host, runtime, terminal_device,
+                                                   progress, case)
+            except FAILURES:
+                if case and not case.failed and not progress.attempted and progress.child_reaped:
+                    saved_case(case.no_send())
+                raise
+            if case:
+                saved_case(case.terminal(native_line))
+        if final["action"] == "pause":
             print("Pause applied once. Buy B was not canceled; the later fixture fill left 3 held and 1 reserved buy.")
             print("Synthetic terminal revision 10: unresolved exposure, with Buy B still working.")
         else:
@@ -292,11 +358,16 @@ def operate(build, build_pin, host, host_pin, runtime_pin):
             print("Synthetic terminal revision 10: scripted reducing sell filled; 0 held and no working order.")
         print("No brokerage flatness, confirmed protection, or service shutdown safety was established.")
         return 0
-    except (OSError,ValueError,KeyError,TypeError,AttributeError,IndexError,RecursionError,
-            subprocess.TimeoutExpired,KeyboardInterrupt):
-        message=("Controlled run outcome unknown. A command may have been sent; no automatic retry or rollback."
-                 if attempted else "Control not sent. No completed synthetic stop result.")
-        print(message,file=sys.stderr,flush=True)
+    except FAILURES:
+        if reserving or (case and case.failed):
+            print("Local Stop Case publication unconfirmed. Inspect the saved case; do not retry or assume a result.",
+                  file=sys.stderr, flush=True)
+            if not progress.attempted:
+                return 2
+        message = ("Controlled run outcome unknown. A command may have been sent; no automatic retry or rollback."
+                   if progress.attempted else "Control not sent by this invocation. No completed synthetic stop result."
+                   if record is not None else "Control not sent. No completed synthetic stop result.")
+        print(message, file=sys.stderr, flush=True)
         return 2
 
 
@@ -307,9 +378,11 @@ def main():
     p.add_argument("dotnet",type=Path)
     p.add_argument("host_pin")
     p.add_argument("runtime_pin")
+    p.add_argument("--record", type=Path, metavar="NEW_CASE_DIR",
+                   help="Save one private local synthetic stop case; never overwrite or resume.")
     args=p.parse_args()
     os.umask(0o077)
-    return operate(args.build,args.build_pin,args.dotnet,args.host_pin,args.runtime_pin)
+    return operate(args.build,args.build_pin,args.dotnet,args.host_pin,args.runtime_pin,args.record)
 
 
 if __name__=="__main__":
