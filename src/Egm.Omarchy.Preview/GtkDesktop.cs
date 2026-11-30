@@ -465,7 +465,8 @@ internal static partial class GtkDesktop
                 var tone=strategies.Tone(strategyPlay.Index,row);
                 string tag=tone=="fault"?"Quote fault":tone=="veto"?"Native veto":"Normal";
                 SetStrategyStatus(w.Status,$"{tag} · {row.Status}{age}. {row.StatusReason}",tone);
-                gtk_label_set_text(w.Facts,$"Held {row.HeldUnits} · Working leaves {row.WorkingLeaves} · Paper P&L unavailable");
+                string pnl=strategies.HasEconomics?row.PaperPnl:"Paper P&L unavailable";
+                gtk_label_set_text(w.Facts,$"Held {row.HeldUnits} · Working leaves {row.WorkingLeaves} · {pnl}");
                 for(int i=0;i<w.Nodes.Length;i++)
                 {
                     var node=row.Nodes[i];

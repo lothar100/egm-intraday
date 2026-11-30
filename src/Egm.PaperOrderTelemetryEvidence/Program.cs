@@ -2,9 +2,9 @@ using System.Text.Json;
 using Egm.Replay;
 using Egm.Snapshot;
 
-if (args is ["capture-synthetic-strategy-timeline"])
+if (args is ["capture-synthetic-strategy-timeline" or "capture-synthetic-strategy-economics"])
 {
-    try { using var sink = Console.OpenStandardOutput(); StrategyTimeline.Write(sink); return 0; }
+    try { using var sink = Console.OpenStandardOutput(); StrategyTimeline.Write(sink,args[0]=="capture-synthetic-strategy-economics"); return 0; }
     catch (Exception e) when (e is InvalidDataException or JsonException or IOException or ArgumentException or OverflowException)
     { Console.Error.WriteLine("Synthetic strategy timeline could not verify complete native receipts."); return 1; }
 }

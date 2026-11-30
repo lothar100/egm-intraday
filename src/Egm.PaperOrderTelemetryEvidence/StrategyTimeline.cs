@@ -70,7 +70,7 @@ internal static class StrategyTimeline
         if(!yes) throw new InvalidDataException("Same-run strategy timeline did not match native causal receipts.");
     }
 
-    internal static void Write(Stream output)
+    internal static void Write(Stream output,bool captureEconomics=false)
     {
         var quotes=Enumerable.Range(0,Count).Select(i=>JsonSerializer.Serialize(Quote(i),QuoteReplayReader.Json)).ToArray();
         string quotePin=PinnedSyntheticInput.Hash(Encoding.UTF8.GetBytes(string.Join('\n',quotes)+'\n'));
@@ -82,6 +82,7 @@ internal static class StrategyTimeline
         var held=Strategies.ToDictionary(s=>s.Key,_=>0,StringComparer.Ordinal);
         var ids=new HashSet<string>(StringComparer.Ordinal);
         var cuts=new List<Cut>();
+        var economics=captureEconomics?new StrategyEconomics(Strategies.Select(s=>s.Key)):null;
         string? activeFault=null;
         long? faultSince=null;
         int applied=0;
@@ -150,6 +151,7 @@ internal static class StrategyTimeline
                             Require(a.Type=="fill" && ownerOrders[a.OrderId]==strategy.Key && fill.Id==a.Id && fill.OrderId==a.OrderId &&
                                 fill.Units==a.Units && fill.Price==(fill.Side=="buy"?q.Quote.Ask:q.Quote.Bid));
                             held[strategy.Key]+=fill.Side=="buy"?fill.Units:-fill.Units;
+                            economics?.Fill(strategy.Key,fill);
                             stages.Add(new("fill","accepted","nativeExecutionCallback"));
                         }
                         evidence=new(applied,strategy.Key,a.Id,a.OrderId,a.Type,receipt.Outcome,receipt.Reason,admission,receipt.UnitCap,writer.Fill);
@@ -167,7 +169,9 @@ internal static class StrategyTimeline
                 var w=nativeWorking is { } open && ownerOrders[open.OrderId]==s.Key?open:null;
                 return new OwnerState(s.Key,held[s.Key],w?.OrderId,w?.Outstanding??0);
             }).ToArray();
-            cuts.Add(new(i,clock,PinnedSyntheticInput.Hash(Encoding.UTF8.GetBytes(quotes[i])),q.Result,
+            var linePin=PinnedSyntheticInput.Hash(Encoding.UTF8.GetBytes(quotes[i]));
+            economics?.FinishCut(i,clock,linePin,q,held);
+            cuts.Add(new(i,clock,linePin,q.Result,
                 activeFault is null?"healthy":"quoteInterrupted",activeFault,faultSince,change,cycles.ToArray(),owners,false));
         }
         Require(cuts.Count==Count && applied==Plan.Length && activeFault is null);
@@ -177,6 +181,9 @@ internal static class StrategyTimeline
         var raw=JsonSerializer.SerializeToUtf8Bytes(new{schemaVersion=1,kind="sealedSyntheticStrategyTimeline",syntheticOnly=true,
             runId=run,quoteSha256=quotePin,planSha256=planPin,originUtc=Origin,stepMs=StepMs,instrument=Symbol,
             nativeTerminal=true,strategies=Strategies,cuts},QuoteReplayReader.Json);
-        Require(raw.Length<1<<17);output.Write(raw);output.WriteByte((byte)'\n');
+        Require(raw.Length<1<<17);
+        byte[]? second=economics?.Complete(run,quotePin,planPin,Symbol,PinnedSyntheticInput.Hash([..raw,(byte)'\n']));
+        output.Write(raw);output.WriteByte((byte)'\n');
+        if(second is not null) { output.Write(second);output.WriteByte((byte)'\n'); }
     }
 }

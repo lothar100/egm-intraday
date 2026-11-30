@@ -31,7 +31,8 @@ internal static class StrategyTimelineProjection
 
     internal static bool IsMode(string? mode) =>
         mode is "--native-strategies-timeline-plan" or "--native-strategy-timeline-detail" or "--gtk-strategies-timeline"
-          or "--gtk-strategies-timeline-with-notifications" or "--native-strategies-notifications-summary";
+          or "--gtk-strategies-timeline-with-notifications" or "--native-strategies-notifications-summary"
+          or "--gtk-strategies-timeline-with-economics" or "--native-strategies-economics";
 
     private static void Need(bool yes)
     {
@@ -159,12 +160,19 @@ internal static class StrategyTimelineProjection
 
     internal static int Run(string[] args)
     {
-        if(args[0] is "--gtk-strategies-timeline" or "--gtk-strategies-timeline-with-notifications" or "--native-strategies-notifications-summary")
+        if(args[0] is "--gtk-strategies-timeline" or "--gtk-strategies-timeline-with-notifications" or "--native-strategies-notifications-summary"
+            or "--gtk-strategies-timeline-with-economics" or "--native-strategies-economics")
         {
-            if(args.Length!=2) return 2;
+            bool economics=args[0] is "--gtk-strategies-timeline-with-economics" or "--native-strategies-economics";
+            if(args.Length!=(economics?3:2)) return 2;
             try
             {
-                var scene=Gui.Capture(args[1]);
+                var scene=economics?Gui.CaptureWithEconomics(args[1],args[2]):Gui.Capture(args[1]);
+                if(args[0]=="--native-strategies-economics")
+                {
+                    global::Preview.Emit(scene.EconomicsSummary(),Console.OpenStandardOutput());
+                    return 0;
+                }
                 if(args[0]=="--native-strategies-notifications-summary")
                 {
                     var notices=scene.Notifications();
@@ -174,7 +182,7 @@ internal static class StrategyTimelineProjection
                         diskPersistence=false,externalNotifications=false },Console.OpenStandardOutput());
                     return 0;
                 }
-                return GtkDesktop.RunStrategies(scene,args[0]=="--gtk-strategies-timeline-with-notifications");
+                return GtkDesktop.RunStrategies(scene,economics || args[0]=="--gtk-strategies-timeline-with-notifications");
             }
             catch(Exception failure) when(failure is IOException or InvalidDataException or UnauthorizedAccessException or
                 JsonException or InvalidOperationException or ArgumentException or OverflowException or
@@ -224,11 +232,33 @@ internal static class StrategyTimelineProjection
     internal sealed class Gui
     {
         private readonly Document doc;
-        private Gui(Document doc) => this.doc=doc;
-        internal static Gui Capture(string path)=>new(Open(path));
+        private readonly StrategyEconomicsProjection? finance;
+        private Gui(Document doc,StrategyEconomicsProjection? finance) {this.doc=doc;this.finance=finance;}
+        internal static Gui Capture(string path)=>new(Open(path),null);
+        internal static Gui CaptureWithEconomics(string path,string economics)
+        {
+            var doc=Open(path);
+            return new(doc,StrategyEconomicsProjection.Open(economics,doc.RunId,doc.QuoteSha256,
+                doc.PlanSha256,doc.OriginUtc,doc.Cuts.Select(c=>new StrategyEconomicsProjection.BoundCut(c.Index,c.CutMs,
+                   c.QuoteSha256,c.QuoteResult,c.Owners.Select(b=>(b.Key,b.HeldUnits)).ToArray())).ToArray()));
+        }
+        internal object EconomicsSummary()
+        {
+            var ledger=finance ?? throw new InvalidOperationException();
+            var end=ledger.At(Last);
+            return new {schemaVersion=1,kind="syntheticStrategiesEconomicsVerified",syntheticOnly=true,doc.RunId,
+                timelineSha256=EvidenceSha,economicsSha256=StrategyEconomicsProjection.EvidenceSha,
+                currency="syntheticQuoteUnits",cuts=Last+1,terminalRealizedCents=end.Owners.Sum(o=>o.RealizedNetCents),
+                terminalFeesCents=end.Owners.Sum(o=>o.PaidFeesCents),owners=end.Owners.Select(o=>new {o.Key,o.RealizedNetCents})};
+        }
+        internal bool HasEconomics=>finance is not null;
         internal int Last=>doc.Cuts.Length-1;
         internal long StepMs=>doc.StepMs;
-        internal StrategyRow[] Rows(int index)=>doc.Strategies.Select(s=>Row(s,doc.Cuts[index])).ToArray();
+        internal StrategyRow[] Rows(int index)=>doc.Strategies.Select(s=>
+        {
+            var row=Row(s,doc.Cuts[index]);
+            return finance is null?row:row with {PaperPnl=finance.For(s.Key,index).Label};
+        }).ToArray();
         internal bool IsKey(string key)=>doc.Strategies.Any(s=>s.Key==key);
         internal StrategyNotifications Notifications()
         {
@@ -271,8 +301,9 @@ internal static class StrategyTimelineProjection
             string progress=$"{playback} · TEST · {elapsed}";
             string recovery=cut.HealthEvent is { Event:"recovery" }
                 ? "\nQuote input recovered on a verified native Ready receipt." : "";
+            string economicsScope=finance is null?"Paper P&L is unavailable.":StrategyEconomicsProjection.Scope;
             var roster=new NativeWindow("strategies","EGM | Strategies | TEST",880,460,
-                $"SYNTHETIC TEST · Strategies\n{progress}{recovery}\n{Scope}\nSelect a row for its separate Detail. Paper P&L is unavailable.",
+                $"SYNTHETIC TEST · Strategies\n{progress}{recovery}\n{Scope}\nSelect a row for its separate Detail. {economicsScope}",
                 MenuLabel:"Strategies");
             if(selected is null) return [roster];
             var s=doc.Strategies.Single(x=>x.Key==selected);
@@ -286,9 +317,10 @@ internal static class StrategyTimelineProjection
             string working=r.WorkingOrderId is null?"none":$"{r.WorkingOrderId} ({r.WorkingLeaves} units remaining)";
             string native=cycle.Native is { } a ? $"Native {a.Type} · {a.Outcome} · {a.Id}":
                 "No native order action at this cut.";
+            string economicsDetail=finance is null?$"Paper P&L: {r.PaperPnl}":finance.Detail(s.Key,index);
             string body=$"{brief}{age}\n\nSelected run: {doc.RunId}\nSelected strategy: {r.Name} ({r.Symbol})\n" +
                 $"Cycle: {cycle.Id}\n{ClockScope}\n\n{stages}\n\n{native}\n" +
-                $"Held units: {r.HeldUnits}\nWorking order: {working}\nPaper P&L: {r.PaperPnl}\nNo Jev probabilities in this fixture.";
+                $"Held units: {r.HeldUnits}\nWorking order: {working}\n{economicsDetail}\nNo Jev probabilities in this fixture.";
             RecordedNativeRule? rule=cycle.Native?.UnitCap is { } cap
                 ? new("Native unit cap",cap.Passed?"Pass":"Block","Exact native check",cap.Passed?100:0)
                 : null;

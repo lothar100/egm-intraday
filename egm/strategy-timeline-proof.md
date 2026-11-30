@@ -63,7 +63,7 @@ warning. A blocked age uses recorded fixture time, not your desktop
 clock or a heartbeat.
 The fixed timeline labels mark only actual recorded stages, and the
 Detail shows the actual native cap bar exactly where it was evaluated.
-P&L and Jev percentages remain unavailable.
+P&L is unavailable in this original profile. No Strategies profile displays Jev percentages.
 
 **Notifications** shows the unread count for the chosen cut. Only accepted
 native simulated fills (with their actual strategy) and verified quote
@@ -94,7 +94,7 @@ stored on disk, and this does not send desktop, browser, or chat alerts.
   seconds old, not five seconds of cloud downtime. A Ready native
   snapshot at cut 6 records one recovery linked to that fault. A
   separate later stale-quote episode is independently recorded.
-- P&L is explicitly unavailable: this sealed scene does not bind
+- In the original profiles, P&L is explicitly unavailable: the original sealed scene does not bind
   per-owner cost basis, fees or valid marked values. No assumed
   realized or unrealized zero is entered. The report does know the
   owner-held units, working leaves and terminal flat/closed state.
@@ -107,3 +107,52 @@ separate GIO entry through real native preflight without a compositor.
 This is not visual acceptance on your Omarchy desktop. Older Hour,
 Symbol Explorer and portable releases retain their own launch routes
 and proof scopes.
+
+
+## Optional Strategies P&L TEST menu
+
+The same 75-second TEST playback can additionally show owner-bound paper
+P&L. The **Strategies** roster shows total, realized and unrealized for
+each owner at the current cut; explicit row selection opens Detail with
+actual booked basis, modeled paid fees, and the source of the current mark
+(or why none was used). The Bell is still local and unchanged. This is a
+separate entry and does not replace **EGM Strategies TEST**.
+
+From a checkout with this profile and a freshly completed trusted
+`bash tests/run_offline.sh` build, save its distinct digest in a new
+file **outside** the evidence directory. As above, use absolute paths for
+`checkout`, `evidence`, `dotnet_root` and `pnl_pin`:
+
+```sh
+(umask 077; set -o noclobber; sha256sum "$evidence/strategies-pnl-build.sha256" | cut -d' ' -f1 > "$pnl_pin")
+python3 -I -B "$checkout/ops/omarchy_paper_launcher.py" install --strategies-pnl \
+  --checkout "$checkout" --evidence "$evidence" --saved-pin "$pnl_pin" --dotnet "$dotnet_root"
+```
+
+Open **EGM Strategies P&L TEST** from your native Wayland app menu. For a
+headless preflight, leave off `--gtk` in the direct entry:
+
+```sh
+python3 -B "$checkout/ops/omarchy_paper_hour.py" "$evidence" "$(cat "$pnl_pin")" --strategies-pnl
+```
+
+All values are **fictional quote units**, not USD, real returns or
+account balances. Only accepted, owner-bound native fills change
+holdings, booked fees or realized P&L. A current native Ready bid can
+change unrealized and total P&L even when there is no new fill. Each
+executed unit incurs a modeled 0.01-unit fee on either side. Realized
+values match chronological acquired lots and include the fees already
+booked on their buys and sale. Unrealized value uses only the current
+native Ready bid, less remaining booked acquisition basis;
+it does not assume a future sale or exit fee. If native quote readiness
+fails with an open position, total and unrealized are unavailable, not
+zero. A flat owner has no open value to mark, so unrealized is 0.00 and
+the total remains the realized result even at a stale quote.
+
+The P&L transcript is independently pinned alongside the older
+timeline, Bell, full offline suite and exact launcher binaries. Before
+opening GTK it reruns a short native producer through EOF: the first
+record is the exact existing timeline, and the second adds the marks and
+owner accounting from that same native invocation. Controlled GTK
+callbacks and actual GIO preflight do not establish real Omarchy visuals,
+provider data, automated forecasts or a live trading process.
