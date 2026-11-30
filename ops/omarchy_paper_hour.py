@@ -10,7 +10,7 @@ sys.dont_write_bytecode = True
 from omarchy_paced_stream import (Cancelled, cancellation, emit, hex_pin, owned_child,
                                   read_bounded, sha256)
 from omarchy_paper_launcher import EXPLORER_MANIFEST as SYMBOL_MANIFEST, EXPLORER_REPORT as SYMBOL_REPORT, require_transcript
-from omarchy_paper_launcher import (NOTIFICATIONS_LEAF, NOTIFICATIONS_REPORT, PNL_LEAF, PNL_LIMIT, PNL_MANIFEST, PNL_REPORT, STRATEGIES_MANIFEST, STRATEGIES_REPORT,
+from omarchy_paper_launcher import (HOUR_OWNERS_REPORT, NOTIFICATIONS_LEAF, NOTIFICATIONS_REPORT, PNL_LEAF, PNL_LIMIT, PNL_MANIFEST, PNL_REPORT, STRATEGIES_MANIFEST, STRATEGIES_REPORT,
                                     selected_strategies_build)
 import symbol_explorer_favorites as favorites
 
@@ -29,10 +29,17 @@ SYMBOL_LEAF="reports/symbol-explorer.json"
 STRATEGIES_LEAF="reports/strategy-timeline.json"
 REPORT="0f8d06a5bfc265b6ed94bb31b4b090bb920b154418011406018f0be87f0be7c0"
 LIMIT=512<<10
+OWNERS_MANIFEST="paper-hour-owners-build.sha256"
+OWNERS_LEAF="reports/paper-hour-owners.jsonl"
+OWNERS_LIMIT=128<<10
+OWNERS_COMPANION="4798aae6195cc6ff0074ecbecf9a65eafdbc48a19cba084e79ce0152e7dc3fb2"
 
 
-def stage(evidence,pin,work,*,symbols=False,strategies=False,pnl=False):
-    if pnl:
+def stage(evidence,pin,work,*,symbols=False,strategies=False,pnl=False,owners=False):
+    if owners:
+        raw=read_bounded(evidence/OWNERS_MANIFEST,4096)
+        notifications=False
+    elif pnl:
         raw=read_bounded(evidence/PNL_MANIFEST,4096)
         notifications=True
     elif strategies:
@@ -40,10 +47,11 @@ def stage(evidence,pin,work,*,symbols=False,strategies=False,pnl=False):
     else:
         raw=read_bounded(evidence/(SYMBOL_MANIFEST if symbols else MANIFEST),4096)
         notifications=False
-    trace=require_transcript(CHECKOUT,evidence,hour=True,symbols=symbols,strategies=strategies,notifications=notifications,pnl=pnl)
+    trace=require_transcript(CHECKOUT,evidence,hour=True,symbols=symbols,strategies=strategies,notifications=notifications,pnl=pnl,owners=owners)
     if not hex_pin(pin) or sha256(raw)!=pin:
         raise ValueError("Expected the independent hour manifest pin from a completed offline build.")
     expected=[(group,name,n) for group,files in FILES.items() for name,n in files.items()]
+    if owners: expected.extend([("reports","paper-hour-owners.jsonl",LIMIT+OWNERS_LIMIT),("","suites.log",512<<10)])
     if symbols: expected.extend([("reports","symbol-explorer.json",2048),("","suites.log",512<<10)])
     if strategies or pnl:
         expected.append(("reports","strategy-timeline.json",1<<17))
@@ -59,9 +67,9 @@ def stage(evidence,pin,work,*,symbols=False,strategies=False,pnl=False):
         data=read_bounded(evidence/relative,ceiling)
         if sha256(data)!=digest:
             raise ValueError("Staged app bytes do not match the hour build.")
-        if relative in (SYMBOL_LEAF,STRATEGIES_LEAF,NOTIFICATIONS_LEAF,PNL_LEAF,"suites.log"):
+        if relative in (SYMBOL_LEAF,STRATEGIES_LEAF,NOTIFICATIONS_LEAF,PNL_LEAF,OWNERS_LEAF,"suites.log"):
             referenced={SYMBOL_LEAF:SYMBOL_REPORT,STRATEGIES_LEAF:STRATEGIES_REPORT,NOTIFICATIONS_LEAF:NOTIFICATIONS_REPORT,PNL_LEAF:PNL_REPORT,
-                        "suites.log":trace}[relative]
+                        OWNERS_LEAF:HOUR_OWNERS_REPORT,"suites.log":trace}[relative]
             if digest!=referenced:
                 raise ValueError("Expected the exact completed report and offline transcript.")
             seen.add(relative)
@@ -73,14 +81,17 @@ def stage(evidence,pin,work,*,symbols=False,strategies=False,pnl=False):
     return appdirs[NATIVE]/"Egm.PaperOrderTelemetryEvidence.dll",appdirs[VIEW]/"Egm.Omarchy.Preview.dll",notifications
 
 
-def launch(evidence,pin,gtk,*,symbols=False,strategies=False,pnl=False):
+def launch(evidence,pin,gtk,*,symbols=False,strategies=False,pnl=False,owners=False):
+    if gtk and owners:
+        print("The Hour owner evidence path is headless only.",file=sys.stderr)
+        return 2
     scrub=("DOTNET_","COREHOST_","CORECLR_","COMPLUS_","COR_")
     env={k:v for k,v in os.environ.items() if not k.upper().startswith(scrub)}
     env.update(TZ="UTC",LC_ALL="C",DOTNET_EnableDiagnostics="0",DOTNET_CLI_TELEMETRY_OPTOUT="1")
     try:
         with cancellation() as check, tempfile.TemporaryDirectory(prefix="egm-hour-") as dir:
             work=Path(dir)
-            native,preview,notifications=stage(evidence.resolve(strict=True),pin,work,symbols=symbols,strategies=strategies,pnl=pnl)
+            native,preview,notifications=stage(evidence.resolve(strict=True),pin,work,symbols=symbols,strategies=strategies,pnl=pnl,owners=owners)
             def acquire(command,digest,limit,path):
                 with owned_child(["dotnet",native,command],work,env,check,limit) as capture:
                     capture.wait_until(capture.done,time.monotonic()+15)
@@ -91,7 +102,17 @@ def launch(evidence,pin,gtk,*,symbols=False,strategies=False,pnl=False):
                 return path
             extra=[]
             saved=False
-            if pnl:
+            if owners:
+                bag=acquire("capture-synthetic-paper-hour-owners",HOUR_OWNERS_REPORT,LIMIT+OWNERS_LIMIT,work/"owned-hour.jsonl")
+                hour,proof=bag.read_bytes().splitlines(keepends=True)
+                if not (0<len(hour)<=LIMIT and 0<len(proof)<=OWNERS_LIMIT and
+                        sha256(hour)==REPORT and sha256(proof)==OWNERS_COMPANION):
+                    raise ValueError("Unmatched same-invocation Hour ownership evidence.")
+                artifact=work/"sealed-hour.json";artifact.write_bytes(hour)
+                owner_file=work/"hour-owners.json";owner_file.write_bytes(proof)
+                extra.append(owner_file)
+                mode="--native-paper-hour-owners-summary"
+            elif pnl:
                 capture=acquire("capture-synthetic-strategy-economics",PNL_REPORT,PNL_LIMIT,work/"sealed-pnl.jsonl")
                 timeline,accounting=capture.read_bytes().splitlines(keepends=True)
                 if sha256(timeline)!=STRATEGIES_REPORT or not accounting.endswith(b"\n"):
@@ -110,7 +131,7 @@ def launch(evidence,pin,gtk,*,symbols=False,strategies=False,pnl=False):
             else:
                 artifact=acquire("capture-synthetic-paper-hour",REPORT,LIMIT,work/"sealed-hour.json")
                 mode="--gtk-paper-hour" if gtk else "--native-paper-hour-summary"
-            if symbols and not (strategies or pnl):
+            if symbols and not (strategies or pnl or owners):
                 mode="--gtk-paper-hour-explorer" if gtk else "--native-paper-hour-explorer-summary"
                 extra.append(acquire("capture-synthetic-symbol-explorer",SYMBOL_TAPE,1<<20,work/"sealed-explorer.json"))
                 if gtk:
@@ -150,8 +171,9 @@ def main():
     profile.add_argument("--symbols",action="store_true",help="use separately pinned fictional stock and crypto charts")
     profile.add_argument("--strategies",action="store_true",help="use separately pinned short Strategies rehearsal")
     profile.add_argument("--strategies-pnl",action="store_true",help="use separately pinned synthetic Strategies profit and loss")
+    profile.add_argument("--hour-owners-proof",action="store_true",help="validate separately pinned Hour strategy ownership; headless only")
     a=p.parse_args()
-    return launch(a.evidence,a.hour_build_sha256,a.gtk,symbols=a.symbols,strategies=a.strategies,pnl=a.strategies_pnl)
+    return launch(a.evidence,a.hour_build_sha256,a.gtk,symbols=a.symbols,strategies=a.strategies,pnl=a.strategies_pnl,owners=a.hour_owners_proof)
 
 
 if __name__=="__main__":

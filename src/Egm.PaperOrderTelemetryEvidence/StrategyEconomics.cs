@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Egm.Replay;
 
-// Additional accounting for the short synthetic rehearsal only, never engine or account state.
-internal sealed class StrategyEconomics(IEnumerable<string> ownerKeys)
+// A shared accounting fold for sealed synthetic receipts only, never engine or account state.
+internal sealed class StrategyEconomics(IEnumerable<string> ownerKeys,int expectedCuts=16,int expectedFills=5)
 {
     private const int FeePerUnitEachSide=1;
     private const int Scale=100;
@@ -98,7 +98,7 @@ internal sealed class StrategyEconomics(IEnumerable<string> ownerKeys)
 
     internal byte[] Complete(string run,string quote,string plan,string instrument,string timeline)
     {
-        Need(cuts.Count==16 && seenFills.Count==5 && cuts[^1].Owners.All(o=>o.HeldUnits==0));
+        RequireComplete();
         var raw=JsonSerializer.SerializeToUtf8Bytes(new
         {
             schemaVersion=1, kind="sealedSyntheticStrategyEconomics", syntheticOnly=true, nativeTerminal=true,
@@ -109,6 +109,36 @@ internal sealed class StrategyEconomics(IEnumerable<string> ownerKeys)
         },QuoteReplayReader.Json);
         Need(raw.Length<MaxLength);
         return raw;
+    }
+
+    internal static object FeePolicy => new { amountPerFilledUnitCents=FeePerUnitEachSide,
+        appliesTo="acceptedBuyAndSellFills", hypotheticalExitFee=false };
+
+    internal static string[] CompactOwnerFields =>
+        ["heldUnits","netCashMovementCents","openBasisCents","paidFeesCents","realizedNetCents","unrealizedCents","totalCents"];
+
+    internal void RequireComplete()
+    {
+        Need(expectedCuts>0 && cuts.Count==expectedCuts && seenFills.Count==expectedFills &&
+             cuts[^1].Owners.All(o=>o.HeldUnits==0));
+    }
+
+    internal object?[][] CompactCuts(IReadOnlyList<object?[]?> working,Func<QuoteResult,int> stateIndex)
+    {
+        RequireComplete();Need(working.Count==cuts.Count);
+        return cuts.Select((c,i)=>new object?[]{
+            c.Index,c.QuoteSha256,stateIndex(c.QuoteResult),c.Mark?.BidCents,c.Mark?.AgeMs,working[i],
+            c.Owners.Select(o=>new long?[]{o.HeldUnits,o.NetCashMovementCents,o.OpenBasisCents,o.PaidFeesCents,
+                o.RealizedNetCents,o.UnrealizedCents,o.TotalCents}).ToArray()
+        }).ToArray();
+    }
+
+    internal object?[][] CompactAllocations()
+    {
+        RequireComplete();
+        return cuts.SelectMany(c=>c.Owners.SelectMany(o=>o.ClosedLots.Select(m=>new object?[]{
+            c.Index,o.Key,m.EntryFillId,m.ExitFillId,m.Units,m.NetRealizedCents
+        }))).ToArray();
     }
 
     private static long Cents(decimal price)

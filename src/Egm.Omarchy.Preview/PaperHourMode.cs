@@ -33,7 +33,7 @@ internal sealed class HourPlayback
     }
 }
 
-internal sealed class PaperHourMode
+internal sealed partial class PaperHourMode
 {
     private const string ReportSha = "0f8d06a5bfc265b6ed94bb31b4b090bb920b154418011406018f0be87f0be7c0";
     private const string Scope = "SYNTHETIC PAPER TEST · no live quotes, Jev calls or orders";
@@ -100,7 +100,8 @@ internal sealed class PaperHourMode
     }
 
     internal static bool IsMode(string? mode) => mode is "--gtk-paper-hour" or "--native-paper-hour-summary" or
-        "--gtk-paper-hour-explorer" or "--native-paper-hour-explorer-summary";
+        "--gtk-paper-hour-explorer" or "--native-paper-hour-explorer-summary" or
+        "--native-paper-hour-owners-summary" or "--native-paper-hour-owner-cut";
 
     internal static PaperHourMode Capture(string path)
     {
@@ -114,11 +115,24 @@ internal sealed class PaperHourMode
         string command=args[0];
         bool visibleExplorer=command=="--gtk-paper-hour-explorer";
         bool explorerRequest=visibleExplorer || command=="--native-paper-hour-explorer-summary";
-        if (args.Length!=(visibleExplorer?4:explorerRequest?3:2)) return 2;
+        bool ownerCut=command=="--native-paper-hour-owner-cut";
+        bool ownersRequest=ownerCut || command=="--native-paper-hour-owners-summary";
+        if (args.Length!=(visibleExplorer || ownerCut?4:explorerRequest || ownersRequest?3:2)) return 2;
+        int? cut=null;
+        if(ownerCut)
+        {
+            if(!int.TryParse(args[3],NumberStyles.None,CultureInfo.InvariantCulture,out int index))return 2;
+            cut=index;
+        }
         try
         {
             var mode=Capture(args[1]);
             var sealedReport=mode.report;
+            if(ownersRequest)
+            {
+                global::Preview.Emit(mode.DescribeOwners(args[2],cut),Console.OpenStandardOutput());
+                return 0;
+            }
             if (explorerRequest)
             {
                 var explorer=SymbolExplorer.Capture(args[2],mode.origin,visibleExplorer?args[3]:null);
@@ -144,7 +158,8 @@ internal sealed class PaperHourMode
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or
             InvalidOperationException or ArgumentException or OverflowException or DllNotFoundException or EntryPointNotFoundException)
         {
-            Console.Error.WriteLine(explorerRequest?
+            Console.Error.WriteLine(ownersRequest?
+                "Synthetic Hour owners refused: expected exact matching native EOF evidence." : explorerRequest?
                 "Synthetic symbol Explorer refused: expected exact complete native evidence before GTK." :
                 "Synthetic paper hour refused: expected exact complete native evidence before GTK.");return 1;
         }

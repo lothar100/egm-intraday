@@ -16,9 +16,9 @@ if (args is ["capture-synthetic-symbol-explorer"])
     { Console.Error.WriteLine("Synthetic symbol Explorer could not verify complete quote evidence."); return 1; }
 }
 
-if (args is ["capture-synthetic-paper-hour"])
+if (args is ["capture-synthetic-paper-hour" or "capture-synthetic-paper-hour-owners"])
 {
-    try { using var sink = Console.OpenStandardOutput(); PaperHour.Write(sink); return 0; }
+    try { using var sink = Console.OpenStandardOutput(); PaperHour.Write(sink,args[0]=="capture-synthetic-paper-hour-owners"); return 0; }
     catch (Exception e) when (e is InvalidDataException or JsonException or IOException or ArgumentException or OverflowException)
     { Console.Error.WriteLine("Sealed synthetic paper hour could not verify complete native evidence."); return 1; }
 }

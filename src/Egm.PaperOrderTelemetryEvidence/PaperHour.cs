@@ -36,42 +36,42 @@ internal static class PaperHour
         }
     }
 
-    private static PaperAction[] Actions =>
+    private static HourOwnership.Planned[] Plan =>
     [
-        new(12,"submit","A01","Bcap","buy",9),
-        new(30,"submit","A02","B01","buy",4),
-        new(39,"submit","A03","Bbusy","buy",1),
-        new(48,"fill","F01","B01",null,2),
-        new(55,"requestCancel","A04","B01",null,null),
-        new(62,"fill","F02","B01",null,1),
-        new(72,"confirmCancel","C01","B01",null,null),
-        new(90,"submit","A05","S01","sell",3),
-        new(109,"fill","F03","S01",null,1),
-        new(125,"fill","F04","S01",null,2),
-        new(176,"submit","A06","Bstale","buy",2),
-        new(193,"submit","A07","B02","buy",5),
-        new(210,"fill","F05","B02",null,5),
-        new(230,"submit","A08","Bcap2","buy",2),
-        new(254,"submit","A09","S02","sell",5),
-        new(269,"fill","F06","S02",null,5),
-        new(310,"submit","A10","B03","buy",3),
-        new(327,"requestCancel","A11","B03",null,null),
-        new(340,"confirmCancel","C02","B03",null,null),
-        new(365,"submit","A12","Bhalt","buy",2),
-        new(401,"submit","A13","B04","buy",6),
-        new(420,"fill","F07","B04",null,6),
-        new(441,"submit","A14","S04","sell",6),
-        new(462,"fill","F08","S04",null,4),
-        new(481,"fill","F09","S04",null,2),
-        new(511,"submit","A15","B05","buy",4),
-        new(530,"fill","F10","B05",null,2),
-        new(550,"requestCancel","A16","B05",null,null),
-        new(573,"confirmCancel","C03","B05",null,null),
-        new(610,"submit","A17","S05","sell",2),
-        new(646,"fill","F11","S05",null,2),
-        new(669,"submit","A18","B06","buy",2),
-        new(683,"requestCancel","A19","B06",null,null),
-        new(705,"confirmCancel","C04","B06",null,null),
+        new("momentum",new(12,"submit","A01","Bcap","buy",9)),
+        new("momentum",new(30,"submit","A02","B01","buy",4)),
+        new("range",new(39,"submit","A03","Bbusy","buy",1)),
+        new("momentum",new(48,"fill","F01","B01",null,2)),
+        new("momentum",new(55,"requestCancel","A04","B01",null,null)),
+        new("momentum",new(62,"fill","F02","B01",null,1)),
+        new("momentum",new(72,"confirmCancel","C01","B01",null,null)),
+        new("momentum",new(90,"submit","A05","S01","sell",3)),
+        new("momentum",new(109,"fill","F03","S01",null,1)),
+        new("momentum",new(125,"fill","F04","S01",null,2)),
+        new("range",new(176,"submit","A06","Bstale","buy",2)),
+        new("range",new(193,"submit","A07","B02","buy",5)),
+        new("range",new(210,"fill","F05","B02",null,5)),
+        new("momentum",new(230,"submit","A08","Bcap2","buy",2)),
+        new("range",new(254,"submit","A09","S02","sell",5)),
+        new("range",new(269,"fill","F06","S02",null,5)),
+        new("momentum",new(310,"submit","A10","B03","buy",3)),
+        new("momentum",new(327,"requestCancel","A11","B03",null,null)),
+        new("momentum",new(340,"confirmCancel","C02","B03",null,null)),
+        new("range",new(365,"submit","A12","Bhalt","buy",2)),
+        new("momentum",new(401,"submit","A13","B04","buy",6)),
+        new("momentum",new(420,"fill","F07","B04",null,6)),
+        new("momentum",new(441,"submit","A14","S04","sell",6)),
+        new("momentum",new(462,"fill","F08","S04",null,4)),
+        new("momentum",new(481,"fill","F09","S04",null,2)),
+        new("range",new(511,"submit","A15","B05","buy",4)),
+        new("range",new(530,"fill","F10","B05",null,2)),
+        new("range",new(550,"requestCancel","A16","B05",null,null)),
+        new("range",new(573,"confirmCancel","C03","B05",null,null)),
+        new("range",new(610,"submit","A17","S05","sell",2)),
+        new("range",new(646,"fill","F11","S05",null,2)),
+        new("momentum",new(669,"submit","A18","B06","buy",2)),
+        new("momentum",new(683,"requestCancel","A19","B06",null,null)),
+        new("momentum",new(705,"confirmCancel","C04","B06",null,null)),
     ];
 
     private static QuoteEvent Quote(int i)
@@ -109,11 +109,13 @@ internal static class PaperHour
         return new("authored", stamp, stamp + 500, stamp + 1000, received, [up, down, 1_000_000 - up - down]);
     }
 
-    internal static void Write(Stream output)
+    internal static void Write(Stream output,bool captureOwners=false)
     {
         string[] quotes = Enumerable.Range(0, Last + 1).Select(i => JsonSerializer.Serialize(Quote(i), QuoteReplayReader.Json)).ToArray();
         var quoteBytes = System.Text.Encoding.UTF8.GetBytes(string.Join('\n', quotes) + "\n");
-        var actions = Actions;
+        var ownershipPlan=Plan;
+        var actions=ownershipPlan.Select(p=>p.Action).ToArray();
+        var observer=captureOwners?new HourOwnership(ownershipPlan,Origin,Last+1,Seconds*1000,Cap,Symbol):null;
         var inputs = new PaperScenario(PinnedSyntheticInput.Hash(quoteBytes), quotes, actions);
         var receiver = new Callback();
         var native = new PaperOrderProcessor(receiver, Cap);
@@ -126,16 +128,21 @@ internal static class PaperHour
             while (p < actions.Length && actions[p].Line == q.Line)
             {
                 var a = actions[p];
+                var planned=ownershipPlan[p];
+                var before=observer is null?null:native.ReadControlState();
+                if(before is not null)observer!.Before(planned,before);
                 var r = native.Apply(a, ++p, q);
                 if ((receiver.LastFill is not null) != r.Filled)
                     throw new InvalidDataException("Native fill callback disagrees.");
+                if(before is not null)observer!.After(i,planned,before,r,receiver.LastFill,native.ReadControlState());
                 at.Add(new(p, a.Id, a.OrderId, a.Type, a.Side, a.Units, r.Outcome, r.Reason, r.UnitCap, receiver.LastFill));
             }
             var state = native.ReadControlState();
+            string linePin=PinnedSyntheticInput.Hash(System.Text.Encoding.UTF8.GetBytes(quotes[i]));
+            observer?.FinishCut(i,linePin,q,state);
             cuts[i] = new(i, i * (long)Seconds * 1000, q.Quote.Instrument, q.Quote.Sequence, Regimes[Math.Min(i / 90, 7)],
                 q.EntryDataReady ? q.Quote.Bid : null, q.EntryDataReady ? q.Quote.Ask : null,
-                q.Result, PinnedSyntheticInput.Hash(System.Text.Encoding.UTF8.GetBytes(quotes[i])),
-                state.HeldUnits, state.WorkingOrder, at.ToArray(), Author(q,i,at.Count != 0), false);
+                q.Result, linePin, state.HeldUnits, state.WorkingOrder, at.ToArray(), Author(q,i,at.Count != 0), false);
             i++;
         }
         if (i != Last + 1 || p != actions.Length) throw new InvalidDataException("Hourly source or action missing before EOF.");
@@ -150,6 +157,8 @@ internal static class PaperHour
             nativeActions = p, nativeFills = receiver.FillCount, forecastInfluencedPaper = false, cuts
         }, QuoteReplayReader.Json);
         if (data.Length > 512 * 1024) throw new InvalidDataException("Hour report is too large.");
+        var companion=observer?.Complete(inputs.QuoteSha256,PinnedSyntheticInput.Hash([..data,(byte)'\n']),p,receiver.FillCount);
         output.Write(data);output.WriteByte((byte)'\n');
+        if(companion is not null) {output.Write(companion);output.WriteByte((byte)'\n');}
     }
 }

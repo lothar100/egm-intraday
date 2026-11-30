@@ -32,6 +32,8 @@ PNL_LEAF="reports/strategy-pnl.jsonl"
 PNL_REPORT="8aaf1bfb47417d8b0d525013328990dbfe0c0d98cbfbfee3ba72a643bd7873b6"
 PNL_PASS="Verified Strategies P&L guard: "+PNL_REPORT
 PNL_LIMIT=1<<18
+HOUR_OWNERS_REPORT="be3166094a6ce4935b26f7a5839b8d51b624002ebd57a34dc92646da9cf9f813"
+HOUR_OWNERS_PASS="Verified Hour owner evidence guard: "+HOUR_OWNERS_REPORT
 THIS=Path(__file__).resolve()
 PIN=re.compile(r"[0-9a-f]{64}\n\Z")
 MARKER=re.compile(r"PASS: ([1-9][0-9]{0,2}) synthetic suites; no real-market, brokerage, service or desktop verification\.\n\Z")
@@ -79,7 +81,7 @@ def read(p,limit,private=False,*,dir_fd=None):
     return payload
 
 
-def require_transcript(checkout,evidence,*,hour=False,symbols=False,strategies=False,notifications=False,pnl=False):
+def require_transcript(checkout,evidence,*,hour=False,symbols=False,strategies=False,notifications=False,pnl=False,owners=False):
     complete=MARKER.fullmatch(read(evidence/"PASS",160).decode("ascii"))
     need(complete,"Evidence has no complete offline PASS marker.")
     runner=read(checkout/"tests/run_offline.sh",80<<10).decode("utf-8")
@@ -89,17 +91,20 @@ def require_transcript(checkout,evidence,*,hour=False,symbols=False,strategies=F
     names=transcript.decode("utf-8")
     markers=list(SECTION.finditer(names)); listed=[m[1] for m in markers]
     roster=hashlib.sha256(("\n".join(listed)+"\n").encode("ascii")).hexdigest()
-    old_manual=not (hour or symbols or strategies or pnl) and MANUAL_ROSTERS.get(len(listed))==roster
+    old_manual=not (hour or symbols or strategies or pnl or owners) and MANUAL_ROSTERS.get(len(listed))==roster
     need(expected and expected[-1]=="verify_offline_focus" and len(expected)==len(set(expected)) and
          (listed==expected or old_manual) and int(complete[1])==len(listed) and names[markers[-1].end():].strip()==TERMINAL and
          all(names[m.end():markers[i+1].start() if i+1<len(markers) else len(names)].strip()
              for i,m in enumerate(markers)),"Offline suite transcript is missing, truncated, duplicated, or from another guard.")
-    if symbols or strategies or pnl:
+    if symbols or strategies or pnl or owners:
         i=listed.index("verify_paper_hour")
         section=names[markers[i].end():markers[i+1].start()].strip().splitlines()
         if symbols:
             need(section and section[-1]==EXPLORER_PASS and names.count(EXPLORER_PASS)==1,
                  "This completed offline transcript does not contain the required Symbol Explorer guard.")
+        elif owners:
+            need(section.count(HOUR_OWNERS_PASS)==1 and names.count(HOUR_OWNERS_PASS)==1,
+                 "This completed offline transcript does not contain the required Hour owner evidence guard.")
         else:
             need(section.count(STRATEGIES_PASS)==1 and names.count(STRATEGIES_PASS)==1,
                  "This completed offline transcript does not contain the required Strategies GTK guard.")

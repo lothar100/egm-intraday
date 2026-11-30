@@ -170,6 +170,8 @@ The [paper strategy browser](egm/paper-strategy-browser.md) opens a verified his
 
 The separate [Strategies TEST rehearsal](egm/strategy-timeline-proof.md) has a list-first native roster, optional app-menu entry and local notifications, with explicit row-selected Detail, exact native fill ownership, and observed quote fault/recovery. The optional, separately pinned P&L menu adds per-strategy realized and marked synthetic quote units. It is a short synthetic scene, not a live strategy.
 
+The [native Hour owner companion](egm/paper-hour-owner-proof.md) binds both fictional strategy owners, shared native rule receipts and FIFO economics to the same 721-cut Hour tape. This is separate headless evidence, not a new graphical profile.
+
 The [bounded paper evaluation queue](egm/paper-evaluation-queue.md) plans a local run across multiple sealed cohorts, limits simultaneous cohort processes separately from reserved versions, and verifies the historical results without starting active strategies.
 
 The [sealed synthetic holdout workflow](egm/sealed-strategy-holdout.md) separates development input from one native aggregate-only evaluation in a local private journal. It does not certify a real blind holdout or promote a strategy.
