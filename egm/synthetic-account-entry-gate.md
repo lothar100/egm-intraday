@@ -51,3 +51,6 @@ The guarded offline suite compares application outcomes against separately
 run ordinary native risk, paper fill, and account-continuity modes, and traces
 actual processor call sites to check that refusal and malformed late inputs
 do not dispatch actions.
+
+For a read-only explanation of a captured arm, including a Ready quote
+with an undispatched C4, see the [paper exceptions workbench](paper-exception-review.md).
