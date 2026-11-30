@@ -20,6 +20,7 @@ PINS = ("21a855bd8d0e27b4c355371f298703eeb632b0df55a2200376910570d89210b9",
         "baa6ae8d81de868aca30fc964b46281951b22d63c97bd63aa523bbb980489e6b",
         "90b8706c8487d691f194a3633549957a2fdba91661675b617bdee1e98d6f1a18")
 REFUSAL=b"Synthetic quote and bar entry assay refused: invalid or unavailable fixture evidence.\n"
+REPLAY_PORTABLE_LIMIT=2*1024*1024
 P,B,Q,S=[f.read_bytes() for f in FILES]
 PLAN=json.loads(P)
 BUY=json.loads(S)["actions"][0]
@@ -111,8 +112,31 @@ try {
     return release/"Spy.dll"
 
 
+def require_portable_replay_size(path):
+    # A .NET PE can legitimately vary with CodeView/PDB paths and padding.
+    # Retain the actual portable ceiling, not one build's observed length.
+    size=path.stat().st_size
+    assert 0<size<REPLAY_PORTABLE_LIMIT, f"Replay must be nonempty and below the 2 MiB portable limit: {size}"
+
+
+def check_size_boundary(w):
+    probe=w/"size probe, never loaded"
+    for size,allowed in ((0,False),(REPLAY_PORTABLE_LIMIT-1,True),
+                         (REPLAY_PORTABLE_LIMIT,False),(REPLAY_PORTABLE_LIMIT+1,False)):
+        with probe.open("wb") as handle:handle.truncate(size)
+        try:
+            require_portable_replay_size(probe)
+        except AssertionError:
+            assert not allowed,size
+        else:
+            assert allowed,size
+    probe.unlink()
+
+
 def main(w):
-    assert tuple(sha(f.read_bytes()) for f in FILES)==PINS and REPLAY.stat().st_size==2_095_616
+    assert tuple(sha(f.read_bytes()) for f in FILES)==PINS
+    require_portable_replay_size(REPLAY)
+    check_size_boundary(w)
     for n in (REPLAY.name,"Egm.Snapshot.dll"): assert (APP.parent/n).read_bytes()==(REPLAY.parent/n).read_bytes()
     legacy=w/"ordinary native"
     legacy.mkdir(mode=0o700)
