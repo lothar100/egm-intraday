@@ -104,6 +104,21 @@ internal sealed class SymbolExplorer
     internal int TrackCount => tracks.Length;
     internal Entry[] Catalog => catalog;
 
+    internal sealed record CompanionChart(string Source, string Instrument, string ReceiptSha256,
+        string CurrentQuoteStatus, PaperHourMode.ChartPointEvidence[] ReadyPoints);
+
+    // Identity and bounded Ready observations from the already validated
+    // selected companion. No new plot, receipt, preference read or shared-tape alias.
+    internal CompanionChart DescribeSelectedCompanion(int cut, int left)
+    {
+        Ensure(Selected != TestKey && cut >= left && left >= 0 && cut <= HourPlayback.Last);
+        var t = tracks.Single(track => track.Key == Selected);
+        var ready = t.Cuts[left..(cut + 1)].Where(row => row.Result == "ready")
+            .Select(row => new PaperHourMode.ChartPointEvidence(row.Index, row.Sequence, row.Bid!.Value, row.Ask!.Value))
+            .ToArray();
+        return new(Source, t.Symbol, t.QuoteSha256, t.Cuts[cut].Result, ready);
+    }
+
     internal NativeWindow Project(NativeWindow baseline, HourPlayback play, DateTimeOffset origin, string run)
     {
         if (Selected==TestKey)
