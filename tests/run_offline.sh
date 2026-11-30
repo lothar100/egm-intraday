@@ -346,6 +346,7 @@ for tester in "${suite[@]}"; do
             python3 "tests/$tester.py" "$dest" "$d/paper-hour.json"
             python3 tests/strategy_timeline_guard.py "$dest" "$d/strategy-timeline.json"
             python3 tests/strategies_gtk_guard.py "$dest" "$d/strategy-timeline.json"
+            python3 tests/strategy_notifications_guard.py "$dest" "$d/strategy-timeline.json" "$d/strategy-notifications.json"
             python3 tests/symbol_explorer_guard.py "$dest" "$d/symbol-explorer.json"
             ;;
         verify_offline_focus) python3 "tests/$tester.py" "$dest";;
@@ -361,6 +362,10 @@ done | tee "$dest/suites.log"
     cat -- "$dest/paper-hour-build.sha256"
     (cd -- "$dest" && sha256sum -- reports/strategy-timeline.json suites.log)
 } > "$dest/strategies-timeline-build.sha256"
+{
+    cat -- "$dest/paper-hour-build.sha256"
+    (cd -- "$dest" && sha256sum -- reports/strategy-timeline.json reports/strategy-notifications.json suites.log)
+} > "$dest/strategies-notifications-build.sha256"
 printf 'PASS: %d synthetic suites; no real-market, brokerage, service or desktop verification.\n' "${#suite[@]}" > "$dest/PASS.pending"
 mv -- "$dest/PASS.pending" "$dest/PASS"
 cat -- "$dest/PASS"

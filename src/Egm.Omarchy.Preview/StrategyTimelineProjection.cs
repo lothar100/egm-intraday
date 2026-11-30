@@ -30,7 +30,8 @@ internal static class StrategyTimelineProjection
         NodeView[] Nodes);
 
     internal static bool IsMode(string? mode) =>
-        mode is "--native-strategies-timeline-plan" or "--native-strategy-timeline-detail" or "--gtk-strategies-timeline";
+        mode is "--native-strategies-timeline-plan" or "--native-strategy-timeline-detail" or "--gtk-strategies-timeline"
+          or "--gtk-strategies-timeline-with-notifications" or "--native-strategies-notifications-summary";
 
     private static void Need(bool yes)
     {
@@ -158,10 +159,23 @@ internal static class StrategyTimelineProjection
 
     internal static int Run(string[] args)
     {
-        if(args[0]=="--gtk-strategies-timeline")
+        if(args[0] is "--gtk-strategies-timeline" or "--gtk-strategies-timeline-with-notifications" or "--native-strategies-notifications-summary")
         {
             if(args.Length!=2) return 2;
-            try { return GtkDesktop.RunStrategies(Gui.Capture(args[1])); }
+            try
+            {
+                var scene=Gui.Capture(args[1]);
+                if(args[0]=="--native-strategies-notifications-summary")
+                {
+                    var notices=scene.Notifications();
+                    global::Preview.Emit(new { schemaVersion=1,kind="syntheticStrategyNotificationsVerified",syntheticOnly=true,
+                        counts=Enumerable.Range(0,scene.Last+1).Select(notices.Unread),
+                        sameCutSix=notices.Items(notices.Open(6),6).Where(x=>x.Notice.Cut==6).Select(x=>x.Notice.Kind),
+                        diskPersistence=false,externalNotifications=false },Console.OpenStandardOutput());
+                    return 0;
+                }
+                return GtkDesktop.RunStrategies(scene,args[0]=="--gtk-strategies-timeline-with-notifications");
+            }
             catch(Exception failure) when(failure is IOException or InvalidDataException or UnauthorizedAccessException or
                 JsonException or InvalidOperationException or ArgumentException or OverflowException or
                 DllNotFoundException or EntryPointNotFoundException)
@@ -216,6 +230,32 @@ internal static class StrategyTimelineProjection
         internal long StepMs=>doc.StepMs;
         internal StrategyRow[] Rows(int index)=>doc.Strategies.Select(s=>Row(s,doc.Cuts[index])).ToArray();
         internal bool IsKey(string key)=>doc.Strategies.Any(s=>s.Key==key);
+        internal StrategyNotifications Notifications()
+        {
+            List<StrategyNotifications.Notice> news=[];
+            foreach(var cut in doc.Cuts)
+            {
+                int order=0;
+                string stamp=TimeSpan.FromMilliseconds(cut.CutMs).ToString(@"mm\:ss",CultureInfo.InvariantCulture);
+                if(cut.HealthEvent is { } e)
+                {
+                    string kind=e.Event=="fault"?"quoteFault":"quoteRecovery";
+                    string message=e.Event=="fault"?QuoteReason(cut.QuoteResult):
+                        "Quote input recovered on a verified native Ready receipt.";
+                    Add(kind,e.Id,null,$"{stamp} TEST · {message}");
+                }
+                foreach(var cycle in cut.Cycles)
+                {
+                    if(cycle.Native is not { Outcome:"accepted",Type:"fill",Fill:{ } fill }) continue;
+                    string owner=doc.Strategies.Single(s=>s.Key==cycle.Owner).Name;
+                    string report=FormattableString.Invariant($"{stamp} TEST · {owner}: simulated {fill.Side} fill, {fill.Units} @ {fill.Price:F2}.");
+                    Add("paperFill",fill.Id,cycle.Owner,report);
+                }
+                void Add(string kind,string id,string? owner,string body)=>
+                    news.Add(new($"{doc.RunId}:{kind}:{id}",cut.Index,order++,kind,id,owner,body));
+            }
+            return new(news);
+        }
         internal string Tone(int index,StrategyRow row)
         {
             var cut=doc.Cuts[index];

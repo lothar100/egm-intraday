@@ -25,10 +25,10 @@ clock. These headless entries do not start a timer or open a window.
 ## Open the short Strategies rehearsal on Omarchy
 
 After the trusted offline build has finished, keep the separate
-Strategies manifest digest somewhere outside the evidence directory:
+Strategies-with-notifications manifest digest outside the evidence directory:
 
 ```sh
-(umask 077; set -o noclobber; sha256sum "$evidence/strategies-timeline-build.sha256" | cut -d' ' -f1 > "$strategies_pin")
+(umask 077; set -o noclobber; sha256sum "$evidence/strategies-notifications-build.sha256" | cut -d' ' -f1 > "$strategies_pin")
 python3 -B "$checkout/ops/omarchy_paper_hour.py" "$evidence" "$(cat "$strategies_pin")" --strategies --gtk
 ```
 
@@ -40,9 +40,12 @@ python3 -I -B "$checkout/ops/omarchy_paper_launcher.py" install --strategies \
   --checkout "$checkout" --evidence "$evidence" --saved-pin "$strategies_pin" --dotnet "$dotnet_root"
 ```
 
-The pin binds the native scene, the actual completed graphical guard and
-its whole-suite transcript. A prior Explorer-only build cannot stand
-in for this proof. Use GTK3 in your native Linux Wayland session.
+The pin binds the native scene, the completed graphical and notifications
+guards, and their whole-suite transcript. A prior build cannot supply the
+new notifications proof. If you deliberately keep a previous pin from
+`strategies-timeline-build.sha256`, it still opens the earlier roster
+without a bell. Installation does not overwrite a different existing
+entry or config. Use GTK3 in your native Linux Wayland session.
 
 Only **Strategies** opens initially. Click **Open Momentum Watch
 Detail** or **Open Range Guard Detail** to open their independent Detail
@@ -60,7 +63,18 @@ warning. A blocked age uses recorded fixture time, not your desktop
 clock or a heartbeat.
 The fixed timeline labels mark only actual recorded stages, and the
 Detail shows the actual native cap bar exactly where it was evaluated.
-No invented P&L, Jev percentages, or alert bell is part of this view.
+P&L and Jev percentages remain unavailable.
+
+**Notifications** shows the unread count for the chosen cut. Only accepted
+native simulated fills (with their actual strategy) and verified quote
+fault/recovery events (system-wide, not attributed twice) appear. Open the
+bell for its newest-first snapshot. You can use normal keyboard navigation
+and Enter, with Escape to dismiss. Opening or closing doesn't clear it.
+Use **Refresh notifications** to see events that arrived while the popup
+was open. **Mark all displayed read** acknowledges only the rows on that
+displayed snapshot, not new arrivals. Read state survives restarting the
+same playback and reopening the roster in the same process. It is not
+stored on disk, and this does not send desktop, browser, or chat alerts.
 
 - A row's fixed nodes are **Quote**, **Decision**, **Native admission**,
   **Hard rule**, **Paper order**, and **Fill receipt**. Only observed

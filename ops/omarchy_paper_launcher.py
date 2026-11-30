@@ -22,6 +22,10 @@ STRATEGIES_ID="egm-strategies-test"
 STRATEGIES_MANIFEST="strategies-timeline-build.sha256"
 STRATEGIES_REPORT="b294f397252bf44897f8dae8e214a46f715697d8a7fcf7a5b628e37cbadd2bad"
 STRATEGIES_PASS="Verified Strategies GTK guard: "+STRATEGIES_REPORT
+NOTIFICATIONS_MANIFEST="strategies-notifications-build.sha256"
+NOTIFICATIONS_LEAF="reports/strategy-notifications.json"
+NOTIFICATIONS_REPORT="26c508c8c057da0eeabd95a3f2e954ff980120cef3882e8a58488c28ceb2d778"
+NOTIFICATIONS_PASS="Verified Strategies notifications guard: "+NOTIFICATIONS_REPORT
 THIS=Path(__file__).resolve()
 PIN=re.compile(r"[0-9a-f]{64}\n\Z")
 MARKER=re.compile(r"PASS: ([1-9][0-9]{0,2}) synthetic suites; no real-market, brokerage, service or desktop verification\.\n\Z")
@@ -69,7 +73,7 @@ def read(p,limit,private=False,*,dir_fd=None):
     return payload
 
 
-def require_transcript(checkout,evidence,*,hour=False,symbols=False,strategies=False):
+def require_transcript(checkout,evidence,*,hour=False,symbols=False,strategies=False,notifications=False):
     complete=MARKER.fullmatch(read(evidence/"PASS",160).decode("ascii"))
     need(complete,"Evidence has no complete offline PASS marker.")
     runner=read(checkout/"tests/run_offline.sh",80<<10).decode("utf-8")
@@ -93,22 +97,49 @@ def require_transcript(checkout,evidence,*,hour=False,symbols=False,strategies=F
         else:
             need(section.count(STRATEGIES_PASS)==1 and names.count(STRATEGIES_PASS)==1,
                  "This completed offline transcript does not contain the required Strategies GTK guard.")
+            if notifications:
+                need(section.count(NOTIFICATIONS_PASS)==1 and names.count(NOTIFICATIONS_PASS)==1 and
+                     section.index(NOTIFICATIONS_PASS)>section.index(STRATEGIES_PASS),
+                     "This completed offline transcript does not contain the required Strategies notifications guard.")
     return hashlib.sha256(transcript).hexdigest()
+
+
+def selected_strategies_build(evidence,pin):
+    # A retained original Strategies pin keeps that exact, no-notification
+    # scene even when a newer proof is present. Never silently upgrade it.
+    try:
+        former=read(evidence/STRATEGIES_MANIFEST,4096)
+    except FileNotFoundError:
+        former=None
+    if former is not None and hashlib.sha256(former).hexdigest()==pin:
+        return former,False
+    newer=read(evidence/NOTIFICATIONS_MANIFEST,4096)
+    need(hashlib.sha256(newer).hexdigest()==pin,"The saved pin does not match the Strategies notifications build manifest.")
+    return newer,True
 
 
 def require_tested(checkout,evidence,saved_pin,*,hour=False,symbols=False,strategies=False):
     raw=read(saved_pin,65).decode("ascii")
     need(PIN.fullmatch(raw),"Saved build pin must contain a single lowercase SHA-256 and newline.")
     pin=raw[:-1]
-    trace=require_transcript(checkout,evidence,hour=hour,symbols=symbols,strategies=strategies)
-    filename=STRATEGIES_MANIFEST if strategies else EXPLORER_MANIFEST if symbols else "paper-hour-build.sha256" if hour else "demo-build.sha256"
-    manifest=read(evidence/filename,4096)
+    notifications=False
+    if strategies:
+        manifest,notifications=selected_strategies_build(evidence,pin)
+    else:
+        filename=EXPLORER_MANIFEST if symbols else "paper-hour-build.sha256" if hour else "demo-build.sha256"
+        manifest=read(evidence/filename,4096)
+    trace=require_transcript(checkout,evidence,hour=hour,symbols=symbols,strategies=strategies,notifications=notifications)
     need(hashlib.sha256(manifest).hexdigest()==pin,
          "The independently saved build pin does not match the offline build manifest.")
     if symbols or strategies:
         expected,leaf,limit=(STRATEGIES_REPORT,"reports/strategy-timeline.json",1<<17) if strategies else (
             EXPLORER_REPORT,"reports/symbol-explorer.json",2048)
-        suffix=f"{expected}  {leaf}\n{trace}  suites.log\n".encode("ascii")
+        suffix=f"{expected}  {leaf}\n"
+        if notifications:
+            need(hashlib.sha256(read(evidence/NOTIFICATIONS_LEAF,2048)).hexdigest()==NOTIFICATIONS_REPORT,
+                 "The saved manifest does not bind the verified notifications report.")
+            suffix+=f"{NOTIFICATIONS_REPORT}  {NOTIFICATIONS_LEAF}\n"
+        suffix=(suffix+f"{trace}  suites.log\n").encode("ascii")
         need(manifest.endswith(suffix) and hashlib.sha256(read(evidence/leaf,limit)).hexdigest()==expected,
              "The saved manifest does not bind the verified report and complete offline transcript.")
     return pin

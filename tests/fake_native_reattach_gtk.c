@@ -21,6 +21,12 @@ struct search_widget {
     char kind, text[512];
     callback on_click, on_change;
     int shown, no_show, limit;
+#ifdef NOTIFICATIONS_GTK
+    void *parent, *content;
+    callback closed;
+    void *closed_data;
+    int modal;
+#endif
 };
 #endif
 #ifdef EXPLORER_HISTORY
@@ -47,7 +53,7 @@ struct window {
     int open;
     struct menu menu[10];
 #if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
-    struct search_widget browser[32];
+    struct search_widget browser[48];
     unsigned browser_count;
 #endif
 #ifdef EXPLORER_HISTORY
@@ -76,6 +82,9 @@ static unsigned window_count, level;
 static uintptr_t widget_id;
 static tick_cb timer;
 static void *timer_context;
+#ifdef NOTIFICATIONS_GTK
+static void *keyboard_focus;
+#endif
 
 static void *make(void) { return (void *)++widget_id; }
 static void text(char *out, size_t size, const char *in)
@@ -124,6 +133,39 @@ void gtk_entry_set_max_length(void *w,int limit)
 void *gtk_button_new_with_label(const char *cap){return browser_new('B',cap)->id;}
 void gtk_button_set_label(void *w,const char *cap)
 {struct search_widget *s=browser_item(w);if(!s||s->kind!='B')abort();text(s->text,sizeof s->text,cap);}
+#ifdef NOTIFICATIONS_GTK
+static int effectively_shown(struct search_widget *s)
+{
+    for(unsigned parents=0;s && parents<6;++parents){
+        if(!s->shown)return 0;
+        s=s->parent?browser_item(s->parent):NULL;
+    }
+    if(s)abort();
+    return 1;
+}
+void *gtk_popover_new(void *anchor)
+{
+    struct search_widget *s=browser_item(anchor);
+    if(!s||s->kind!='B'||!strstr(s->text,"Notifications"))abort();
+    return browser_new('P',"")->id;
+}
+void gtk_popover_set_modal(void *w,int modal)
+{struct search_widget *s=browser_item(w);if(!s||s->kind!='P'||modal!=1)abort();s->modal=modal;}
+void gtk_popover_popup(void *w)
+{struct search_widget *s=browser_item(w);if(!s||s->kind!='P'||!s->content||!s->modal||!s->closed)abort();s->shown=1;}
+void gtk_popover_popdown(void *w)
+{
+    struct search_widget *s=browser_item(w);
+    if(!s||s->kind!='P'||!s->shown||!s->closed)abort();
+    s->shown=0;keyboard_focus=NULL;s->closed(s->id,s->closed_data);
+}
+void gtk_widget_grab_focus(void *w)
+{
+    struct search_widget *s=browser_item(w);
+    if(!s||s->kind!='B'||!effectively_shown(s))abort();
+    keyboard_focus=w;
+}
+#endif
 #endif
 #if !defined(PACED_STREAM_DEMO) && !defined(PACED_EXPLORER) && !defined(REVIEW_LAUNCHER)
 static void hex(const char *str)
@@ -190,7 +232,14 @@ void gtk_box_pack_start(void *b, void *c, int a, int f, unsigned p)
 #endif
 #if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
     struct search_widget *s=browser_item(b);
-    if(s){if(s->kind!='X'||!browser_item(c))abort();return;}
+    if(s){
+        struct search_widget *child=browser_item(c);
+        if(s->kind!='X'||!child)abort();
+#ifdef NOTIFICATIONS_GTK
+        child->parent=b;
+#endif
+        return;
+    }
 #endif
 #ifdef STREAM_ADVISORY
     struct box *box = &building->layout;
@@ -207,6 +256,14 @@ void gtk_box_pack_start(void *b, void *c, int a, int f, unsigned p)
 }
 void gtk_container_add(void *b, void *c)
 {
+#ifdef NOTIFICATIONS_GTK
+    struct search_widget *popup=browser_item(b);
+    if(popup){
+        struct search_widget *child=browser_item(c);
+        if(popup->kind!='P'||!child||child->kind!='X'||popup->content)abort();
+        child->parent=b;popup->content=c;return;
+    }
+#endif
 #ifdef STREAM_ADVISORY
     if (b == building->widget && !building->window_child) building->window_child = c;
     else if (b == building->scroller && !building->viewport_child) building->viewport_child = c;
@@ -393,6 +450,19 @@ void gtk_menu_item_set_submenu(void *a, void *b) { (void)a; (void)b; }
 void gtk_menu_shell_append(void *a, void *b) { (void)a; (void)b; }
 void gtk_widget_show_all(void *w)
 {
+#ifdef NOTIFICATIONS_GTK
+    struct search_widget *root=browser_item(w);
+    if(root){
+        if(root->kind!='X')abort();
+        root->shown=1;
+        for(unsigned i=0;i<window_count;++i)
+            for(unsigned j=0;j<windows[i].browser_count;++j){
+                struct search_widget *s=&windows[i].browser[j];
+                if(s->parent==w)s->shown=!s->no_show;
+            }
+        return;
+    }
+#endif
     struct window *x=lookup(w);
     if (!x->open) abort();
 #if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
@@ -639,6 +709,12 @@ unsigned long g_signal_connect_data(void *w, const char *name, callback cb, void
     }
 #if defined(SYMBOL_EXPLORER) || defined(STRATEGIES_GTK)
     struct search_widget *s=browser_item(w);
+#ifdef NOTIFICATIONS_GTK
+    if(s&&s->kind=='P'&&!strcmp(name,"closed")){
+        if(s->closed)abort();
+        s->closed=cb;s->closed_data=data;return 1;
+    }
+#endif
     if(s && s->kind=='E' && !strcmp(name,"changed")){
         if(s->on_change)abort();
         s->on_change=cb;s->on_change_data=data;return 1;
@@ -934,6 +1010,19 @@ void gtk_main(void)
         if(s->kind=='B'&&strstr(s->text,"Range Guard"))second=s;
     }
     if(!first||!second||!first->on_click||!second->on_click)abort();
+#ifdef NOTIFICATIONS_GTK
+    struct search_widget *bell=NULL,*popover=NULL;
+    for(unsigned n=0;n<row->browser_count;++n){
+        struct search_widget *s=&row->browser[n];
+        if(s->kind=='B'&&strstr(s->text,"Notifications (0 unread)"))bell=s;
+        if(s->kind=='P')popover=s;
+    }
+    if(!bell||!popover||!bell->on_click||popover->shown)abort();
+    gtk_widget_grab_focus(bell->id);
+    bell->on_click(bell->id,bell->on_click_data);
+    if(!popover->shown||!keyboard_focus)abort();
+    gtk_popover_popdown(popover->id);
+#endif
     first->on_click(first->id,first->on_click_data);
     if(window_count!=2||!strstr(windows[1].title,"Strategy Detail")||!strstr(windows[1].body,"Momentum Watch"))abort();
     second->on_click(second->id,second->on_click_data);
@@ -1042,8 +1131,12 @@ void gtk_main(void)
             struct window *x=&windows[id];if(!x->open)abort();
             for(unsigned j=0;j<x->browser_count;++j){
                 struct search_widget *s=&x->browser[j];
-                if(s->kind=='X')continue;
+                if(s->kind=='X'||s->kind=='P')continue;
+#ifdef NOTIFICATIONS_GTK
+                printf("browser:%u:%c:%d:",j,s->kind,effectively_shown(s));
+#else
                 printf("browser:%u:%c:%d:",j,s->kind,s->shown);
+#endif
                 hex(s->text);putchar('\n');
             }
         } else if (sscanf(command,"query %u %n",&id,&offset)==1 && offset>0 && id<window_count) {
@@ -1062,8 +1155,31 @@ void gtk_main(void)
             struct window *x=&windows[id];
             if(!x->open||sscanf(command+offset,"%u",&pos)!=1||pos>=x->browser_count)abort();
             struct search_widget *s=&x->browser[pos];
-            if(!s->shown||!s->on_click)abort();
+            if(!s->on_click)abort();
+#ifdef NOTIFICATIONS_GTK
+            if(!effectively_shown(s))abort();
+#else
+            if(!s->shown)abort();
+#endif
             s->on_click(s->id,s->on_click_data);
+#ifdef NOTIFICATIONS_GTK
+        } else if (sscanf(command,"focus %u %n",&id,&offset)==1 && offset>0 && id<window_count) {
+            unsigned pos;struct window *x=&windows[id];
+            if(!x->open||sscanf(command+offset,"%u",&pos)!=1||pos>=x->browser_count)abort();
+            gtk_widget_grab_focus(x->browser[pos].id);
+        } else if (!strcmp(command,"key Return")) {
+            struct search_widget *s=browser_item(keyboard_focus);
+            if(!s||!effectively_shown(s)||!s->on_click)abort();
+            s->on_click(s->id,s->on_click_data);
+        } else if (sscanf(command,"escape %u",&id)==1 && id<window_count) {
+            struct window *x=&windows[id];int closed=0;
+            if(!x->open)abort();
+            for(unsigned j=0;j<x->browser_count;++j){
+                struct search_widget *s=&x->browser[j];
+                if(s->kind=='P'&&s->shown){gtk_popover_popdown(s->id);++closed;}
+            }
+            if(closed!=1)abort();
+#endif
 #endif
         } else if (!strcmp(command, "dump")) {
             for (unsigned i = 0; i < window_count; i++) {

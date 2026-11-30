@@ -117,7 +117,8 @@ with tempfile.TemporaryDirectory(prefix="hour-offline-") as tmp:
         assert "00:00:00" in g.dump()[4][4]
         for i in (0,1,3):assert not g.call(f"close {i}")
         assert g.call("close 4")==["quit"]
-        assert p.wait(timeout=6)==0 and p.stdout.read()==b"timer-remove:23\n" and not p.stderr.read()
+        # The Driver may have read the final source removal alongside done.
+        assert p.wait(timeout=6)==0 and g.pending+p.stdout.read()==b"timer-remove:23\n" and not p.stderr.read()
     # Exercise the actual bounded hour launcher and its separate pin roster.
     sys.path.insert(0,str(ROOT/"ops"))
     import omarchy_paper_hour as entry
