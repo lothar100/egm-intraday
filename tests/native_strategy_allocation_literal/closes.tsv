@@ -1,0 +1,5 @@
+role	order	owner	requested	filled	canceled	leaves	status
+A	M0	manual	2	2	0	0	filled
+A	O0	alpha	3	2	1	0	canceled
+B	B-ALPHA-NEW	alpha	1	1	0	0	filled
+B	O0	beta	2	2	0	0	filled

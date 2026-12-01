@@ -1,0 +1,12 @@
+cut	physicalReceiptOffsetTicks	activeABefore	activeBBefore	alphaBuyLeavesBefore	alphaBuyLeavesAfter	betaBuyLeavesAfter	canceledAlphaNativeUnits	note
+3	3000000	M0	-	0	0	0	0	partialManualHitsWholeOnly
+7	7000000	O0	-	2	2	0	0	alphaAcrossBooksWouldExceedOwnCap
+8	8000000	O0	-	2	2	2	0	betaAcceptedWholeEquality
+9	9000000	O0	O0	2	2	2	0	requestDoesNotRelease
+10	10000000	O0	O0	2	1	2	0	partialFillMovesOnlyOneIntoHeld
+12	12000000	O0	O0	1	0	1	1	acceptedScopedNativeAckOnly
+13	13000000	-	O0	0	0	0	0	genuineBFillClearsPhysicalWorkingSlot
+14	14000000	-	-	0	0	0	0	oldDeniedRetainsNoApply
+15	15000000	-	-	0	1	0	0	freshAlphaAtBothExactCaps
+17	17000000	-	-	0	0	0	0	ownerSlackPositiveWholeDenied
+18	18000000	-	-	0	0	0	0	otherBookSameWholeDenial

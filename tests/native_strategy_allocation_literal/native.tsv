@@ -1,0 +1,14 @@
+role	nativeIndex	cut	operation	action	order	owner	commandUnits	fillUnits	fillCents	original	filled	canceled	leaves	life	cancelPending	heldAfter	activeAfter
+A	1	2	submit	SM	M0	manual	2	0	-	2	0	0	2	open	false	0	M0
+A	2	3	fill	FM1	M0	manual	1	1	99	2	1	0	1	partial	false	1	M0
+A	3	4	fill	FM2	M0	manual	1	1	98	2	2	0	0	filled	false	2	-
+A	4	5	submit	SUB0	O0	alpha	3	0	-	3	0	0	3	open	false	2	O0
+A	5	6	fill	F1	O0	alpha	1	1	97	3	1	0	2	partial	false	3	O0
+A	6	9	requestCancel	REQ0	O0	alpha	-	0	-	3	1	0	2	partial	true	3	O0
+A	7	10	fill	F2	O0	alpha	1	1	96	3	2	0	1	partial	true	4	O0
+A	8	12	confirmCancel	ACK0	O0	alpha	-	0	-	3	2	1	0	canceled	false	4	-
+B	1	8	submit	SUB0	O0	beta	2	0	-	2	0	0	2	open	false	0	O0
+B	2	11	fill	F1	O0	beta	1	1	95	2	1	0	1	partial	false	1	O0
+B	3	13	fill	F2	O0	beta	1	1	94	2	2	0	0	filled	false	2	-
+B	4	15	submit	SA1	B-ALPHA-NEW	alpha	1	0	-	1	0	0	1	open	false	2	B-ALPHA-NEW
+B	5	16	fill	F3	B-ALPHA-NEW	alpha	1	1	93	1	1	0	0	filled	false	3	-

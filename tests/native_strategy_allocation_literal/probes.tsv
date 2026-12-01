@@ -1,0 +1,4 @@
+cut	role	owner	replayedNativePrefixApplies	proposalNativeId	orderId	quantity	askCents	heldBefore	heldAfter	resultingLeaves	proposedNativePotential	accepted	completeIndex	measuredAddedApplies
+7	B	alpha	0	SA0	B-ALPHA-OLD	1	99	0	0	1	1	true	2	0
+17	B	beta	5	SB1	B-BETA-EXTRA	1	99	3	3	1	4	true	7	0
+18	A	beta	8	SB1	A-BETA-EXTRA	1	99	4	4	1	5	true	10	0

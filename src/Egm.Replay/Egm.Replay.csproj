@@ -1,9 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EgmNativeStrategyAllocation Condition="'$(EgmNativeStrategyAllocation)'==''">false</EgmNativeStrategyAllocation>
     <EgmNativePositionSlots Condition="'$(EgmNativePositionSlots)'==''">false</EgmNativePositionSlots>
     <EgmNativeConcentration Condition="'$(EgmNativeConcentration)'==''">false</EgmNativeConcentration>
     <EgmProtectedOrderRate Condition="'$(EgmProtectedOrderRate)'==''">false</EgmProtectedOrderRate>
@@ -27,6 +28,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmNativePositionSlots)','true'))">
     <InternalsVisibleTo Include="Egm.NativePositionSlotsEvidence" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeStrategyAllocation)','true'))">
+    <InternalsVisibleTo Include="Egm.NativeStrategyAllocationEvidence" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -155,5 +159,31 @@
     <Error Condition="$([System.String]::Equals('$(EgmNativePositionSlots)','true')) And
                       !$([System.String]::Copy('%(_SlotsPath.FullPath)').StartsWith('$(_SlotsRootSlash)', System.StringComparison.Ordinal))"
            Text="A native position slot study build path escaped its dedicated artifact scope." />
+  </Target>
+  <Target Name="CheckNativeStrategyAllocationFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) And !$([System.String]::Equals('$(EgmNativeStrategyAllocation)','false'))"
+           Text="EgmNativeStrategyAllocation must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/native-strategy-allocation-optin$')))"
+           Text="Native strategy allocation study native friend requires an explicit absolute native-strategy-allocation-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeStrategyAllocation)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)native-strategy-allocation-optin(/|$)'))"
+           Text="The native-strategy-allocation-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')) Or $([System.String]::Equals('$(EgmNativePositionSlots)','true')))"
+           Text="Native strategy allocation and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmNativeStrategyAllocation)','true'))">
+      <_AllocationRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_AllocationRoot>
+      <_AllocationRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_AllocationRoot)'))</_AllocationRootSlash>
+      <_AllocationCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_AllocationCheckout>
+      <_AllocationCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_AllocationCheckout)'))</_AllocationCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_AllocationRoot)')) Or
+                       $([System.String]::Copy('$(_AllocationRootSlash)').StartsWith('$(_AllocationCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Native strategy allocation study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeStrategyAllocation)','true'))">
+      <_AllocationPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) And
+                      !$([System.String]::Copy('%(_AllocationPath.FullPath)').StartsWith('$(_AllocationRootSlash)', System.StringComparison.Ordinal))"
+           Text="A native strategy allocation study build path escaped its dedicated artifact scope." />
   </Target>
 </Project>

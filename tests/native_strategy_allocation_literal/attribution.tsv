@@ -1,0 +1,7 @@
+role	owner	ownerVersion	held	leaves	currentOwnerAcrossBothCents
+A	manual	manual-opening-v1	2	0	-
+A	alpha	alpha-strategy-v1	2	0	300
+A	beta	beta-strategy-v1	0	0	200
+B	manual	manual-opening-v1	0	0	-
+B	alpha	alpha-strategy-v1	1	0	300
+B	beta	beta-strategy-v1	2	0	200
