@@ -1,0 +1,4 @@
+probe	cut	role	intent	disposition	nativeId	orderId	nativePreHold	nativeAfterHold	nativeAfterLeaves	quoteAskCents	nativeFinishIndex	addedMeasuredApply
+conflictedLongOtherwiseViable	2	A	CONFLICT-LONG	accepted	A-CONFLICT	AC0	0	0	2	99	2	0
+firstIndependentSolo	3	B	IB-FIRST	accepted	SB0	BO0	0	0	2	99	2	0
+secondIndependentSolo	3	A	IA-SECOND	accepted	SA0	AO0	0	0	2	99	2	0

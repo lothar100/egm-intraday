@@ -1,9 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EgmNativeSameCut Condition="'$(EgmNativeSameCut)'==''">false</EgmNativeSameCut>
     <EgmNativeStrategyAllocation Condition="'$(EgmNativeStrategyAllocation)'==''">false</EgmNativeStrategyAllocation>
     <EgmNativePositionSlots Condition="'$(EgmNativePositionSlots)'==''">false</EgmNativePositionSlots>
     <EgmNativeConcentration Condition="'$(EgmNativeConcentration)'==''">false</EgmNativeConcentration>
@@ -31,6 +32,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeStrategyAllocation)','true'))">
     <InternalsVisibleTo Include="Egm.NativeStrategyAllocationEvidence" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeSameCut)','true'))">
+    <InternalsVisibleTo Include="Egm.NativeSameCutEvidence" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -185,5 +189,31 @@
     <Error Condition="$([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) And
                       !$([System.String]::Copy('%(_AllocationPath.FullPath)').StartsWith('$(_AllocationRootSlash)', System.StringComparison.Ordinal))"
            Text="A native strategy allocation study build path escaped its dedicated artifact scope." />
+  </Target>
+  <Target Name="CheckNativeSameCutFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmNativeSameCut)','true')) And !$([System.String]::Equals('$(EgmNativeSameCut)','false'))"
+           Text="EgmNativeSameCut must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeSameCut)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/native-same-cut-optin$')))"
+           Text="Native same-cut study native friend requires an explicit absolute native-same-cut-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeSameCut)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)native-same-cut-optin(/|$)'))"
+           Text="The native-same-cut-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeSameCut)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')) Or $([System.String]::Equals('$(EgmNativePositionSlots)','true')) Or $([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')))"
+           Text="Native same-cut and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmNativeSameCut)','true'))">
+      <_SameCutRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_SameCutRoot>
+      <_SameCutRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_SameCutRoot)'))</_SameCutRootSlash>
+      <_SameCutCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_SameCutCheckout>
+      <_SameCutCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_SameCutCheckout)'))</_SameCutCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmNativeSameCut)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_SameCutRoot)')) Or
+                       $([System.String]::Copy('$(_SameCutRootSlash)').StartsWith('$(_SameCutCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Native same-cut study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeSameCut)','true'))">
+      <_SameCutPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmNativeSameCut)','true')) And
+                      !$([System.String]::Copy('%(_SameCutPath.FullPath)').StartsWith('$(_SameCutRootSlash)', System.StringComparison.Ordinal))"
+           Text="A native same-cut study build path escaped its dedicated artifact scope." />
   </Target>
 </Project>

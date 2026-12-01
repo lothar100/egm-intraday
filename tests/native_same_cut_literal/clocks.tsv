@@ -1,0 +1,8 @@
+profile	operation	cut	role	eventOffsetTicks	receiptOffsetTicks	acceptedSubmitReceiptTicks	eventStrict	receiptStrict
+fill	submit	3	B	2900000	3000000	-	-	-
+fill	fill	4	B	3900000	4000000	3000000	true	true
+cancel	submit	3	B	2900000	3000000	-	-	-
+cancel	requestCancel	4	B	3900000	4000000	3000000	true	true
+cancel	confirmCancel	5	B	4900000	5000000	3000000	true	true
+permuted-fill	submit	3	B	2900000	3000000	-	-	-
+permuted-fill	fill	4	B	3900000	4000000	3000000	true	true

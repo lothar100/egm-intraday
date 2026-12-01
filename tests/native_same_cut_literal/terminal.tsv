@@ -1,0 +1,7 @@
+profile	role	quoteCount	completeIndex	applies	fills	held	reservedBuyLeaves	working	archivedOrder	lifecycle	actualWholeCents
+fill	A	9	1	0	0	0	0	-	-	-	200
+fill	B	9	3	2	1	2	0	-	BO0	filled	200
+cancel	A	9	1	0	0	0	0	-	-	-	0
+cancel	B	9	4	3	0	0	0	-	BO0	canceled	0
+permuted-fill	A	9	1	0	0	0	0	-	-	-	200
+permuted-fill	B	9	3	2	1	2	0	-	BO0	filled	200
