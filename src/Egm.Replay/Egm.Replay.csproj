@@ -1,9 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn;CheckSyntheticCorporateActionFriendOptIn;CheckNativeUniverseFriendOptIn;CheckCivilSessionFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn;CheckSyntheticCorporateActionFriendOptIn;CheckNativeUniverseFriendOptIn;CheckCivilSessionFriendOptIn;CheckTradePrintLiquidityFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EgmTradePrintLiquidity Condition="'$(EgmTradePrintLiquidity)'==''">false</EgmTradePrintLiquidity>
     <EgmCivilSession Condition="'$(EgmCivilSession)'==''">false</EgmCivilSession>
     <EgmNativeUniverse Condition="'$(EgmNativeUniverse)'==''">false</EgmNativeUniverse>
     <EgmSyntheticCorporateAction Condition="'$(EgmSyntheticCorporateAction)'==''">false</EgmSyntheticCorporateAction>
@@ -51,6 +52,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmCivilSession)','true'))">
     <InternalsVisibleTo Include="Egm.CivilSessionEvidence" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmTradePrintLiquidity)','true'))">
+    <InternalsVisibleTo Include="Egm.TradePrintLiquidityEvidence" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -335,5 +339,31 @@
     <Error Condition="$([System.String]::Equals('$(EgmCivilSession)','true')) And
                       !$([System.String]::Copy('%(_CivilSessionPath.FullPath)').StartsWith('$(_CivilSessionRootSlash)', System.StringComparison.Ordinal))"
            Text="A synthetic civil-session study build path escaped its dedicated artifact scope." />
+  </Target>
+  <Target Name="CheckTradePrintLiquidityFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmTradePrintLiquidity)','true')) And !$([System.String]::Equals('$(EgmTradePrintLiquidity)','false'))"
+           Text="EgmTradePrintLiquidity must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmTradePrintLiquidity)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/trade-print-liquidity-optin$')))"
+           Text="Synthetic trade-print liquidity study native friend requires an explicit absolute trade-print-liquidity-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmTradePrintLiquidity)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)trade-print-liquidity-optin(/|$)'))"
+           Text="The trade-print-liquidity-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmTradePrintLiquidity)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')) Or $([System.String]::Equals('$(EgmNativePositionSlots)','true')) Or $([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) Or $([System.String]::Equals('$(EgmNativeSameCut)','true')) Or $([System.String]::Equals('$(EgmNativeOrderGrid)','true')) Or $([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) Or $([System.String]::Equals('$(EgmNativeUniverse)','true')) Or $([System.String]::Equals('$(EgmCivilSession)','true')))"
+           Text="Synthetic trade-print liquidity study and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmTradePrintLiquidity)','true'))">
+      <_TradePrintLiquidityRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_TradePrintLiquidityRoot>
+      <_TradePrintLiquidityRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_TradePrintLiquidityRoot)'))</_TradePrintLiquidityRootSlash>
+      <_TradePrintLiquidityCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_TradePrintLiquidityCheckout>
+      <_TradePrintLiquidityCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_TradePrintLiquidityCheckout)'))</_TradePrintLiquidityCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmTradePrintLiquidity)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_TradePrintLiquidityRoot)')) Or
+                       $([System.String]::Copy('$(_TradePrintLiquidityRootSlash)').StartsWith('$(_TradePrintLiquidityCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Synthetic trade-print liquidity study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmTradePrintLiquidity)','true'))">
+      <_TradePrintLiquidityPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmTradePrintLiquidity)','true')) And
+                      !$([System.String]::Copy('%(_TradePrintLiquidityPath.FullPath)').StartsWith('$(_TradePrintLiquidityRootSlash)', System.StringComparison.Ordinal))"
+           Text="A synthetic trade-print liquidity study build path escaped its dedicated artifact scope." />
   </Target>
 </Project>

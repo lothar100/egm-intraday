@@ -1,0 +1,8 @@
+profile	cut2	cut3	cut6	cut7	cut8	cut9
+timely-quantity-correction	entrySubmitted	actualFill	insufficientVolume	-	noAcceptedOrigin	insufficientVolume
+equal-quantity-correction	entrySubmitted	actualFill	entrySubmitted	-	actualFill	insufficientVolume
+equal-bust-alternate	entrySubmitted	actualFill	entrySubmitted	-	actualFill	insufficientCountAndVolume
+count-below	entrySubmitted	actualFill	insufficientCount	-	noAcceptedOrigin	-
+known-quiet	entrySubmitted	actualFill	insufficientCountAndVolume	-	noAcceptedOrigin	-
+incomplete-coverage	entrySubmitted	actualFill	coverageUnavailable	-	noAcceptedOrigin	-
+equal-coverage	entrySubmitted	actualFill	coverageUnavailable	entrySubmitted	actualFill	-

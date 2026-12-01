@@ -1,0 +1,15 @@
+profile	fromCut	throughCut	held	working	leaves	diagnosticPrincipal
+all	1	1	0	-	0	1000
+all	2	2	0	SEED-ORD	1	1000
+all	3	5	1	-	0	899
+timely-quantity-correction	6	10	1	-	0	899
+equal-quantity-correction	6	7	1	LIQ-ORD	1	899
+equal-quantity-correction	8	10	2	-	0	796
+equal-bust-alternate	6	7	1	LIQ-ORD	1	899
+equal-bust-alternate	8	10	2	-	0	796
+count-below	6	10	1	-	0	899
+known-quiet	6	10	1	-	0	899
+incomplete-coverage	6	10	1	-	0	899
+equal-coverage	6	6	1	-	0	899
+equal-coverage	7	7	1	COVERAGE-ORD	1	899
+equal-coverage	8	10	2	-	0	796

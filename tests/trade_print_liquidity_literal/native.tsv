@@ -1,0 +1,9 @@
+profile	index	cut	actualActionId	orderId	nativeCommand	nativeOutcome	nativeLifecycle	fillCents	quoteSourceTick	quoteReceiptTick	actualSubmitReceiptTick
+all	1	2	E2	SEED-ORD	submit	accepted	open	-	11900000	12000000	-
+all	2	3	E3	SEED-ORD	fill	accepted	filled	101	12900000	13000000	12000000
+equal-quantity-correction	3	6	L6	LIQ-ORD	submit	accepted	open	-	15900000	16000000	-
+equal-quantity-correction	4	8	L8	LIQ-ORD	fill	accepted	filled	103	17900000	18000000	16000000
+equal-bust-alternate	3	6	L6	LIQ-ORD	submit	accepted	open	-	15900000	16000000	-
+equal-bust-alternate	4	8	L8	LIQ-ORD	fill	accepted	filled	103	17900000	18000000	16000000
+equal-coverage	3	7	V7	COVERAGE-ORD	submit	accepted	open	-	15900000	17000000	-
+equal-coverage	4	8	V8	COVERAGE-ORD	fill	accepted	filled	103	17900000	18000000	17000000

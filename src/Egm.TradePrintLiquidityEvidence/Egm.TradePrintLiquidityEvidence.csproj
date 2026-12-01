@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckTradePrintLiquidityOptIn">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Egm.Replay/Egm.Replay.csproj" />
+  </ItemGroup>
+  <Target Name="CheckTradePrintLiquidityOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmTradePrintLiquidity)','true'))"
+           Text="Synthetic trade-print liquidity study requires exact EgmTradePrintLiquidity=true." />
+    <Error Condition="'$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/trade-print-liquidity-optin$'))"
+           Text="Synthetic trade-print liquidity study requires an explicit absolute trade-print-liquidity-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmTradePrintLiquidity)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')) Or $([System.String]::Equals('$(EgmNativePositionSlots)','true')) Or $([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) Or $([System.String]::Equals('$(EgmNativeSameCut)','true')) Or $([System.String]::Equals('$(EgmNativeOrderGrid)','true')) Or $([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) Or $([System.String]::Equals('$(EgmNativeUniverse)','true')) Or $([System.String]::Equals('$(EgmCivilSession)','true')))"
+           Text="Synthetic trade-print liquidity study and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmTradePrintLiquidity)','true'))">
+      <_TradePrintLiquidityRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_TradePrintLiquidityRoot>
+      <_TradePrintLiquidityRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_TradePrintLiquidityRoot)'))</_TradePrintLiquidityRootSlash>
+      <_TradePrintLiquidityCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_TradePrintLiquidityCheckout>
+      <_TradePrintLiquidityCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_TradePrintLiquidityCheckout)'))</_TradePrintLiquidityCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmTradePrintLiquidity)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_TradePrintLiquidityRoot)')) Or
+                       $([System.String]::Copy('$(_TradePrintLiquidityRootSlash)').StartsWith('$(_TradePrintLiquidityCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Synthetic trade-print liquidity study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmTradePrintLiquidity)','true'))">
+      <_TradePrintLiquidityPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmTradePrintLiquidity)','true')) And
+                      !$([System.String]::Copy('%(_TradePrintLiquidityPath.FullPath)').StartsWith('$(_TradePrintLiquidityRootSlash)', System.StringComparison.Ordinal))"
+           Text="A synthetic trade-print liquidity study build path escaped its dedicated artifact scope." />
+  </Target>
+</Project>

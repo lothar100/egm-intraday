@@ -1,0 +1,8 @@
+profile	withheldCut	otherwiseSubmittedId	separatePriorNativeActions	priorHeld	priorSlot	principal
+timely-quantity-correction	6	L6	E2,E3	1	-	899
+count-below	6	L6	E2,E3	1	-	899
+known-quiet	6	L6	E2,E3	1	-	899
+incomplete-coverage	6	L6	E2,E3	1	-	899
+equal-coverage	6	L6	E2,E3	1	-	899
+equal-quantity-correction	9	D9	E2,E3,L6,L8	2	-	796
+equal-bust-alternate	9	D9	E2,E3,L6,L8	2	-	796

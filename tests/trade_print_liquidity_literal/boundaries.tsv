@@ -1,0 +1,9 @@
+profile	cut	lowerOpen	upperInclusive	decisionReceipt	proofFromOpen	proofThroughInclusive	proofObservation	correctedTradeOriginalEvent	correctionObservation	actualGateResult
+timely-quantity-correction	6	5900000	15900000	16000000	0	15900000	15980000	15900000	15999999	insufficientVolume
+equal-quantity-correction	6	5900000	15900000	16000000	0	15900000	15980000	15900000	16000000	entrySubmitted
+equal-bust-alternate	6	5900000	15900000	16000000	0	15900000	15980000	15900000	16000000	entrySubmitted
+incomplete-coverage	6	5900000	15900000	16000000	6000000	15900000	15980000	-	-	coverageUnavailable
+equal-coverage	6	5900000	15900000	16000000	0	15900000	16000000	-	-	coverageUnavailable
+equal-coverage	7	5900000	15900000	17000000	0	15900000	16000000	-	-	entrySubmitted
+equal-quantity-correction	9	7900000	17900000	19000000	0	17900000	17980000	15900000	16000000	insufficientVolume
+equal-bust-alternate	9	7900000	17900000	19000000	0	17900000	17980000	15900000	16000000	insufficientCountAndVolume
