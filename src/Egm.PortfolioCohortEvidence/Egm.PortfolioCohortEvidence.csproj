@@ -1,11 +1,93 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="VerifyTwoSymbolAccountBuildSelection">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <_TwoSymbolIncoming>$(EgmTwoSymbolNativeAccountCap)</_TwoSymbolIncoming>
+    <EgmTwoSymbolNativeAccountCap Condition="'$(EgmTwoSymbolNativeAccountCap)' == ''">false</EgmTwoSymbolNativeAccountCap>
+    <_TwoSymbolAmbient>$([System.Environment]::GetEnvironmentVariable('EgmTwoSymbolNativeAccountCap'))</_TwoSymbolAmbient>
+    <_TwoSymbolAmbientDefines>$([System.Environment]::GetEnvironmentVariable('DefineConstants'))</_TwoSymbolAmbientDefines>
+    <!-- The SDK can add transitive Snapshot references. Build must strip
+         the selector from those too, not merely from the explicit Replay edge.
+         NuGet's restore graph can carry the inert selector; it never compiles. -->
+    <_GlobalPropertiesToRemoveFromProjectReferences>$(_GlobalPropertiesToRemoveFromProjectReferences);EgmTwoSymbolNativeAccountCap</_GlobalPropertiesToRemoveFromProjectReferences>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([System.String]::Equals('$(EgmTwoSymbolNativeAccountCap)', 'true')) And '$(_TwoSymbolAmbient)' == ''">
+    <DefineConstants>$(DefineConstants);EGM_TWO_SYMBOL_ACCOUNT_CAP</DefineConstants>
+    <_GlobalPropertiesToRemoveFromProjectReferences>$(_GlobalPropertiesToRemoveFromProjectReferences);DefineConstants;BaseOutputPath;BaseIntermediateOutputPath;OutputPath;IntermediateOutputPath;MSBuildProjectExtensionsPath;RestoreOutputPath;ProjectAssetsFile</_GlobalPropertiesToRemoveFromProjectReferences>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Egm.Replay/Egm.Replay.csproj" />
+    <!-- SDK glob never admits the standalone implementation into the original profile. -->
+    <Compile Remove="TwoSymbolAccountCap.cs" />
+    <Compile Include="TwoSymbolAccountCap.cs"
+             Condition="$([System.String]::Equals('$(EgmTwoSymbolNativeAccountCap)', 'true')) And '$(_TwoSymbolAmbient)' == ''" />
   </ItemGroup>
+
+  <!-- MSBuild imports environment keys case-insensitively, even on Linux.
+       This check is only used for a supplied selector, never an ordinary unset build. -->
+  <UsingTask TaskName="RejectAmbientTwoSymbolAccountSettings" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        foreach (System.Collections.DictionaryEntry entry in System.Environment.GetEnvironmentVariables())
+        {
+            string name = (string)entry.Key;
+            string value = entry.Value as string ?? "";
+            if (value.Length != 0 && name.Equals("EgmTwoSymbolNativeAccountCap", System.StringComparison.OrdinalIgnoreCase))
+            {
+                Log.LogError("Set EgmTwoSymbolNativeAccountCap by command-line property, not in the environment.");
+                return false;
+            }
+            if (name.Equals("DefineConstants", System.StringComparison.OrdinalIgnoreCase))
+                foreach (string symbol in value.Split(new char[] {';', ',', ' ', '\t', '\r', '\n'}))
+                    if (symbol == "EGM_TWO_SYMBOL_ACCOUNT_CAP")
+                    {
+                        Log.LogError("EGM_TWO_SYMBOL_ACCOUNT_CAP is reserved for the explicit opt-in profile.");
+                        return false;
+                    }
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="VerifyTwoSymbolAccountBuildSelection"
+          BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk;_GetAllRestoreProjectPathItems">
+    <Error Condition="'$(_TwoSymbolAmbient)' != ''" Text="Set EgmTwoSymbolNativeAccountCap by command-line property, not in the environment." />
+    <RejectAmbientTwoSymbolAccountSettings Condition="'$(_TwoSymbolIncoming)' != ''" />
+    <Error Condition="!$([System.String]::Equals('$(EgmTwoSymbolNativeAccountCap)', 'true')) And !$([System.String]::Equals('$(EgmTwoSymbolNativeAccountCap)', 'false'))"
+           Text="EgmTwoSymbolNativeAccountCap must be exactly true or false." />
+
+    <PropertyGroup>
+      <_TwoSymbolHasSymbol>$([System.Text.RegularExpressions.Regex]::IsMatch('$(DefineConstants)', '(^|[;,\s])EGM_TWO_SYMBOL_ACCOUNT_CAP($|[;,\s])'))</_TwoSymbolHasSymbol>
+      <_TwoSymbolAmbientSymbol>$([System.Text.RegularExpressions.Regex]::IsMatch('$(_TwoSymbolAmbientDefines)', '(^|[;,\s])EGM_TWO_SYMBOL_ACCOUNT_CAP($|[;,\s])'))</_TwoSymbolAmbientSymbol>
+      <_TwoSymbolReservedRoot>$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)two-symbol-account-optin(/|$)'))</_TwoSymbolReservedRoot>
+    </PropertyGroup>
+    <Error Condition="'$(_TwoSymbolAmbientSymbol)' == 'true' Or ($([System.String]::Equals('$(EgmTwoSymbolNativeAccountCap)', 'false')) And '$(_TwoSymbolHasSymbol)' == 'true')"
+           Text="EGM_TWO_SYMBOL_ACCOUNT_CAP is reserved for the explicit opt-in profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmTwoSymbolNativeAccountCap)', 'false')) And '$(_TwoSymbolReservedRoot)' == 'true'"
+           Text="The two-symbol-account-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmTwoSymbolNativeAccountCap)', 'true')) And '$(_TwoSymbolHasSymbol)' != 'true'"
+           Text="The explicit two-symbol account flavor must retain its own compiler symbol." />
+    <Error Condition="$([System.String]::Equals('$(EgmTwoSymbolNativeAccountCap)', 'true')) And
+                      ('$(UseArtifactsOutput)' != 'true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/two-symbol-account-optin$')))"
+           Text="Explicit two-symbol account builds require --artifacts-path with a fresh absolute two-symbol-account-optin directory outside the checkout." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmTwoSymbolNativeAccountCap)', 'true'))">
+      <_TwoSymbolRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_TwoSymbolRoot>
+      <_TwoSymbolRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_TwoSymbolRoot)'))</_TwoSymbolRootSlash>
+      <_TwoSymbolCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_TwoSymbolCheckout>
+      <_TwoSymbolCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_TwoSymbolCheckout)'))</_TwoSymbolCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmTwoSymbolNativeAccountCap)', 'true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_TwoSymbolRoot)')) Or
+                       $([System.String]::Copy('$(_TwoSymbolRootSlash)').StartsWith('$(_TwoSymbolCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Two-symbol account artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmTwoSymbolNativeAccountCap)', 'true'))">
+      <_TwoSymbolPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmTwoSymbolNativeAccountCap)', 'true')) And
+                      !$([System.String]::Copy('%(_TwoSymbolPath.FullPath)').StartsWith('$(_TwoSymbolRootSlash)', System.StringComparison.Ordinal))"
+           Text="A two-symbol account build path escaped its dedicated artifact scope." />
+  </Target>
 </Project>
