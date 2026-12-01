@@ -1,0 +1,4 @@
+case	physicalProbeLine	nativeSetupApply	nativeProbeId	nativeSide	nativeUnits	nativeOutcome	nativeReason	heldAfter	workingAfter	workingLeaves
+ordinaryWithoutThrottle	4	2	OB2	buy	1	accepted	-	3	B2	1
+reduceWithoutThrottle	10	4	PS2	sell	1	accepted	-	2	S2	1
+nativeWorkingVeto	15	3	PS-Working	sell	1	rejected	workingOrderExists	3	S1	1

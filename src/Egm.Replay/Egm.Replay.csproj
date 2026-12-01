@@ -1,9 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EgmProtectedOrderRate Condition="'$(EgmProtectedOrderRate)'==''">false</EgmProtectedOrderRate>
     <EgmCausalPolicy Condition="'$(EgmCausalPolicy)'==''">false</EgmCausalPolicy>
     <EgmConservedDepth Condition="'$(EgmConservedDepth)'==''">false</EgmConservedDepth>
   </PropertyGroup>
@@ -15,6 +16,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmCausalPolicy)','true'))">
     <InternalsVisibleTo Include="Egm.PaperCausalStudy" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmProtectedOrderRate)','true'))">
+    <InternalsVisibleTo Include="Egm.ProtectedOrderRateEvidence" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -65,5 +69,31 @@
     <Error Condition="$([System.String]::Equals('$(EgmCausalPolicy)','true')) And
                       !$([System.String]::Copy('%(_CausalPath.FullPath)').StartsWith('$(_CausalRootSlash)', System.StringComparison.Ordinal))"
            Text="A causal study build path escaped its dedicated artifact scope." />
+  </Target>
+  <Target Name="CheckProtectedOrderRateFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmProtectedOrderRate)','true')) And !$([System.String]::Equals('$(EgmProtectedOrderRate)','false'))"
+           Text="EgmProtectedOrderRate must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmProtectedOrderRate)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/protected-order-rate-optin$')))"
+           Text="Protected rate study native friend requires an explicit absolute protected-order-rate-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmProtectedOrderRate)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)protected-order-rate-optin(/|$)'))"
+           Text="The protected-order-rate-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmProtectedOrderRate)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')))"
+           Text="Protected rate and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmProtectedOrderRate)','true'))">
+      <_RateRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_RateRoot>
+      <_RateRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_RateRoot)'))</_RateRootSlash>
+      <_RateCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_RateCheckout>
+      <_RateCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_RateCheckout)'))</_RateCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmProtectedOrderRate)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_RateRoot)')) Or
+                       $([System.String]::Copy('$(_RateRootSlash)').StartsWith('$(_RateCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Protected rate study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmProtectedOrderRate)','true'))">
+      <_RatePath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmProtectedOrderRate)','true')) And
+                      !$([System.String]::Copy('%(_RatePath.FullPath)').StartsWith('$(_RateRootSlash)', System.StringComparison.Ordinal))"
+           Text="A protected rate study build path escaped its dedicated artifact scope." />
   </Target>
 </Project>

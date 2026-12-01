@@ -1,0 +1,3 @@
+arm	quotes	nativeTerminalIndex	outboundOrdinaryApply	outboundProtectedApply	inboundFillApply	designatedActualReads	nonemptyReadProjections	actualFillCount	held	working	openBuyLeaves	openSellLeaves	w0OrdinaryReduceRead	w1OrdinaryReduceRead
+early	23	7	1	2	3	2	2	3	1	-	0	0	1,1,1	0,1,1
+delayed	23	7	1	2	3	2	2	3	1	-	0	0	1,1,1	0,1,1
