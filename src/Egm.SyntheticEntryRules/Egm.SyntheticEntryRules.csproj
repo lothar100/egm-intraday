@@ -9,5 +9,7 @@
     <InternalsVisibleTo Include="Egm.CivilSessionEvidence" />
     <InternalsVisibleTo Include="Egm.TradePrintLiquidityEvidence" />
     <InternalsVisibleTo Include="Egm.CommonEntryEvidence" />
+    <InternalsVisibleTo Include="Egm.NativeOrderGridEvidence" />
+    <InternalsVisibleTo Include="Egm.EntryOrderTermsEvidence" />
   </ItemGroup>
 </Project>

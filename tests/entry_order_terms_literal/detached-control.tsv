@@ -1,0 +1,2 @@
+cut	id	order	nativeIndex	commandSide	type	outcome	quantity	filled	canceled	leaves	lifecycle	position	reservedBuy	fillCents	eventTicks	receiptTicks	askCents	eligibleAtLimitCents	orderNominalCents	nativeCompleteIndex
+4	TERM-SUB-D4	TERM-ORD-D4	1	buy	submit	accepted	9	0	0	9	open	0	9	-	4300000	4400000	100	105	945	2

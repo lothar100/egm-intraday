@@ -1,10 +1,11 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn;CheckSyntheticCorporateActionFriendOptIn;CheckNativeUniverseFriendOptIn;CheckCivilSessionFriendOptIn;CheckTradePrintLiquidityFriendOptIn;CheckCommonEntryFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn;CheckSyntheticCorporateActionFriendOptIn;CheckNativeUniverseFriendOptIn;CheckCivilSessionFriendOptIn;CheckTradePrintLiquidityFriendOptIn;CheckCommonEntryFriendOptIn;CheckEntryOrderTermsFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <EgmCommonEntry Condition="'$(EgmCommonEntry)'==''">false</EgmCommonEntry>
+    <EgmEntryOrderTerms Condition="'$(EgmEntryOrderTerms)'==''">false</EgmEntryOrderTerms>
     <EgmTradePrintLiquidity Condition="'$(EgmTradePrintLiquidity)'==''">false</EgmTradePrintLiquidity>
     <EgmCivilSession Condition="'$(EgmCivilSession)'==''">false</EgmCivilSession>
     <EgmNativeUniverse Condition="'$(EgmNativeUniverse)'==''">false</EgmNativeUniverse>
@@ -59,6 +60,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmCommonEntry)','true'))">
     <InternalsVisibleTo Include="Egm.CommonEntryEvidence" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmEntryOrderTerms)','true'))">
+    <InternalsVisibleTo Include="Egm.EntryOrderTermsEvidence" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -395,5 +399,31 @@
     <Error Condition="$([System.String]::Equals('$(EgmCommonEntry)','true')) And
                       !$([System.String]::Copy('%(_CommonEntryPath.FullPath)').StartsWith('$(_CommonEntryRootSlash)', System.StringComparison.Ordinal))"
            Text="A synthetic common-entry study build path escaped its dedicated artifact scope." />
+  </Target>
+  <Target Name="CheckEntryOrderTermsFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmEntryOrderTerms)','true')) And !$([System.String]::Equals('$(EgmEntryOrderTerms)','false'))"
+           Text="EgmEntryOrderTerms must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmEntryOrderTerms)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/entry-order-terms-optin$')))"
+           Text="Synthetic entry-order-terms study native friend requires an explicit absolute entry-order-terms-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmEntryOrderTerms)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)entry-order-terms-optin(/|$)'))"
+           Text="The entry-order-terms-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmEntryOrderTerms)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')) Or $([System.String]::Equals('$(EgmNativePositionSlots)','true')) Or $([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) Or $([System.String]::Equals('$(EgmNativeSameCut)','true')) Or $([System.String]::Equals('$(EgmNativeOrderGrid)','true')) Or $([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) Or $([System.String]::Equals('$(EgmNativeUniverse)','true')) Or $([System.String]::Equals('$(EgmCivilSession)','true')) Or $([System.String]::Equals('$(EgmTradePrintLiquidity)','true')) Or $([System.String]::Equals('$(EgmCommonEntry)','true')))"
+           Text="Synthetic entry-order-terms study and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmEntryOrderTerms)','true'))">
+      <_EntryOrderTermsRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_EntryOrderTermsRoot>
+      <_EntryOrderTermsRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_EntryOrderTermsRoot)'))</_EntryOrderTermsRootSlash>
+      <_EntryOrderTermsCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_EntryOrderTermsCheckout>
+      <_EntryOrderTermsCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_EntryOrderTermsCheckout)'))</_EntryOrderTermsCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmEntryOrderTerms)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_EntryOrderTermsRoot)')) Or
+                       $([System.String]::Copy('$(_EntryOrderTermsRootSlash)').StartsWith('$(_EntryOrderTermsCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Synthetic entry-order-terms study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmEntryOrderTerms)','true'))">
+      <_EntryOrderTermsPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmEntryOrderTerms)','true')) And
+                      !$([System.String]::Copy('%(_EntryOrderTermsPath.FullPath)').StartsWith('$(_EntryOrderTermsRootSlash)', System.StringComparison.Ordinal))"
+           Text="A synthetic entry-order-terms study build path escaped its dedicated artifact scope." />
   </Target>
 </Project>

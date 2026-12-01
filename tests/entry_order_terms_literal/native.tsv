@@ -1,0 +1,6 @@
+scope	cut	applyIndex	id	order	generation	type	side	units	outcome	fillCents	orderOriginal	filled	canceled	leaves	lifecycle	cancelPending	held	reservedBuy	working	sourceTicks	receiptTicks	acceptedSubmitReceiptTicks
+both-overlaps	4	1	TERM-SUB-C4	TERM-ORD-C4	1	submit	buy	9	accepted	-	9	0	0	9	open	false	0	9	TERM-ORD-C4	4300000	4400000	-
+both-overlaps	7	2	TERM-FILL-C7	TERM-ORD-C4	1	fill	buy	9	accepted	105	9	9	0	0	filled	false	9	0	-	7600000	7700000	4400000
+detached	2	1	TERM-SUB-D2	TERM-ORD-D2	1	submit	buy	12	accepted	-	12	0	0	12	open	false	0	12	TERM-ORD-D2	2100000	2200000	-
+detached	3	1	TERM-SUB-D3	TERM-ORD-D3	1	submit	buy	9	accepted	-	9	0	0	9	open	false	0	9	TERM-ORD-D3	3200000	3300000	-
+detached	9	1	TERM-SUB-D9	TERM-ORD-D9	1	submit	buy	9	accepted	-	9	0	0	9	open	false	0	9	TERM-ORD-D9	9800000	9900000	-

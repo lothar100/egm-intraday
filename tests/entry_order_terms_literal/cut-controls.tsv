@@ -1,0 +1,11 @@
+cut	membershipProfileMember	civilProfileCivil	printProfileCount	printProfileLots	printProfileDecision	allControlActionDecision
+1	approval-1	inEntryWindow	-	-	coverageUnavailable	none
+2	approval-1	inEntryWindow	2	5	liquidityEligible	offPriceTick
+3	approval-1	inEntryWindow	-	-	coverageUnavailable	withheldUnknown
+4	retire-2	receiptOutsideEntryWindow	2	3	insufficientVolume	withheldRejected
+5	return-3	sourceOutsideEntryWindow	-	-	coverageUnavailable	noAcceptedOrigin
+6	return-3	sourceOutsideEntryWindow	-	-	coverageUnavailable	noAcceptedOrigin
+7	return-3	sourceOutsideEntryWindow	-	-	coverageUnavailable	noAcceptedOrigin
+8	return-3	sourceOutsideEntryWindow	2	5	liquidityEligible	none
+9	return-3	sourceOutsideEntryWindow	2	5	liquidityEligible	replayed:withheldUnknown
+10	return-3	sourceOutsideEntryWindow	-	-	coverageUnavailable	none

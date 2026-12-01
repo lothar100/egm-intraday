@@ -1,0 +1,10 @@
+scope	check	expectation
+overlap-high+overlap-low	C1..C7	Equivalent complete per-cut observations, decision receipts, accepted immutable term identity, complete native edges and position/cash/working. No profile suffix, future raw hashes or terminal close in cut scope.
+overlap-high+overlap-low	C8	First legitimate difference: covered 2/5 eligible vs 2/2 insufficient-volume; no execution difference at C8 or terminal.
+no-overlap+both-overlaps	C1..C3	Identical scoped published/received evidence then frontier/decision/position and zero actual native work.
+C3	typedNoMeasurement	Grid domain and request shape validated in preflight, but no evaluated scalar terms/ruling in decision cell. Unknown liquidity remains count/lots/proof/active null, not two knowingly published as valid usable coverage or zero.
+C5	strictEventOnly	4400000 event equals 4400000 actual C4 receiver; current receiver 5500000 strictly later; Ask105 marketable; no native call, held0, reserve9/945 unchanged.
+C6	strictClocksPriceOnly	6500000/6600000 both later; actual Ready Ask110 >105; no native call, held0, reserve9/945 unchanged.
+C7	limitEquality	7600000/7700000 both later; exact own Ready Ask105==105; valid owned earlier C4 binding; current new-entry liquidity unavailable; true native fill positions=9 with paid945.
+C9	retryAlreadyConsumed	Replay exact C3 intent and original cut/payload, prior withhold immutable with no re-measure, not a fresh proposal. Current all three market gates are affirmative; no-overlap book genuinely flat and fresh D9 native-positive remains disposable.
+C10	physicalTerminal	Require exact last physically observed closed quote, final LF/EOF, no synthetic or invented book state, one genuine native Complete after processing whole valid document.

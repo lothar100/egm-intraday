@@ -1,0 +1,7 @@
+cut	scope	for	proposedUnits	requestedLimitCents	nominalAtLimit	askValued	priceTick	unitStep	minimum	potentialRoom	cashCeiling	askEligible
+2	all	measuredGridOnly	12	104	1248	1200	false	true	true	18	true	true
+3	all	oracleDiagnosticNoMeasuredTerms	9	105	945	900	true	true	true	18	true	true
+4	both-overlaps	measuredGridOnly	9	105	945	900	true	true	true	18	true	true
+2	detached	D2	12	105	1260	1200	true	true	true	18	true	true
+3	detached	D3	9	105	945	900	true	true	true	18	true	true
+9	detached	D9	9	105	945	900	true	true	true	18	true	true

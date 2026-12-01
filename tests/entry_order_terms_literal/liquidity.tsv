@@ -1,0 +1,13 @@
+cut	scope	state	reason	count	lots	proof	activePrintIds
+1	all	unknown	coverageUnavailable	-	-	-	-
+2	all	satisfied	liquidityEligible	2	5	TERM-COV-2	1,2
+3	all	unknown	coverageUnavailable	-	-	-	-
+4	no-overlap	unknown	coverageUnavailable	-	-	-	-
+4	both-overlaps	satisfied	liquidityEligible	2	5	TERM-COV-4	5,6
+5	all	unknown	coverageUnavailable	-	-	-	-
+6	all	unknown	coverageUnavailable	-	-	-	-
+7	all	unknown	coverageUnavailable	-	-	-	-
+8	no-overlap+overlap-high	satisfied	liquidityEligible	2	5	TERM-COV-8	7,8
+8	overlap-low	rejected	insufficientVolume	2	2	TERM-COV-8	7,8
+9	all	satisfied	liquidityEligible	2	5	TERM-COV-9	9,10
+10	all	unknown	coverageUnavailable	-	-	-	-

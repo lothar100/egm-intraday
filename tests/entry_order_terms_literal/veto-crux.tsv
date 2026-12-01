@@ -1,0 +1,5 @@
+profile	cut	memberState	memberReason	calendarState	calendarReason	printState	printReason	printCount	printLots	independentNominal	independentAskValued	termsCell	decision	nativeAppliesAtC4	heldBefore	heldAfter	leavesBefore	leavesAfter	principalAfter
+overlap-high-original	4	satisfied	observedApproval	satisfied	inEntryWindow	satisfied	liquidityEligible	2	5	945	900	satisfied	entrySubmitted	1	0	0	0	9	2500
+veto-membership	4	rejected	observedRetirement	satisfied	inEntryWindow	satisfied	liquidityEligible	2	5	945	900	notEvaluated	withheldRejected	0	0	0	0	0	2500
+veto-civil	4	satisfied	observedApproval	rejected	receiptOutsideEntryWindow	satisfied	liquidityEligible	2	5	945	900	notEvaluated	withheldRejected	0	0	0	0	0	2500
+veto-print	4	satisfied	observedApproval	satisfied	inEntryWindow	rejected	insufficientVolume	2	3	945	900	notEvaluated	withheldRejected	0	0	0	0	0	2500

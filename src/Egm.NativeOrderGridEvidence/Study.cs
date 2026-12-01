@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Egm.Replay;
+using Egm.SyntheticEntryRules;
 
 namespace Egm.NativeOrderGridEvidence;
 
@@ -78,7 +79,7 @@ internal static partial class Study
         internal Edge Submit(int ordinal, QuoteCut quote, Proposal p)
         {
             Need(p.Scope == scope && p.ContractVersion == VersionId && p.Side == "buy" &&
-                quote.Audit.EntryDataReady && quote.Ask <= p.LimitCents &&
+                quote.Audit.EntryDataReady && SyntheticBuyGrid.AskPermitted(quote.Ask, p.LimitCents) &&
                 active is null && Accepted is null && !admitted.ContainsKey(p.OrderVersion));
             // Native paper Apply gets units and quote. Limit is *not* a native input.
             var edge = Apply(ordinal, quote, new PaperAction(ordinal, "submit", p.NativeId, p.OrderVersion.Id, p.Side, p.Quantity), null);
@@ -112,7 +113,7 @@ internal static partial class Study
             PaperAction cmd;
             if (follow is Offer f)
             {
-                Need(quote.Ask <= terms.LimitCents);   // Unchanged native primitive itself has no effective limit.
+                Need(SyntheticBuyGrid.AskPermitted(quote.Ask, terms.LimitCents));   // Unchanged native primitive itself has no effective limit.
                 cmd = new PaperAction(ordinal, "fill", f.NativeId, f.OrderVersion.Id, null, f.Units);
             }
             else if (follow is Cancel cancel)
@@ -196,11 +197,12 @@ internal static partial class Study
 
     private static Boundary Measure(Proposal p, QuoteCut q, int inUse, Contract c)
     {
-        int nominal = checked(p.Quantity * p.LimitCents * c.Multiplier), open = checked(c.MaximumNativePotentialUnits - inUse);
-        return new(p.IntentId, p.LimitCents % c.OrderTickCents == 0, p.Quantity % c.OrderQuantityStep == 0,
-            p.Quantity, p.LimitCents, nominal, nominal >= c.MinimumOrderValueCents, open, p.Quantity <= open,
-            c.FixedOpeningOrderCashCeilingCents, nominal <= c.FixedOpeningOrderCashCeilingCents,
-            q.Ask, checked(p.Quantity * q.Ask * c.Multiplier), q.Ask <= p.LimitCents);
+        var terms = new SyntheticBuyGrid(c.OrderTickCents, c.OrderQuantityStep, c.MinimumOrderValueCents,
+            c.MaximumNativePotentialUnits, c.FixedOpeningOrderCashCeilingCents, c.Multiplier);
+        var measured = terms.Measure(p.Quantity, p.LimitCents, q.Ask, inUse);
+        return new(p.IntentId, measured.ValidLimitTick, measured.ValidQuantityStep, p.Quantity, p.LimitCents,
+            measured.Nominal, measured.MinOk, measured.Open, measured.NativeCapOk, c.FixedOpeningOrderCashCeilingCents,
+            measured.CashCapOk, q.Ask, measured.AskValued, measured.AskBelowOrAtLimit);
     }
 
     private static object Run(string[] args, Action<string, string> beforeApply)
@@ -257,7 +259,7 @@ internal static partial class Study
                 originalReceipt = terms.AcceptingReceipt;
                 limit = terms.LimitCents;
                 obs = f is Offer ? "observedFill" : f is Cancel c ? c.Type : throw Refuse();
-                if (f is Offer && q.Ask > terms.LimitCents)
+                if (f is Offer && !SyntheticBuyGrid.AskPermitted(q.Ask, terms.LimitCents))
                     outcome = "aboveAcceptedLimit";
                 else
                 {
