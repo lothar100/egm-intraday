@@ -1,0 +1,4 @@
+comparison	cutFrom	cutTo	strictlyEqualSemanticRows	mustAssertSpecificContinuationDifference	absentOutputNeverReconstructed
+all_six_before_effective	1	3	true	false	true
+late_factor_changed_future_ratio	1	4	true	true	true
+late_independent_basis_vs_early	1	3	true	true	true

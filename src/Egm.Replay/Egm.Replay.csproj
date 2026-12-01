@@ -1,9 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn;CheckSyntheticCorporateActionFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EgmSyntheticCorporateAction Condition="'$(EgmSyntheticCorporateAction)'==''">false</EgmSyntheticCorporateAction>
     <EgmNativeOrderGrid Condition="'$(EgmNativeOrderGrid)'==''">false</EgmNativeOrderGrid>
     <EgmNativeSameCut Condition="'$(EgmNativeSameCut)'==''">false</EgmNativeSameCut>
     <EgmNativeStrategyAllocation Condition="'$(EgmNativeStrategyAllocation)'==''">false</EgmNativeStrategyAllocation>
@@ -39,6 +40,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeOrderGrid)','true'))">
     <InternalsVisibleTo Include="Egm.NativeOrderGridEvidence" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmSyntheticCorporateAction)','true'))">
+    <InternalsVisibleTo Include="Egm.SyntheticCorporateActionEvidence" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -245,5 +249,31 @@
     <Error Condition="$([System.String]::Equals('$(EgmNativeOrderGrid)','true')) And
                       !$([System.String]::Copy('%(_OrderGridPath.FullPath)').StartsWith('$(_OrderGridRootSlash)', System.StringComparison.Ordinal))"
            Text="A native order-grid study build path escaped its dedicated artifact scope." />
+  </Target>
+  <Target Name="CheckSyntheticCorporateActionFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) And !$([System.String]::Equals('$(EgmSyntheticCorporateAction)','false'))"
+           Text="EgmSyntheticCorporateAction must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/synthetic-corporate-action-optin$')))"
+           Text="Synthetic corporate-action feature native friend requires an explicit absolute synthetic-corporate-action-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmSyntheticCorporateAction)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)synthetic-corporate-action-optin(/|$)'))"
+           Text="The synthetic-corporate-action-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')) Or $([System.String]::Equals('$(EgmNativePositionSlots)','true')) Or $([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) Or $([System.String]::Equals('$(EgmNativeSameCut)','true')) Or $([System.String]::Equals('$(EgmNativeOrderGrid)','true')))"
+           Text="Synthetic corporate-action feature and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmSyntheticCorporateAction)','true'))">
+      <_CorporateActionRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_CorporateActionRoot>
+      <_CorporateActionRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_CorporateActionRoot)'))</_CorporateActionRootSlash>
+      <_CorporateActionCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_CorporateActionCheckout>
+      <_CorporateActionCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_CorporateActionCheckout)'))</_CorporateActionCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_CorporateActionRoot)')) Or
+                       $([System.String]::Copy('$(_CorporateActionRootSlash)').StartsWith('$(_CorporateActionCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Synthetic corporate-action feature artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmSyntheticCorporateAction)','true'))">
+      <_CorporateActionPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) And
+                      !$([System.String]::Copy('%(_CorporateActionPath.FullPath)').StartsWith('$(_CorporateActionRootSlash)', System.StringComparison.Ordinal))"
+           Text="A synthetic corporate-action feature build path escaped its dedicated artifact scope." />
   </Target>
 </Project>

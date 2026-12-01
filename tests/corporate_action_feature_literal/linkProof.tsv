@@ -1,0 +1,7 @@
+profile	firstReconciledCut	direction	newShares	oldShares	currentRawMid	referenceRawMid	currentInReference	referenceInCurrent	rawMidRatioMinusOne	researchReturn
+forward-early	4	forwardSplit	2	1	51	100	102/1	50/1	-49/100	1/50
+forward-factor-late	5	forwardSplit	2	1	51	100	102/1	50/1	-49/100	1/50
+forward-late-alternate	5	forwardSplit	3	2	51	100	153/2	200/3	-49/100	-47/200
+forward-basis-late	5	forwardSplit	2	1	51	100	102/1	50/1	-49/100	1/50
+forward-neutral	4	forwardSplit	2	1	50	100	100/1	50/1	-1/2	0/1
+reverse	4	reverseSplit	1	2	200	100	100/1	200/1	1/1	0/1
