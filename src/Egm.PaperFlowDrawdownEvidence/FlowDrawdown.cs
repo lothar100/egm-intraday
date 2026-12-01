@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using Egm.Replay;
+using Egm.PaperValuation;
 using Egm.Snapshot;
 
 namespace Egm.PaperFlowDrawdownEvidence;
@@ -128,21 +129,15 @@ internal static class FlowDrawdown
 
         void Observe(Anchor anchor, Book book, Fill? fill = null, Transfer? transfer = null)
         {
-            BigInteger? tradingValue = book.HeldUnits == 0 ? booked : booked + book.HeldUnits * bid;
-            BigInteger? raw = tradingValue + opening + netTransfers;
-            BigInteger? normalized = raw - netTransfers;
-            BigInteger? drop = null;
-            if (normalized is { } level)
+            var mark = FlowNeutralMark.At(opening, booked, netTransfers, book.HeldUnits, bid, peak);
+            if (mark.ChangedHigh)
+                peakAt = anchor;
+            peak = mark.High;
+            if (mark.Drop is { } drop)
             {
-                if (level > peak)
-                {
-                    peak = level;
-                    peakAt = anchor;
-                }
-                drop = peak - level;
                 if (drop > worstDrop)
                 {
-                    worstDrop = drop.Value;
+                    worstDrop = drop;
                     worstPeak = peakAt;
                     troughAt = anchor;
                 }
@@ -155,7 +150,7 @@ internal static class FlowDrawdown
             points.Add(new(anchor, quote, book.HeldUnits == 0 ? "knownFlatCash" :
                 bid is null ? "unknownHeldWithoutCurrentReadyBid" : "markedAtCurrentNativeReadyBid",
                 book, fill, transfer?.Id, PaperMoney.Format(booked), PaperMoney.Format(netTransfers),
-                Fmt(raw), Fmt(normalized), PaperMoney.Format(peak), peakAt, Fmt(drop)));
+                Fmt(mark.Raw), Fmt(mark.Neutral), PaperMoney.Format(peak), peakAt, Fmt(mark.Drop)));
         }
 
         Observe(peakAt, ReadBook());

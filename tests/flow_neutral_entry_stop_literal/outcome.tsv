@@ -1,0 +1,4 @@
+profile	thresholdCents	declaredQuoteCuts	declaredMarksIncludingOpeningAndActualFills	unknownHeldMarks	nativeApplyIncludingRejects	nativeDrain	actualNativeFills	nativeCompleteIndex	endingControl	endingHeld	endingContingentBuys	endingWorking	lastKnownObservedHighCents	maxKnownDropCents	observedLargestAt	completeDeclaredMaximumCents	verifiedFlat
+settled-equality	21	12	16	2	9	1	3	10	draining	2	0	-	10026	21	6-beforeActions	-	false
+no-flow-equality	21	12	16	2	9	1	3	10	draining	2	0	-	10026	21	6-beforeActions	-	false
+settled-one-below	22	12	15	2	7	0	2	8	open	4	1	FLOW-C9	10026	21	6-beforeActions	-	false

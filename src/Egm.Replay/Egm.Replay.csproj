@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn;CheckSyntheticCorporateActionFriendOptIn;CheckNativeUniverseFriendOptIn;CheckCivilSessionFriendOptIn;CheckTradePrintLiquidityFriendOptIn;CheckCommonEntryFriendOptIn;CheckEntryOrderTermsFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn;CheckSyntheticCorporateActionFriendOptIn;CheckNativeUniverseFriendOptIn;CheckCivilSessionFriendOptIn;CheckTradePrintLiquidityFriendOptIn;CheckCommonEntryFriendOptIn;CheckEntryOrderTermsFriendOptIn;CheckFlowNeutralEntryStopFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <EgmCommonEntry Condition="'$(EgmCommonEntry)'==''">false</EgmCommonEntry>
     <EgmEntryOrderTerms Condition="'$(EgmEntryOrderTerms)'==''">false</EgmEntryOrderTerms>
+    <EgmFlowNeutralEntryStop Condition="'$(EgmFlowNeutralEntryStop)'==''">false</EgmFlowNeutralEntryStop>
     <EgmTradePrintLiquidity Condition="'$(EgmTradePrintLiquidity)'==''">false</EgmTradePrintLiquidity>
     <EgmCivilSession Condition="'$(EgmCivilSession)'==''">false</EgmCivilSession>
     <EgmNativeUniverse Condition="'$(EgmNativeUniverse)'==''">false</EgmNativeUniverse>
@@ -63,6 +64,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmEntryOrderTerms)','true'))">
     <InternalsVisibleTo Include="Egm.EntryOrderTermsEvidence" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmFlowNeutralEntryStop)','true'))">
+    <InternalsVisibleTo Include="Egm.FlowNeutralEntryStopEvidence" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -425,5 +429,31 @@
     <Error Condition="$([System.String]::Equals('$(EgmEntryOrderTerms)','true')) And
                       !$([System.String]::Copy('%(_EntryOrderTermsPath.FullPath)').StartsWith('$(_EntryOrderTermsRootSlash)', System.StringComparison.Ordinal))"
            Text="A synthetic entry-order-terms study build path escaped its dedicated artifact scope." />
+  </Target>
+  <Target Name="CheckFlowNeutralEntryStopFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmFlowNeutralEntryStop)','true')) And !$([System.String]::Equals('$(EgmFlowNeutralEntryStop)','false'))"
+           Text="EgmFlowNeutralEntryStop must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmFlowNeutralEntryStop)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/flow-neutral-entry-stop-optin$')))"
+           Text="Synthetic flow-neutral-entry-stop study native friend requires an explicit absolute flow-neutral-entry-stop-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmFlowNeutralEntryStop)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)flow-neutral-entry-stop-optin(/|$)'))"
+           Text="The flow-neutral-entry-stop-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmFlowNeutralEntryStop)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')) Or $([System.String]::Equals('$(EgmNativePositionSlots)','true')) Or $([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) Or $([System.String]::Equals('$(EgmNativeSameCut)','true')) Or $([System.String]::Equals('$(EgmNativeOrderGrid)','true')) Or $([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) Or $([System.String]::Equals('$(EgmNativeUniverse)','true')) Or $([System.String]::Equals('$(EgmCivilSession)','true')) Or $([System.String]::Equals('$(EgmTradePrintLiquidity)','true')) Or $([System.String]::Equals('$(EgmCommonEntry)','true')) Or $([System.String]::Equals('$(EgmEntryOrderTerms)','true')))"
+           Text="Synthetic flow-neutral-entry-stop study and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmFlowNeutralEntryStop)','true'))">
+      <_FlowNeutralEntryStopRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_FlowNeutralEntryStopRoot>
+      <_FlowNeutralEntryStopRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_FlowNeutralEntryStopRoot)'))</_FlowNeutralEntryStopRootSlash>
+      <_FlowNeutralEntryStopCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_FlowNeutralEntryStopCheckout>
+      <_FlowNeutralEntryStopCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_FlowNeutralEntryStopCheckout)'))</_FlowNeutralEntryStopCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmFlowNeutralEntryStop)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_FlowNeutralEntryStopRoot)')) Or
+                       $([System.String]::Copy('$(_FlowNeutralEntryStopRootSlash)').StartsWith('$(_FlowNeutralEntryStopCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Synthetic flow-neutral-entry-stop study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmFlowNeutralEntryStop)','true'))">
+      <_FlowNeutralEntryStopPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmFlowNeutralEntryStop)','true')) And
+                      !$([System.String]::Copy('%(_FlowNeutralEntryStopPath.FullPath)').StartsWith('$(_FlowNeutralEntryStopRootSlash)', System.StringComparison.Ordinal))"
+           Text="A synthetic flow-neutral-entry-stop study build path escaped its dedicated artifact scope." />
   </Target>
 </Project>

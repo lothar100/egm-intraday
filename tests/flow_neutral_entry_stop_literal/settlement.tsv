@@ -1,0 +1,5 @@
+physicalCut	observationId	flowId	state	direction	authoredAmountCents	sourceTicks	receiptTicks	settledDeltaCents	cumulativeSettledNetCents	pendingObservationParent
+3	FLOW-W-P	FLOW-W	pending	withdrawal	500	2810000	2920000	0	0	-
+4	FLOW-W-S	FLOW-W	settled	withdrawal	500	3810000	3980000	-500	-500	FLOW-W-P
+5	FLOW-D-P	FLOW-D	pending	contribution	700	4600000	7850000	0	-500	-
+6	FLOW-D-S	FLOW-D	settled	contribution	700	8910000	8950000	700	200	FLOW-D-P

@@ -1,0 +1,4 @@
+scope	id	side	original	filled	canceled	outstanding	lifecycle	cancelPending
+all	FLOW-B	buy	5	4	1	0	canceled	false
+equality	FLOW-S	sell	2	2	0	0	filled	false
+one-below	FLOW-C9	buy	1	0	0	1	open	false

@@ -1,0 +1,14 @@
+scope	cut	applyIndex	id	order	kind	commandSide	commandUnits	outcome	reason	fillSide	fillPriceCents	fillUnits	heldAfter	contingentBuyAfter	workingIdAfter	workingSideAfter	workingLeavesAfter	workingCancelPendingAfter
+all	1	1	FLOW-SUB-B	FLOW-B	submit	buy	5	accepted	-	-	-	-	0	5	FLOW-B	buy	5	false
+all	2	2	FLOW-FILL-B1	FLOW-B	fill	-	3	accepted	-	buy	101	3	3	2	FLOW-B	buy	2	false
+equality	6	3	FLOW-SAME-CUT	FLOW-C6	submit	buy	1	rejected	entriesDraining	-	-	-	3	2	FLOW-B	buy	2	true
+one-below	6	3	FLOW-SAME-CUT	FLOW-C6	submit	buy	1	rejected	workingOrderExists	-	-	-	3	2	FLOW-B	buy	2	false
+equality	7	4	FLOW-FILL-B2	FLOW-B	fill	-	1	accepted	-	buy	103	1	4	1	FLOW-B	buy	1	true
+one-below	7	4	FLOW-FILL-B2	FLOW-B	fill	-	1	accepted	-	buy	103	1	4	1	FLOW-B	buy	1	false
+equality	7	5	FLOW-CANCEL-REQ	FLOW-B	requestCancel	-	-	rejected	alreadyPending	-	-	-	4	1	FLOW-B	buy	1	true
+one-below	7	5	FLOW-CANCEL-REQ	FLOW-B	requestCancel	-	-	accepted	-	-	-	-	4	1	FLOW-B	buy	1	true
+all	8	6	FLOW-CANCEL-CONF	FLOW-B	confirmCancel	-	-	accepted	-	-	-	-	4	0	-	-	0	-
+equality	9	7	FLOW-AFTER-RECOVERY	FLOW-C9	submit	buy	1	rejected	entriesDraining	-	-	-	4	0	-	-	0	-
+one-below	9	7	FLOW-AFTER-RECOVERY	FLOW-C9	submit	buy	1	accepted	-	-	-	-	4	1	FLOW-C9	buy	1	false
+equality	10	8	FLOW-SUB-REDUCE	FLOW-S	submit	sell	2	accepted	-	-	-	-	4	0	FLOW-S	sell	2	false
+equality	11	9	FLOW-FILL-REDUCE	FLOW-S	fill	-	2	accepted	-	sell	107	2	2	0	-	-	0	-

@@ -1,0 +1,7 @@
+scope	cut	phase	thresholdCents	observedDropCents	edge	disposition	entryBefore	entryAfter	heldBefore	heldAfter	contingentBuyBefore	contingentBuyAfter	workingBefore	workingAfter	cancelPendingBefore	cancelPendingAfter
+equality	4	beforeActions	21	0	-	-	open	open	3	3	2	2	FLOW-B	FLOW-B	false	false
+equality	5	beforeActions	21	-	-	-	open	open	3	3	2	2	FLOW-B	FLOW-B	false	false
+equality	6	beforeActions	21	21	nativeEntryDrain	buyCancelRequested	open	draining	3	3	2	2	FLOW-B	FLOW-B	false	true
+one-below	6	beforeActions	22	21	-	-	open	open	3	3	2	2	FLOW-B	FLOW-B	false	false
+equality	9	beforeActions	21	0	-	-	draining	draining	4	4	0	0	-	-	-	-
+one-below	9	beforeActions	22	0	-	-	open	open	4	4	0	0	-	-	-	-
