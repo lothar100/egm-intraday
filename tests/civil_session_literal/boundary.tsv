@@ -1,0 +1,9 @@
+profile	cut	calendarObservedBefore	quoteEventInside	decisionReceiptInside	observedResult	quoteGateOtherwiseReady	expectedApply
+fall-first	2	no	yes	yes	calendarNotObserved	yes	0
+fall-first	3	yes	yes	yes	entrySubmitted	yes	1
+fall-first	5	yes	yes	no	receiptOutsideSession	yes	0
+fall-second	7	yes	no	yes	sourceOutsideSession	yes	0
+fall-second	9	yes	yes	yes	entrySubmitted	yes	1
+fall-second	11	yes	yes	no	receiptOutsideSession	yes	0
+spring-unique	2	yes	yes	yes	entrySubmitted	yes	1
+spring-unique	4	yes	yes	no	receiptOutsideSession	yes	0

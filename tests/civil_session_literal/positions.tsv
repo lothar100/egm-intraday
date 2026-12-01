@@ -1,0 +1,11 @@
+profile	fromCut	untilCut	held	slot	leaves	principal
+fall-first	1	2	0	-	0	1000
+fall-first	3	3	0	EARLY-ORD	1	1000
+fall-first	4	12	1	-	0	899
+fall-second	1	8	0	-	0	1000
+fall-second	9	9	0	LATE-ORD	1	1000
+fall-second	10	12	1	-	0	897
+spring-unique	1	1	0	-	0	1000
+spring-unique	2	2	0	SPRING-ORD	1	1000
+spring-unique	3	6	1	-	0	900
+allUnresolvedOrUnknownProfiles	1	last	0	-	0	1000

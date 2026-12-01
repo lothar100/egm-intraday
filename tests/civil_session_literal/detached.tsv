@@ -1,0 +1,7 @@
+selectedProfile	actualWithheldCut	candidateNativeId	bookBefore	expectedNativeAccept	viabilityIsInSeparateBook
+fall-first	2	UF2	flat	y	yes
+fall-second	3	FE3	flat	y	yes
+fall-first	9	FL9	replayActualFE3AndFE4Held1NoWorking	y	yes
+fall-first	5	FD5	replayActualFE3AndFE4Held1NoWorking	y	yes
+fall-second	7	FP7	flat	y	yes
+fall-second	11	FD11	replayActualFL9AndFL10Held1NoWorking	y	yes

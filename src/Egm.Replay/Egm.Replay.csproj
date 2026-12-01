@@ -1,9 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn;CheckSyntheticCorporateActionFriendOptIn;CheckNativeUniverseFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn;CheckSyntheticCorporateActionFriendOptIn;CheckNativeUniverseFriendOptIn;CheckCivilSessionFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EgmCivilSession Condition="'$(EgmCivilSession)'==''">false</EgmCivilSession>
     <EgmNativeUniverse Condition="'$(EgmNativeUniverse)'==''">false</EgmNativeUniverse>
     <EgmSyntheticCorporateAction Condition="'$(EgmSyntheticCorporateAction)'==''">false</EgmSyntheticCorporateAction>
     <EgmNativeOrderGrid Condition="'$(EgmNativeOrderGrid)'==''">false</EgmNativeOrderGrid>
@@ -47,6 +48,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeUniverse)','true'))">
     <InternalsVisibleTo Include="Egm.NativeUniverseEvidence" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmCivilSession)','true'))">
+    <InternalsVisibleTo Include="Egm.CivilSessionEvidence" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -305,5 +309,31 @@
     <Error Condition="$([System.String]::Equals('$(EgmNativeUniverse)','true')) And
                       !$([System.String]::Copy('%(_UniversePath.FullPath)').StartsWith('$(_UniverseRootSlash)', System.StringComparison.Ordinal))"
            Text="A synthetic point-in-time universe build path escaped its dedicated artifact scope." />
+  </Target>
+  <Target Name="CheckCivilSessionFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmCivilSession)','true')) And !$([System.String]::Equals('$(EgmCivilSession)','false'))"
+           Text="EgmCivilSession must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmCivilSession)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/civil-session-optin$')))"
+           Text="Synthetic civil-session study native friend requires an explicit absolute civil-session-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmCivilSession)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)civil-session-optin(/|$)'))"
+           Text="The civil-session-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmCivilSession)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')) Or $([System.String]::Equals('$(EgmNativePositionSlots)','true')) Or $([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) Or $([System.String]::Equals('$(EgmNativeSameCut)','true')) Or $([System.String]::Equals('$(EgmNativeOrderGrid)','true')) Or $([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) Or $([System.String]::Equals('$(EgmNativeUniverse)','true')))"
+           Text="Synthetic civil-session study and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmCivilSession)','true'))">
+      <_CivilSessionRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_CivilSessionRoot>
+      <_CivilSessionRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_CivilSessionRoot)'))</_CivilSessionRootSlash>
+      <_CivilSessionCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_CivilSessionCheckout>
+      <_CivilSessionCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_CivilSessionCheckout)'))</_CivilSessionCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmCivilSession)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_CivilSessionRoot)')) Or
+                       $([System.String]::Copy('$(_CivilSessionRootSlash)').StartsWith('$(_CivilSessionCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Synthetic civil-session study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmCivilSession)','true'))">
+      <_CivilSessionPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmCivilSession)','true')) And
+                      !$([System.String]::Copy('%(_CivilSessionPath.FullPath)').StartsWith('$(_CivilSessionRootSlash)', System.StringComparison.Ordinal))"
+           Text="A synthetic civil-session study build path escaped its dedicated artifact scope." />
   </Target>
 </Project>

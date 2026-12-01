@@ -1,0 +1,13 @@
+profile	fromCut	untilCut	receiptObserved	windowState
+fall-first	1	2	false	unknown
+fall-first	3	12	true	selected
+fall-second	1	2	false	unknown
+fall-second	3	12	true	selected
+fall-ambiguous	1	2	false	unknown
+fall-ambiguous	3	12	true	unresolved
+fall-conflict	1	2	false	unknown
+fall-conflict	3	12	true	unresolved
+fall-unobserved	1	12	false	unknown
+spring-unique	1	6	true	selected
+spring-proven-gap	1	6	true	unresolved
+spring-outside-coverage	1	6	true	unresolved
