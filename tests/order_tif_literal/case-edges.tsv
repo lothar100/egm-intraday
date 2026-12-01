@@ -1,0 +1,2 @@
+variant	cut	role	id	orderId	quantity	actualPriceCents	heldAfter	workingAfter	nativeCompleteIndex
+detachedNativeIgnoringApplicationLimit	9	testOnlyNativeFill	DETACHED-TIF-C9	TIF-ORDER-A1	1	106	4	-	8

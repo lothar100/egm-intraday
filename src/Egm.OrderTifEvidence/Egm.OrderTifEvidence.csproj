@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckOrderTifOptIn">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Egm.Replay/Egm.Replay.csproj" />
+    <ProjectReference Include="../Egm.SyntheticEntryRules/Egm.SyntheticEntryRules.csproj" />
+  </ItemGroup>
+  <Target Name="CheckOrderTifOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmOrderTif)','true'))"
+           Text="Synthetic order-tif study requires exact EgmOrderTif=true." />
+    <Error Condition="'$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/order-tif-optin$'))"
+           Text="Synthetic order-tif study requires an explicit absolute order-tif-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmOrderTif)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')) Or $([System.String]::Equals('$(EgmNativePositionSlots)','true')) Or $([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) Or $([System.String]::Equals('$(EgmNativeSameCut)','true')) Or $([System.String]::Equals('$(EgmNativeOrderGrid)','true')) Or $([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) Or $([System.String]::Equals('$(EgmNativeUniverse)','true')) Or $([System.String]::Equals('$(EgmCivilSession)','true')) Or $([System.String]::Equals('$(EgmTradePrintLiquidity)','true')) Or $([System.String]::Equals('$(EgmCommonEntry)','true')) Or $([System.String]::Equals('$(EgmEntryOrderTerms)','true')) Or $([System.String]::Equals('$(EgmFlowNeutralEntryStop)','true')))"
+           Text="Synthetic order-tif study and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmOrderTif)','true'))">
+      <_OrderTifRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_OrderTifRoot>
+      <_OrderTifRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_OrderTifRoot)'))</_OrderTifRootSlash>
+      <_OrderTifCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_OrderTifCheckout>
+      <_OrderTifCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_OrderTifCheckout)'))</_OrderTifCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmOrderTif)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_OrderTifRoot)')) Or
+                       $([System.String]::Copy('$(_OrderTifRootSlash)').StartsWith('$(_OrderTifCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Synthetic order-tif study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmOrderTif)','true'))">
+      <_OrderTifPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmOrderTif)','true')) And
+                      !$([System.String]::Copy('%(_OrderTifPath.FullPath)').StartsWith('$(_OrderTifRootSlash)', System.StringComparison.Ordinal))"
+           Text="A synthetic order-tif study build path escaped its dedicated artifact scope." />
+  </Target>
+</Project>

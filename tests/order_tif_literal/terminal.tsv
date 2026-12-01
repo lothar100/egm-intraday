@@ -1,0 +1,4 @@
+profile	physicalCuts	nativeApplyIncludingRejected	nativeActualFills	actualExpiryCancelRequests	actualAcceptedCancelConfirmations	actualGlobalEntryTransitions	nativeCompleteIndex	entryControl	heldUnits	workingId	workingGeneration	actualBuyLeaves	reservedCents	actualGrossNativeBuyCostCents	verifiedFlat
+expiry-receiver-equal	10	7	3	1	1	0	8	open	3	TIF-ORDER-B2	2	2	220	309	false
+expiry-stale-receiver-equal	10	7	3	1	1	0	8	open	3	TIF-ORDER-B2	2	2	220	309	false
+expiry-not-observed	10	6	3	0	0	0	7	open	3	TIF-ORDER-A1	1	1	105	309	false

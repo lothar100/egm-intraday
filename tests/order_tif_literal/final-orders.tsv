@@ -1,0 +1,4 @@
+scope	id	orderGeneration	side	original	filled	canceled	outstanding	lifecycle	cancelPending
+expired	TIF-ORDER-A1	1	buy	4	3	1	0	canceled	false
+expired	TIF-ORDER-B2	2	buy	2	0	0	2	open	false
+not-observed	TIF-ORDER-A1	1	buy	4	3	0	1	partial	false

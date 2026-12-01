@@ -1,0 +1,13 @@
+scope	cut	applyIndex	id	type	orderId	generation	outcome	reason	actualFillUnits	actualFillCents	heldAfter	workingAfter	leavesAfter	cancelPendingAfter	reservedCentsAfter
+all	1	1	TIF-SUB-A	submit	TIF-ORDER-A1	1	accepted	-	0	-	0	TIF-ORDER-A1	4	false	420
+all	2	2	TIF-FILL-EARLY	fill	TIF-ORDER-A1	1	accepted	-	1	101	1	TIF-ORDER-A1	3	false	315
+ready-expiry	4	3	TIF-REQ-EXPIRY	requestCancel	TIF-ORDER-A1	1	accepted	-	0	-	1	TIF-ORDER-A1	3	true	315
+ready-expiry	4	4	TIF-FILL-SAMECUT	fill	TIF-ORDER-A1	1	accepted	-	1	103	2	TIF-ORDER-A1	2	true	210
+stale-expiry+not-observed	4	3	TIF-FILL-SAMECUT	fill	TIF-ORDER-A1	1	accepted	-	1	103	2	TIF-ORDER-A1	2	false	210
+stale-expiry	5	4	TIF-REQ-EXPIRY	requestCancel	TIF-ORDER-A1	1	accepted	-	0	-	2	TIF-ORDER-A1	2	true	210
+expired	6	5	TIF-FILL-LATE	fill	TIF-ORDER-A1	1	accepted	-	1	105	3	TIF-ORDER-A1	1	true	105
+not-observed	6	4	TIF-FILL-LATE	fill	TIF-ORDER-A1	1	accepted	-	1	105	3	TIF-ORDER-A1	1	false	105
+expired	7	6	TIF-CONFIRM	confirmCancel	TIF-ORDER-A1	1	accepted	-	0	-	3	-	0	-	0
+not-observed	7	5	TIF-CONFIRM	confirmCancel	TIF-ORDER-A1	1	rejected	cancelNotPending	0	-	3	TIF-ORDER-A1	1	false	105
+expired	8	7	TIF-SUB-B	submit	TIF-ORDER-B2	2	accepted	-	0	-	3	TIF-ORDER-B2	2	false	220
+not-observed	8	6	TIF-SUB-B	submit	TIF-ORDER-B2	2	rejected	workingOrderExists	0	-	3	TIF-ORDER-A1	1	false	105

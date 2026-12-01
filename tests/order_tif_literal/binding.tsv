@@ -1,0 +1,5 @@
+generation	orderId	intentId	actualSubmitId	actualSubmitCut	actualAcceptanceReceiverTicks	limitCents	deadlineReceiverTicks	scope
+1	TIF-ORDER-A1	TIF-INTENT-A	TIF-SUB-A	1	1000000	105	4400000	ready-expiry
+1	TIF-ORDER-A1	TIF-INTENT-A	TIF-SUB-A	1	1000000	105	8000000	stale-expiry
+1	TIF-ORDER-A1	TIF-INTENT-A	TIF-SUB-A	1	1000000	105	13250000	not-observed
+2	TIF-ORDER-B2	TIF-INTENT-B	TIF-SUB-B	8	11000000	110	13750000	expired

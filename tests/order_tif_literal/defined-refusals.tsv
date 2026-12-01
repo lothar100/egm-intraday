@@ -1,0 +1,5 @@
+scope	cut	id	legalInterpretation	nativeApply	result
+not-observed	7	TIF-CONFIRM	wellFormedBoundButNoActualPendingCancel	true	cancelNotPending
+not-observed	8	TIF-SUB-B	newGenerationDistinctNativeIdButOldSlotRemains	true	workingOrderExists
+expired	9	TIF-FILL-OVERLIMIT	wellFormedOriginalLinkButNoMatchingActualOpenOrder	false	noAcceptedOpenOrigin
+not-observed	9	TIF-FILL-OVERLIMIT	actualOwnedOriginalWorking1ReadyAsk106OutsideImmutable105	false	aboveAcceptedLimit

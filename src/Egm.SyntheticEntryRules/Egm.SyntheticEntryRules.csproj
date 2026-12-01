@@ -11,5 +11,6 @@
     <InternalsVisibleTo Include="Egm.CommonEntryEvidence" />
     <InternalsVisibleTo Include="Egm.NativeOrderGridEvidence" />
     <InternalsVisibleTo Include="Egm.EntryOrderTermsEvidence" />
+    <InternalsVisibleTo Include="Egm.OrderTifEvidence" />
   </ItemGroup>
 </Project>
