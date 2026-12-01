@@ -1,0 +1,3 @@
+amount	orderOrScope	knownPaidBeforeB	knownLeavesBeforeB	hypotheticalMathBeforeB	assumedCap	remaining	ifGenuineCurrentWouldSize	viableNativeGrid	oraclesUse
+original-accepted-native	A	CLOSED315	CLOSED0	315	1889	1574	12	true	known no-correction and tie, not corrected
+counterfactual-price-only-amendment	A	UNAVAILABLE	UNAVAILABLE	312	1889	1577	12	true	not an agreed booked amount, no actual authorization

@@ -1,0 +1,6 @@
+profile	C6NewIntent	C6ActualApply	C7ReplayedIntent	C7NewIntent	C7ActualApply	C6AState	C7ALocalState
+complete-no-correction	AMF-INTENT-B6	AMF-SUBMIT-B6	null	null	null	3-held-315-historical	3-held-315-historical
+at-cut-correction	AMF-INTENT-B6	AMF-SUBMIT-B6	null	null	null	3-held-315-historical	3-held-315-historical
+prior-correction-sticky	AMF-INTENT-B6	null	AMF-INTENT-B6	AMF-INTENT-B7	null	3-held-315-historical	3-held-315-historical
+incomplete-coverage	AMF-INTENT-B6	null	AMF-INTENT-B6	AMF-INTENT-B7	null	3-held-315-historical	3-held-315-historical
+complete-late-native-positive	null	null	null	AMF-INTENT-B7	AMF-SUBMIT-B7	3-held-315-historical	3-held-315-historical

@@ -1,0 +1,6 @@
+profile	AWorking	AHeld	NativeAHistoricPaid	AOriginal	AFilled	ACanceled	ALeaves	APending	ACount	AFills	BWorking	BHeld	BOriginal	BLeaves	BCount	BFills	TotalComplete	C8CurrentBudget
+complete-no-correction	null	3	315	9	3	6	0	false	4	1	AMF-ORDER-B6	0	12	12	1	0	2	null
+at-cut-correction	null	3	315	9	3	6	0	false	4	1	AMF-ORDER-B6	0	12	12	1	0	2	null
+prior-correction-sticky	null	3	315	9	3	6	0	false	4	1	null	0	null	0	0	0	2	null
+incomplete-coverage	null	3	315	9	3	6	0	false	4	1	null	0	null	0	0	0	2	null
+complete-late-native-positive	null	3	315	9	3	6	0	false	4	1	AMF-ORDER-B7	0	12	12	1	0	2	null

@@ -40,6 +40,7 @@ internal static partial class Study
         {
             private readonly Local data;
             private readonly Action<string, string?, int, string?> trace;
+            private readonly WireShape shape;
             private readonly StringWriter wire = new(CultureInfo.InvariantCulture);
             private readonly PaperOrderProcessor native;
             private readonly IEnumerator<QuoteAudit> raw;
@@ -49,10 +50,11 @@ internal static partial class Study
             private string? actualRequest;
             private bool ended;
 
-            internal Book(Local data, Action<string, string?, int, string?> trace)
+            internal Book(Local data, Action<string, string?, int, string?> trace, WireShape? shape = null)
             {
                 this.data = data;
                 this.trace = trace;
+                this.shape = shape ?? OriginalWire;
                 trace("construct", data.Participant.Code, 0, null);
                 native = new(new PaperLedger(wire), NativeCap);
                 raw = new QuoteReplayReader(QuoteAge).Read(data.Tape.Raw).GetEnumerator();
@@ -61,7 +63,7 @@ internal static partial class Study
 
             internal Quote Observe(int cut)
             {
-                Need(!ended && cut == observed + 1 && cut <= CutCount);
+                Need(!ended && cut == observed + 1 && cut <= shape.Cuts);
                 trace("quote", data.Participant.Code, cut, null);
                 Need(raw.MoveNext());
                 var q = data.Tape.Quotes[cut - 1];
@@ -158,7 +160,7 @@ internal static partial class Study
                     e.LinkedAcceptingReceiverOffsetTicks == t.Receiver && e.LinkedAcceptingQuoteLfSha256 == t.RawQuoteLfSha256 &&
                     e.ExpectedImmutableLimitCents == t.LimitCents && e.RawOwnQuoteLfSha256 == q.Pin &&
                     e.EventOffsetTicks == q.Clock.Event && e.ReceiptOffsetTicks == q.Clock.Receiver);
-                string kind = e.Domain[(Domain.Length + 7)..]; // Exact closed prepare shape is Domain + "/owned-" + action.
+                string kind = e.Domain[(shape.ScopeDomain.Length + 7)..]; // Exact closed prepare shape is Domain + "/owned-" + action.
                 PaperOrder expect;
                 PaperFill? fill = null;
                 int nextHeld = held, nextPaid = paid;
@@ -210,14 +212,14 @@ internal static partial class Study
 
             internal NativeTerminal Finish()
             {
-                Need(!ended && observed == CutCount && raw.Current.Result == QuoteResult.MarketClosed && !raw.MoveNext());
+                Need(!ended && observed == shape.Cuts && raw.Current.Result == QuoteResult.MarketClosed && !raw.MoveNext());
                 var result = Read();
-                trace("complete", data.Participant.Code, CutCount, null);
+                trace("complete", data.Participant.Code, shape.Cuts, null);
                 native.Complete(new PaperScenario(data.Tape.Pin, data.Tape.Raw, []), QuoteAge, applies);
                 string line = Next();
                 var c = Native<LedgerComplete>(line);
                 PaperOrder[] roster = last is null ? [] : [last];
-                Need(c is { SchemaVersion: 1, Kind: "complete", QuoteCount: CutCount, MaxQuoteAgeMs: QuoteAge } &&
+                Need(c is { SchemaVersion: 1, Kind: "complete", MaxQuoteAgeMs: QuoteAge } && c.QuoteCount == shape.Cuts &&
                     c.QuoteSha256 == data.Tape.Pin && c.ActionCount == applies && c.FillCount == fills && c.Index == applies + 1 &&
                     c.Position == result.Held && c.WorkingOrderId == result.Working?.OrderId && c.Orders.SequenceEqual(roster) && Read() == result);
                 ended = true;

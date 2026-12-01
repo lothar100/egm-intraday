@@ -1,0 +1,6 @@
+profile	C6WindowThrough	C6LogicalHighwater	C6Policy	C6VisibleFirst	C6VisibleReplay	C6PreB_CurrentPaid	C6PreB_Room	C6BDecision	C6NativeB	C7WindowThrough	C7LogicalHighwater	C7Policy	C7VisibleFirst	C7VisibleReplay	C7PreB_CurrentPaid	C7PreB_Room	C7BReplay	C7BDecision	C7NativeB
+complete-no-correction	9999999	0	known	0	0	315	1574	admitted12	true	10999999	0	known	0	0	315	314	none	noIntent	false
+at-cut-correction	9999999	0	known	0	0	315	1574	admitted12	true	10999999	1	correctionUnreconciled	1	1	null	null	none	noIntent	false
+prior-correction-sticky	9999999	1	correctionUnreconciled	1	0	null	null	withheldCorrection	false	10999999	1	correctionUnreconciled	1	1	null	null	withheldCorrection	withheldCorrection	false
+incomplete-coverage	9999998	0	correctionCoverageUnavailable	0	0	null	null	withheldCoverage	false	10999998	0	correctionCoverageUnavailable	0	0	null	null	withheldCoverage	withheldCoverage	false
+complete-late-native-positive	9999999	0	known	0	0	315	1574	noIntent	false	10999999	0	known	0	0	315	1574	none	admitted12	true

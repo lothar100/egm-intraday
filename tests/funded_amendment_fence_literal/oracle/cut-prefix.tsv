@@ -1,0 +1,6 @@
+cut	AStatus	BStatus	GlobalPaid	GlobalWorking	GlobalFunded	GlobalRoom	ConsumedProposal	ActualApplyInOrder
+1	Ready	Ready	0	0	0	1889	none	none
+2	Ready	Ready	0	945	945	944	AMF-INTENT-A2	AMF-SUBMIT-A2
+3	Ready	Ready	0	945	945	944	none	AMF-CANCEL-A
+4	Ready	Ready	315	630	945	944	none	AMF-FILL-A
+5	StaleQuote	Ready	315	0	315	1574	none	AMF-CONFIRM-A

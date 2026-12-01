@@ -1,0 +1,24 @@
+wrong-raw-native-root	prior-correction-sticky	corrections=cases/wrong-raw-native-root/corrections
+coherent-forged-root-pin-every-role	prior-correction-sticky	corrections=cases/coherent-forged-root-pin-every-role/corrections	watermarks=cases/coherent-forged-root-pin-every-role/watermarks
+foreign-amended-generation	prior-correction-sticky	corrections=cases/foreign-amended-generation/corrections
+changed-amended-quantity	prior-correction-sticky	corrections=cases/changed-amended-quantity/corrections
+same-price-no-amendment	prior-correction-sticky	corrections=cases/same-price-no-amendment/corrections
+foreign-native-fill-id	prior-correction-sticky	corrections=cases/foreign-native-fill-id/corrections
+correction-causality-equal-root-receiver	prior-correction-sticky	corrections=cases/correction-causality-equal-root-receiver/corrections
+first-delivery-clock-unbound	prior-correction-sticky	corrections=cases/first-delivery-clock-unbound/corrections
+replayed-price-changed	prior-correction-sticky	corrections=cases/replayed-price-changed/corrections
+reversed-correction-deliveries	prior-correction-sticky	corrections=cases/reversed-correction-deliveries/corrections
+proffered-foreign-correction-source	prior-correction-sticky	corrections=cases/proffered-foreign-correction-source/corrections
+watermark-wrong-book	prior-correction-sticky	watermarks=cases/watermark-wrong-book/watermarks
+false-prior-highwater	prior-correction-sticky	watermarks=cases/false-prior-highwater/watermarks
+false-at-cut-highwater	at-cut-correction	watermarks=cases/false-at-cut-highwater/watermarks
+watermark-future-through-observation	prior-correction-sticky	watermarks=cases/watermark-future-through-observation/watermarks
+malformed-terminal-despite-rebind	prior-correction-sticky	B/quotes=cases/malformed-terminal-despite-rebind/B/quotes	frontiers=cases/malformed-terminal-despite-rebind/frontiers
+paired-current-receiver-mismatch	prior-correction-sticky	A/quotes=cases/paired-current-receiver-mismatch/A/quotes	frontiers=cases/paired-current-receiver-mismatch/frontiers
+raw-quote-role-omitted	prior-correction-sticky	frontiers=cases/raw-quote-role-omitted/frontiers
+confirmation-lineage-changed	prior-correction-sticky	A/executions=cases/confirmation-lineage-changed/A/executions
+foreign-entry-owned-evidence	prior-correction-sticky	B/allowances=cases/foreign-entry-owned-evidence/B/allowances
+altered-consumed-B6-replay	prior-correction-sticky	frontiers=cases/altered-consumed-B6-replay/frontiers
+wrong-watermark-contract-version	prior-correction-sticky	watermarks=cases/wrong-watermark-contract-version/watermarks
+missing-final-lf	prior-correction-sticky	A/quotes=cases/missing-final-lf/A/quotes
+plan-role-order	prior-correction-sticky

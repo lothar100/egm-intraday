@@ -1,0 +1,3 @@
+fixture	participant	physicalCut	decisionReceiver	ownAskCents	labelLimit	nativeUnits	nativeApply	nativeComplete	held	leaves	fills
+b-cut6	B	6	10000000	100	105	12	1	1	0	12	0
+b-cut7	B	7	11000000	100	105	12	1	1	0	12	0

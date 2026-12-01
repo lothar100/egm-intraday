@@ -1,0 +1,3 @@
+profile	amendmentId	logicalSequence	sourceEvent	firstPhysicalOrdinal	firstReceipt	repeatOrdinal	repeatReceipt	genuineQty	correctedPrice	parentId	firstVisibleCut	firstConsumerGateCut
+prior-correction-sticky	AMF-CORRECTION1	1	9300000	1	9999999	2	10850000	3	104	AMF-FILL-A	6	6
+at-cut-correction	AMF-CORRECTION1	1	9300000	1	10000000	2	10850000	3	104	AMF-FILL-A	7	7

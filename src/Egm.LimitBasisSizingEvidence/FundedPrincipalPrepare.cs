@@ -103,18 +103,24 @@ internal static partial class Study
                     Prefix("buyingPower"), Prefix("participation"), Prefix("authorization")));
         }
 
-        private static CivilStamp CivilTime(Stamp stamp)
+        private sealed record WireShape(string ScopeDomain, PortfolioKey Portfolio, string UtcDate, long Origin, int Cuts,
+            long Close, long Horizon, string CivilIdPrefix, string ZonePrefix, string BPrintDomain, int BPrintPairs);
+
+        private static readonly WireShape OriginalWire = new(Domain, Scope, "2035-07-21T", OriginTicks, CutCount, ClosingReceiver,
+            WindowHorizon, "FUN-", "Funded-Synthetic-", Domain, 3);
+
+        private static CivilStamp CivilTime(Stamp stamp, WireShape shape)
         {
             Need(stamp is { Local.Length: 27, Fold: 0, OffsetMinutes: 0 } &&
-                stamp.Local.StartsWith("2035-07-21T", StringComparison.Ordinal));
+                stamp.Local.StartsWith(shape.UtcDate, StringComparison.Ordinal));
             Need(DateTime.TryParseExact(stamp.Local, LocalFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt) &&
                 dt.Kind == DateTimeKind.Unspecified);
             return new(dt.Ticks, stamp.Fold, stamp.OffsetMinutes);
         }
 
-        private static Tape BindQuotes(Participant p, byte[] raw, string pin)
+        private static Tape BindQuotes(Participant p, byte[] raw, string pin, WireShape shape)
         {
-            var rows = Lines(raw, CutCount, CutCount, 480);
+            var rows = Lines(raw, shape.Cuts, shape.Cuts, 480);
             for (int i = 0; i < rows.Length; ++i)
             {
                 using var d = JsonDocument.Parse(rows[i], Elements);
@@ -123,7 +129,7 @@ internal static partial class Study
                     "sequence", "kind", "eventAtUtc", "receivedAtUtc", "bid", "ask", "marketStatus" }, StringComparer.Ordinal) &&
                     q.GetProperty("schemaVersion").GetInt32() == 1 &&
                     q.GetProperty("kind").GetString() == (i == 0 ? "snapshot" : "update") &&
-                    q.GetProperty("marketStatus").GetString() == (i == CutCount - 1 ? "closed" : "open") &&
+                    q.GetProperty("marketStatus").GetString() == (i == shape.Cuts - 1 ? "closed" : "open") &&
                     Price.IsMatch(q.GetProperty("bid").GetRawText()) && Price.IsMatch(q.GetProperty("ask").GetRawText()));
                 _ = Utc(q.GetProperty("eventAtUtc").GetString());
                 _ = Utc(q.GetProperty("receivedAtUtc").GetString());
@@ -132,21 +138,21 @@ internal static partial class Study
             var audited = new QuoteReplayReader(QuoteAge).Read(rows).Select((a, i) =>
             {
                 var q = a.Quote;
-                long ev = q.EventAtUtc.UtcTicks - OriginTicks, rc = q.ReceivedAtUtc.UtcTicks - OriginTicks;
+                long ev = q.EventAtUtc.UtcTicks - shape.Origin, rc = q.ReceivedAtUtc.UtcTicks - shape.Origin;
                 int bid = Cents(q.Bid), ask = Cents(q.Ask);
                 Need(a.Line == i + 1 && q.Sequence == i + 1 && q.Source == p.Market.QuoteSource && q.Instrument == p.Market.Instrument &&
-                    ev > prevEvent && rc > prevReceipt && ev <= rc && rc <= ClosingReceiver && bid < ask &&
-                    (i == 0 ? a.Result == QuoteResult.Ready : i == CutCount - 1 ? a.Result == QuoteResult.MarketClosed :
+                    ev > prevEvent && rc > prevReceipt && ev <= rc && rc <= shape.Close && bid < ask &&
+                    (i == 0 ? a.Result == QuoteResult.Ready : i == shape.Cuts - 1 ? a.Result == QuoteResult.MarketClosed :
                         a.Result is QuoteResult.Ready or QuoteResult.StaleQuote));
                 prevEvent = ev; prevReceipt = rc;
-                return new Quote(i + 1, a, new(p.MarketScope, ev, rc, OriginTicks), bid, ask,
+                return new Quote(i + 1, a, new(p.MarketScope, ev, rc, shape.Origin), bid, ask,
                     PinnedSyntheticInput.Hash(Encoding.ASCII.GetBytes(rows[i] + "\n")));
             }).ToArray();
-            Need(audited.Length == CutCount);
+            Need(audited.Length == shape.Cuts);
             return new(pin, rows, audited);
         }
 
-        private static Dictionary<int, Funds> BindAllowances(Participant p, Candidate[] current, byte[] data, HashSet<string> ids)
+        private static Dictionary<int, Funds> BindAllowances(Participant p, Candidate[] current, byte[] data, HashSet<string> ids, WireShape shape)
         {
             string[] types = ["authorization", "risk", "notional", "buyingPower", "participation"];
             var s = p.Sources;
@@ -161,12 +167,12 @@ internal static partial class Study
                 for (int i = 0; i < 5; ++i)
                 {
                     var w = set[i];
-                    Need(w is { SchemaVersion: 1, Domain: Domain + "/allowance-observation" } && w.Portfolio == Scope &&
+                    Need(w.SchemaVersion == 1 && w.Domain == shape.ScopeDomain + "/allowance-observation" && w.Portfolio == shape.Portfolio &&
                         w.Market == p.Market && w.Owner == p.Owner && w.Participant == p.Code &&
                         w.AuthorizedPhysicalCut == a.AuthorizedPhysicalCut && w.IntentId == a.IntentId && w.Order == a.Order &&
                         w.AuthorityId == a.AuthorityId && w.RawOwnQuoteLfSha256 == a.RawOwnQuoteLfSha256 && w.EvidenceType == types[i] &&
                         w.EvidenceSource == sources[i] && Id(w.EvidenceId) && ids.Add(w.EvidenceId) && w.SourceOffsetTicks > 0 &&
-                        w.SourceOffsetTicks <= w.ReceiptOffsetTicks && w.ReceiptOffsetTicks <= ClosingReceiver);
+                        w.SourceOffsetTicks <= w.ReceiptOffsetTicks && w.ReceiptOffsetTicks <= shape.Close);
                 }
                 int? limit = From<AuthorityAmount>(set[0].Payload).ApprovedLimitCents;
                 Need(limit is null || limit is > 0 and <= LocalCeiling && limit == a.ImmutableLimitCents);
@@ -178,36 +184,37 @@ internal static partial class Study
             return mapped;
         }
 
-        private static Local BindLocal(Participant p, Tape q, byte[][] raw, int start, Candidate[] candidates, HashSet<string> ids)
+        private static Local BindLocal(Participant p, Tape q, byte[][] raw, int start, Candidate[] candidates, HashSet<string> ids, WireShape shape)
         {
             var scope = p.MarketScope;
-            string coverageId = "FUN-" + p.Code + "-CIVIL-COVER", zone = "Funded-Synthetic-" + p.Code;
+            string coverageId = shape.CivilIdPrefix + p.Code + "-CIVIL-COVER", zone = shape.ZonePrefix + p.Code;
             var off = From<OffsetRole>(Lines(raw[start + 1], 1, 1, MaxRole)[0]);
-            Need(off is { SchemaVersion: 1, Domain: Domain + "/offset-coverage" } && off.Market == p.Market &&
+            Need(off.SchemaVersion == 1 && off.Domain == shape.ScopeDomain + "/offset-coverage" && off.Market == p.Market &&
                 off.EvidenceSource == p.Sources.Offsets && off.CoverageId == coverageId && off.SyntheticZone == zone &&
                 off.Segments is [{ OffsetMinutes: 0 }]);
             var civil = CivilRules.Bind(scope, p.Sources.Offsets, off.Segments.Select(s =>
                 new CivilOffset(scope, off.EvidenceSource, s.Id, Utc(s.UtcFromInclusive), Utc(s.UtcUntilExclusive), s.OffsetMinutes)));
             var cal = From<CalendarRole>(Lines(raw[start + 2], 1, 1, MaxRole)[0]);
-            Need(cal is { SchemaVersion: 1, Domain: Domain + "/calendar-observation" } && cal.Market == p.Market &&
+            Need(cal.SchemaVersion == 1 && cal.Domain == shape.ScopeDomain + "/calendar-observation" && cal.Market == p.Market &&
                 cal.EvidenceSource == p.Sources.Calendar && cal.CoverageId == coverageId && cal.SyntheticZone == zone &&
                 Id(cal.ReceiptId) && ids.Add(cal.ReceiptId) && Id(cal.CalendarId) && cal.SourcePublishedOffsetTicks > 0 &&
-                cal.SourcePublishedOffsetTicks <= cal.ObservedReceiptOffsetTicks && cal.ObservedReceiptOffsetTicks <= ClosingReceiver);
-            var window = civil.Normalize(CivilTime(cal.Open), CivilTime(cal.EntryCutoff), CivilTime(cal.SessionEnd));
+                cal.SourcePublishedOffsetTicks <= cal.ObservedReceiptOffsetTicks && cal.ObservedReceiptOffsetTicks <= shape.Close);
+            var window = civil.Normalize(CivilTime(cal.Open, shape), CivilTime(cal.EntryCutoff, shape), CivilTime(cal.SessionEnd, shape));
             Need(window.Bounds is not null);
             var mm = From<MemberRole>(Lines(raw[start + 3], 1, 1, MaxRole)[0]);
-            Need(mm is { SchemaVersion: 1, Domain: Domain + "/membership-observation", PhysicalOrdinal: 1 } &&
+            Need(mm is { SchemaVersion: 1, PhysicalOrdinal: 1 } && mm.Domain == shape.ScopeDomain + "/membership-observation" &&
                 mm.Market == p.Market && mm.Owner == p.Owner && Id(mm.ReceiptId) && ids.Add(mm.ReceiptId) &&
-                mm.SourcePublishedOffsetTicks > 0 && mm.ObservedReceiptOffsetTicks <= ClosingReceiver &&
-                mm.EffectiveUntilEventTicksExclusive <= WindowHorizon);
+                mm.SourcePublishedOffsetTicks > 0 && mm.ObservedReceiptOffsetTicks <= shape.Close &&
+                mm.EffectiveUntilEventTicksExclusive <= shape.Horizon);
             var memberships = MembershipTape.Bind(scope, p.OwnerScope,
                 [new MembershipFact(scope, p.OwnerScope, mm.ReceiptId, mm.RevisionId, mm.State, mm.EffectiveFromEventTicks,
                     mm.EffectiveUntilEventTicksExclusive, mm.SourcePublishedOffsetTicks, mm.ObservedReceiptOffsetTicks, mm.SupersedesRevisionId)]);
-            int coverageCount = p.Code == "A" ? 1 : 3;
+            int coverageCount = p.Code == "A" ? 1 : shape.BPrintPairs;
+            string printDomain = p.Code == "A" ? shape.ScopeDomain : shape.BPrintDomain;
             var prints = Lines(raw[start + 4], 2 * coverageCount, 2 * coverageCount, 1400).Select(s =>
             {
                 var w = From<TradeRole>(s);
-                Need(w is { SchemaVersion: 1, Domain: Domain + "/print-observation" } &&
+                Need(w.SchemaVersion == 1 && w.Domain == printDomain + "/print-observation" &&
                     w.Market == p.Market && w.EvidenceSource == p.Sources.Prints);
                 var f = w.Payload;
                 return new PrintObservation(scope, w.EvidenceSource, w.PhysicalOrdinal, w.ObservedReceiptOffsetTicks,
@@ -216,23 +223,24 @@ internal static partial class Study
             var coverage = Lines(raw[start + 5], coverageCount, coverageCount, 1400).Select(s =>
             {
                 var w = From<CoverageRole>(s);
-                Need(w is { SchemaVersion: 1, Domain: Domain + "/print-coverage" } && w.Market == p.Market &&
+                Need(w.SchemaVersion == 1 && w.Domain == printDomain + "/print-coverage" && w.Market == p.Market &&
                     w.EvidenceSource == p.Sources.Coverage && Id(w.ReceiptId) && ids.Add(w.ReceiptId));
                 return new CoverageFact(scope, w.EvidenceSource, w.PhysicalOrdinal, w.ReceiptId, w.FromSourceEventOpenTicks,
                     w.ThroughSourceEventInclusiveTicks, w.SourcePublishedOffsetTicks, w.ObservedReceiptOffsetTicks, w.CoverageKind);
             }).ToArray();
-            var trades = TradeTape.Bind(scope, p.Sources.Prints, p.Sources.Coverage, prints, coverage, ClosingReceiver);
+            var trades = TradeTape.Bind(scope, p.Sources.Prints, p.Sources.Coverage, prints, coverage, shape.Close);
             return new(p, q, memberships, civil, cal, window, trades,
                 new(ExpectedGrid.PriceTickCents, ExpectedGrid.QuantityStep, ExpectedGrid.MinOrderValueCents, NativeCap, LocalCeiling, OneMultiplier),
-                BindAllowances(p, candidates, raw[start + 6], ids));
+                BindAllowances(p, candidates, raw[start + 6], ids, shape));
         }
 
-        private static LifeWire ValidateLifecycle(string row, Candidate origin, Tape a, int ordinal, HashSet<string> ids, string? request)
+        private static LifeWire ValidateLifecycle(string row, Candidate origin, Tape a, int ordinal, HashSet<string> ids, string? request,
+            WireShape shape, string requestSource, string fillSource, string terminalSource)
         {
             var w = From<LifeWire>(row);
             int cut = ordinal + 2;
             var q = a.Quotes[cut-1];
-            Need(w is { SchemaVersion: 1, Participant: "A", LinkedAcceptingPhysicalCut: 2 } && w.Portfolio == Scope &&
+            Need(w is { SchemaVersion: 1, Participant: "A", LinkedAcceptingPhysicalCut: 2 } && w.Portfolio == shape.Portfolio &&
                 w.Market == origin.Market && w.Owner == origin.Owner && w.Order == origin.Order && w.LinkedIntentId == origin.IntentId &&
                 w.LinkedActualSubmitId == origin.NativeSubmitId && w.LinkedAcceptingReceiverOffsetTicks == origin.CohortReceiverOffsetTicks &&
                 w.LinkedAcceptingQuoteLfSha256 == origin.RawOwnQuoteLfSha256 && w.ExpectedImmutableLimitCents == origin.ImmutableLimitCents &&
@@ -254,11 +262,11 @@ internal static partial class Study
                 .Concat(tail), StringComparer.Ordinal));
             Need(ordinal switch
             {
-                1 => w is { Domain: Domain + "/owned-requestCancel", ExecutionSource: RequestSource, OneShot: true },
-                2 => w is { Domain: Domain + "/owned-partial-fill", ExecutionSource: FillSource, EligibleWholeUnits: 3 } &&
+                1 => w is { OneShot: true } && w.Domain == shape.ScopeDomain + "/owned-requestCancel" && w.ExecutionSource == requestSource,
+                2 => w is { EligibleWholeUnits: 3 } && w.Domain == shape.ScopeDomain + "/owned-partial-fill" && w.ExecutionSource == fillSource &&
                     request is not null && w.LinkedRequestNativeId == request,
-                3 => w is { Domain: Domain + "/owned-confirmCancel", ExecutionSource: TerminalSource,
-                    ExpectedLiveBefore: "partiallyFilledCancelPending" } && request is not null && w.LinkedAcceptedRequestId == request,
+                3 => w is { ExpectedLiveBefore: "partiallyFilledCancelPending" } &&
+                    w.Domain == shape.ScopeDomain + "/owned-confirmCancel" && w.ExecutionSource == terminalSource && request is not null && w.LinkedAcceptedRequestId == request,
                 _ => false
             });
             return w;
@@ -297,8 +305,8 @@ internal static partial class Study
                 c.PrintRules == new PrintRules(Lookback, MinCount, MinLots) && c.ScopeRoster.SequenceEqual(Participants.Select(p =>
                     new ContractParticipant(p.Code, p.Rank, p.Market, p.Owner, p.Sources, LocalCeiling, ExpectedGrid))));
 
-            var readers = new[] { BindQuotes(Participants[0], raw[3], plan.Roles[3].Sha256),
-                BindQuotes(Participants[1], raw[10], plan.Roles[10].Sha256) };
+            var readers = new[] { BindQuotes(Participants[0], raw[3], plan.Roles[3].Sha256, OriginalWire),
+                BindQuotes(Participants[1], raw[10], plan.Roles[10].Sha256, OriginalWire) };
             var fronts = Lines(raw[2], CutCount, CutCount, 4200).Select(From<FrontierWire>).ToArray();
             long[] receivers = [300000,3200000,4500000,5600000,8700000,10000000,ClosingReceiver];
             for (int i = 0; i < CutCount; ++i)
@@ -351,17 +359,17 @@ internal static partial class Study
             var b6 = fronts[5].Ordered.Length == 1 ? ReadCandidate(fronts[5].Ordered[0], 1, 6) : null;
 
             var ext = Lines(raw[^1], 2, 3, 1900);
-            var r3 = ValidateLifecycle(ext[0], a2, readers[0], 1, ids, null);
-            var r4 = ValidateLifecycle(ext[1], a2, readers[0], 2, ids, r3.NativeActionId);
-            var r5 = ext.Length == 3 ? ValidateLifecycle(ext[2], a2, readers[0], 3, ids, r3.NativeActionId) : null;
+            var r3 = ValidateLifecycle(ext[0], a2, readers[0], 1, ids, null, OriginalWire, RequestSource, FillSource, TerminalSource);
+            var r4 = ValidateLifecycle(ext[1], a2, readers[0], 2, ids, r3.NativeActionId, OriginalWire, RequestSource, FillSource, TerminalSource);
+            var r5 = ext.Length == 3 ? ValidateLifecycle(ext[2], a2, readers[0], 3, ids, r3.NativeActionId, OriginalWire, RequestSource, FillSource, TerminalSource) : null;
             Need((fronts[4].Ordered.Length == 2) == (r5 is not null));
             foreach (var l in new[] { r3, r4, r5 }.OfType<LifeWire>())
                 Need(From<OwnRef>(fronts[l.ObservedAtPhysicalCut - 1].Ordered[0]) == new OwnRef("ownLifecycleReceipt", "A", l.EvidenceId));
             var replay = From<ReplayWire>(fronts[4].Ordered[^1]);
             Need(replay is { SchemaVersion: 1, Domain: Domain + "/consumed-repeat", OriginalPhysicalCut: 3 } &&
                 replay.Portfolio == Scope && replay.Candidate == b3);
-            Local[] books = [BindLocal(Participants[0], readers[0], raw, 3, [a2], ids),
-                BindLocal(Participants[1], readers[1], raw, 10, b6 is null ? [b3,b4] : [b3,b4,b6], ids)];
+            Local[] books = [BindLocal(Participants[0], readers[0], raw, 3, [a2], ids, OriginalWire),
+                BindLocal(Participants[1], readers[1], raw, 10, b6 is null ? [b3,b4] : [b3,b4,b6], ids, OriginalWire)];
             var cuts = new[] { new Cut(1,receivers[0],false,null,null,null), new Cut(2,receivers[1],false,null,a2,null),
                 new Cut(3,receivers[2],false,r3,b3,null), new Cut(4,receivers[3],false,r4,b4,null), new Cut(5,receivers[4],false,r5,null,replay),
                 new Cut(6,receivers[5],false,null,b6,null), new Cut(7,receivers[6],true,null,null,null) };
