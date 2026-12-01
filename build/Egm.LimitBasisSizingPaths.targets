@@ -1,0 +1,29 @@
+<Project InitialTargets="CheckLimitBasisSizingPhysicalPaths">
+  <!-- Imported only by the four projects in the closed sizing graph, only for exact true. -->
+  <UsingTask TaskName="Egm.LimitBasisSizingBuild.CheckPaths"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Type="Class" Language="cs" Source="$(MSBuildThisFileDirectory)LimitBasisSizingPathGuard.cs" />
+    </Task>
+  </UsingTask>
+  <Target Name="CheckLimitBasisSizingPhysicalPaths" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk;CoreCompile">
+    <ItemGroup>
+      <!-- Names are fixed; raw metadata is never split into semicolon-delimited paths. -->
+      <_SizingPhysicalPath Include="BaseOutputPath"><PathValue>$(BaseOutputPath)</PathValue></_SizingPhysicalPath>
+      <_SizingPhysicalPath Include="BaseIntermediateOutputPath"><PathValue>$(BaseIntermediateOutputPath)</PathValue></_SizingPhysicalPath>
+      <_SizingPhysicalPath Include="OutputPath"><PathValue>$(OutputPath)</PathValue></_SizingPhysicalPath>
+      <_SizingPhysicalPath Include="IntermediateOutputPath"><PathValue>$(IntermediateOutputPath)</PathValue></_SizingPhysicalPath>
+      <_SizingPhysicalPath Include="MSBuildProjectExtensionsPath"><PathValue>$(MSBuildProjectExtensionsPath)</PathValue></_SizingPhysicalPath>
+      <_SizingPhysicalPath Include="RestoreOutputPath"><PathValue>$(RestoreOutputPath)</PathValue></_SizingPhysicalPath>
+      <_SizingPhysicalPath Include="ProjectAssetsFile"><PathValue>$(ProjectAssetsFile)</PathValue></_SizingPhysicalPath>
+      <_SizingPhysicalPath Include="TargetDir"><PathValue>$(TargetDir)</PathValue></_SizingPhysicalPath>
+      <_SizingPhysicalPath Include="TargetPath"><PathValue>$(TargetPath)</PathValue></_SizingPhysicalPath>
+      <_SizingPhysicalPath Include="PackageOutputPath"><PathValue>$(PackageOutputPath)</PathValue></_SizingPhysicalPath>
+      <_SizingPhysicalPath Include="PublishDir"><PathValue>$(PublishDir)</PathValue></_SizingPhysicalPath>
+      <_SizingPhysicalPath Include="RestorePackagesPath"><PathValue>$(RestorePackagesPath)</PathValue></_SizingPhysicalPath>
+    </ItemGroup>
+    <Egm.LimitBasisSizingBuild.CheckPaths CheckoutDirectory="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))"
+          ArtifactRoot="$(ArtifactsPath)" PlannedPaths="@(_SizingPhysicalPath)" />
+  </Target>
+</Project>

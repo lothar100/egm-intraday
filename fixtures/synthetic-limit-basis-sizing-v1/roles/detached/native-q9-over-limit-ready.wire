@@ -1,0 +1,1 @@
+{"schemaVersion":1,"quoteSha256":"720623ae55ce4bc2706efdd2c9d9a7b478ee0f2c1eb531c742f76037a252ef21","actions":[{"line":3,"type":"submit","id":"DET-SIZE-ABOVE-SUB","orderId":"DET-SIZE-ABOVE-ORD","side":"buy","units":9},{"line":5,"type":"fill","id":"DET-SIZE-ABOVE-FILL","orderId":"DET-SIZE-ABOVE-ORD","units":9}]}

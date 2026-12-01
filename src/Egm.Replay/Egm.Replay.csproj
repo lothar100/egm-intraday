@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn;CheckSyntheticCorporateActionFriendOptIn;CheckNativeUniverseFriendOptIn;CheckCivilSessionFriendOptIn;CheckTradePrintLiquidityFriendOptIn;CheckCommonEntryFriendOptIn;CheckEntryOrderTermsFriendOptIn;CheckFlowNeutralEntryStopFriendOptIn;CheckOrderTifFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn;CheckSyntheticCorporateActionFriendOptIn;CheckNativeUniverseFriendOptIn;CheckCivilSessionFriendOptIn;CheckTradePrintLiquidityFriendOptIn;CheckCommonEntryFriendOptIn;CheckEntryOrderTermsFriendOptIn;CheckFlowNeutralEntryStopFriendOptIn;CheckOrderTifFriendOptIn;CheckLimitBasisSizingFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -8,6 +8,7 @@
     <EgmEntryOrderTerms Condition="'$(EgmEntryOrderTerms)'==''">false</EgmEntryOrderTerms>
     <EgmFlowNeutralEntryStop Condition="'$(EgmFlowNeutralEntryStop)'==''">false</EgmFlowNeutralEntryStop>
     <EgmOrderTif Condition="'$(EgmOrderTif)'==''">false</EgmOrderTif>
+    <EgmLimitBasisSizing Condition="'$(EgmLimitBasisSizing)'==''">false</EgmLimitBasisSizing>
     <EgmTradePrintLiquidity Condition="'$(EgmTradePrintLiquidity)'==''">false</EgmTradePrintLiquidity>
     <EgmCivilSession Condition="'$(EgmCivilSession)'==''">false</EgmCivilSession>
     <EgmNativeUniverse Condition="'$(EgmNativeUniverse)'==''">false</EgmNativeUniverse>
@@ -71,6 +72,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmOrderTif)','true'))">
     <InternalsVisibleTo Include="Egm.OrderTifEvidence" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmLimitBasisSizing)','true'))">
+    <InternalsVisibleTo Include="Egm.LimitBasisSizingEvidence" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -486,4 +490,34 @@
                       !$([System.String]::Copy('%(_OrderTifPath.FullPath)').StartsWith('$(_OrderTifRootSlash)', System.StringComparison.Ordinal))"
            Text="A synthetic order-tif study build path escaped its dedicated artifact scope." />
   </Target>
+  <Target Name="CheckLimitBasisSizingFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmLimitBasisSizing)','true')) And !$([System.String]::Equals('$(EgmLimitBasisSizing)','false'))"
+           Text="EgmLimitBasisSizing must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmLimitBasisSizing)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/limit-basis-sizing-optin$')))"
+           Text="Synthetic limit-basis sizing study native friend requires an explicit absolute limit-basis-sizing-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmLimitBasisSizing)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)limit-basis-sizing-optin(/|$)'))"
+           Text="The limit-basis-sizing-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmLimitBasisSizing)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')) Or $([System.String]::Equals('$(EgmNativePositionSlots)','true')) Or $([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) Or $([System.String]::Equals('$(EgmNativeSameCut)','true')) Or $([System.String]::Equals('$(EgmNativeOrderGrid)','true')) Or $([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) Or $([System.String]::Equals('$(EgmNativeUniverse)','true')) Or $([System.String]::Equals('$(EgmCivilSession)','true')) Or $([System.String]::Equals('$(EgmTradePrintLiquidity)','true')) Or $([System.String]::Equals('$(EgmCommonEntry)','true')) Or $([System.String]::Equals('$(EgmEntryOrderTerms)','true')) Or $([System.String]::Equals('$(EgmFlowNeutralEntryStop)','true')) Or $([System.String]::Equals('$(EgmOrderTif)','true')))"
+           Text="Synthetic limit-basis sizing study and other opt-in studies require separate artifact profiles." />
+    <Error Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(DefineConstants)', '(^|[;,])EGM_LIMIT_BASIS_SIZING($|[;,])'))"
+           Text="Do not seed an unsupported EGM_LIMIT_BASIS_SIZING compiler constant." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmLimitBasisSizing)','true'))">
+      <_LimitBasisSizingRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_LimitBasisSizingRoot>
+      <_LimitBasisSizingRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_LimitBasisSizingRoot)'))</_LimitBasisSizingRootSlash>
+      <_LimitBasisSizingCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_LimitBasisSizingCheckout>
+      <_LimitBasisSizingCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_LimitBasisSizingCheckout)'))</_LimitBasisSizingCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmLimitBasisSizing)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_LimitBasisSizingRoot)')) Or
+                       $([System.String]::Copy('$(_LimitBasisSizingRootSlash)').StartsWith('$(_LimitBasisSizingCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Synthetic limit-basis sizing study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmLimitBasisSizing)','true'))">
+      <_LimitBasisSizingPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmLimitBasisSizing)','true')) And
+                      !$([System.String]::Copy('%(_LimitBasisSizingPath.FullPath)').StartsWith('$(_LimitBasisSizingRootSlash)', System.StringComparison.Ordinal))"
+           Text="A synthetic limit-basis sizing study build path escaped its dedicated artifact scope." />
+  </Target>
+  <Import Project="../../build/Egm.LimitBasisSizingPaths.targets"
+          Condition="$([System.String]::Equals('$(EgmLimitBasisSizing)','true'))" />
 </Project>

@@ -1,0 +1,10 @@
+profile	riskNumerator	riskDenominator	notionalNumerator	notionalDenominator	powerNumerator	powerDenominator	participationNumerator	participationDenominator
+notional-low	1200	57	1259	105	2100	105	18	1
+notional-equal	1200	57	1260	105	2100	105	18	1
+min-low	1200	57	944	105	2100	105	18	1
+min-equal	1200	57	945	105	2100	105	18	1
+risk-low	683	57	2100	105	2100	105	18	1
+risk-equal	684	57	2100	105	2100	105	18	1
+known-zero	0	57	2100	105	2100	105	18	1
+over-limit	1200	57	1259	105	2100	105	18	1
+exact-four-tie	684	57	1260	105	1260	105	12	1

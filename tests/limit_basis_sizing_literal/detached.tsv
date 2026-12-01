@@ -1,0 +1,5 @@
+nativeScenario	samePinnedCap	actualSubmitCut	actualSubmitQty	actualSubmitAskCents	submitLeaves	submitHeld	actualFillCut	actualFillAskCents	actualFillUnits	finalHeld	finalLeaves	applyCount	fillCount	completeIndex
+detached/native-q6	18	2	6	100	6	0	5	104	6	6	0	2	1	3
+detached/native-q9	18	2	9	100	9	0	5	104	9	9	0	2	1	3
+detached/native-q12	18	2	12	100	12	0	5	104	12	12	0	2	1	3
+detached/native-q9-over-limit-ready	18	3	9	106	9	0	5	104	9	9	0	2	1	3

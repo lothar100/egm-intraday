@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
 using Egm.Replay;
+using Egm.PrivateSizing;
 
 internal static partial class PaperReconciliationGate
 {
@@ -77,12 +78,11 @@ internal static partial class PaperReconciliationGate
         if (stop <= 0 || stop >= ask) return new("invalidStop");
         (string name, BigInteger n, BigInteger d)[] terms = [("risk",risk.Value,ask - stop.Value + stress.Value),
             ("notional",notional.Value,ask),("buyingPower",power.Value,ask),("participation",liquidity.Value,BigInteger.One)];
-        var best = terms[0];
-        foreach (var t in terms) if (t.n * best.d < best.n * t.d) best=t;
-        var binders=terms.Where(t=>t.n*best.d==best.n*t.d).Select(t=>t.name).ToArray();
+        var sizing = ExactSizingBounds.Floor(terms,p.Lot);
+        var binders = sizing.Binders;
         var raw=terms.Select(t=>new BoundTerm(t.name,t.n.ToString(CultureInfo.InvariantCulture),t.d.ToString(CultureInfo.InvariantCulture))).ToArray();
-        BigInteger rounded = best.n / (best.d * p.Lot) * p.Lot;
-        var status = best.n.IsZero ? "knownZero" : rounded.IsZero ? "belowLot" : rounded < p.Minimum ? "belowMinimum" :
+        BigInteger rounded = sizing.Rounded;
+        var status = sizing.MinimumIsZero ? "knownZero" : rounded.IsZero ? "belowLot" : rounded < p.Minimum ? "belowMinimum" :
             rounded > int.MaxValue ? "outsideNativeRange" : "sized";
         return new(status,ask.ToString(CultureInfo.InvariantCulture),raw,binders,rounded.ToString(CultureInfo.InvariantCulture),
             status=="sized" ? (int)rounded : null);

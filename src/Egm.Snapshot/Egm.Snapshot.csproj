@@ -4,4 +4,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <Import Project="../../build/Egm.LimitBasisSizingPaths.targets"
+          Condition="$([System.String]::Equals('$(EgmLimitBasisSizing)','true'))" />
 </Project>

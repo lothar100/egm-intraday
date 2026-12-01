@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Egm.Replay/Egm.Replay.csproj" />
+    <Compile Include="../SharedPaperSizing/ExactSizingBounds.cs" Link="ExactSizingBounds.cs" />
   </ItemGroup>
 </Project>

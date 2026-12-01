@@ -1,0 +1,5 @@
+profile	cut	member	calendar	printCount	printLots	printResult	proof
+member-veto	2	observedRetirement	inEntryWindow	2	5	liquidityEligible	receipt2040000-effective2050000-before-source2100000
+calendar-veto	2	observedApproval	receiptOutsideEntryWindow	2	5	liquidityEligible	source2100000-in-interval-receipt2200000-at-exclusive-cutoff
+print-veto	2	observedApproval	inEntryWindow	2	4	insufficientVolume	coverage2180000-known
+stale-market	4	notEvaluated	notEvaluated	-	-	notEvaluated	standalone-fixture-audit-member-approved-calendar-both-clocks-in-interval-and-print-2-5
