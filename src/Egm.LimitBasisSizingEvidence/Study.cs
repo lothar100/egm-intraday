@@ -268,6 +268,8 @@ internal static partial class Study
     }
     private static int Main(string[] args)
     {
+        if(args.FirstOrDefault()=="rehearse-funded-principal")
+            return FundedPrincipal.Run(args[1..]);
         if(args.FirstOrDefault()=="rehearse-shared-budget")
             return SharedBudget.Run(args[1..]);
         if(args.FirstOrDefault()=="rehearse-sized-expiry")

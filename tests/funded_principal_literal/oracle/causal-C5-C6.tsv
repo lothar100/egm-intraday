@@ -1,0 +1,7 @@
+profile	C5AQuote	C5LocalConfirm	C5OwnedReleaseOnly	C5GlobalStatus	C5KnownFundedBefore	C5KnownFundedAfter	C5RoomAfter	C5BSlotAtReplay	C5ReplayOutcome	C5Recompute	C5ApplyReplay	C6BComputed	C6ApplyB
+actual-confirm	StaleQuote	true	630	known	945	315	1574	empty	belowMinimumOrderValue	false	false	12	true
+pending-no-confirm	StaleQuote	false	0	known	945	945	944	empty	belowMinimumOrderValue	false	false	6	false
+global-unknown-with-local-confirm	StaleQuote	true	630	unavailable	null	null	null	empty	belowMinimumOrderValue	false	false	null	false
+price-improvement	StaleQuote	false	0	known	1875	1875	0	B4	belowMinimumOrderValue	false	false	null	false
+matched-at-limit	StaleQuote	false	0	known	945	945	930	empty	belowMinimumOrderValue	false	false	null	false
+ready-source-tied-fill	StaleQuote	false	0	known	945	945	944	empty	belowMinimumOrderValue	false	false	6	false

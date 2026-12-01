@@ -1,0 +1,7 @@
+profile	ownEvent	ownReceiver	ownAsk	nativeReady	applyFill	principalBefore	liveLeavesBefore	workingCentsBefore	roomBefore	paidAfter	liveLeavesAfter	workingCentsAfter	fundedAfter	roomBeforeB	bSized	actualBUnderMin	bNative	afterB
+actual-confirm	5390000	5600000	105	true	true	0	9	945	944	315	6	630	945	944	6	true	false	945
+pending-no-confirm	5390000	5600000	105	true	true	0	9	945	944	315	6	630	945	944	6	true	false	945
+global-unknown-with-local-confirm	5390000	5600000	105	true	true	0	9	945	944	315	6	630	945	944	6	true	false	945
+price-improvement	5390000	5600000	100	true	true	0	9	945	930	300	6	630	930	945	9	false	true	1875
+matched-at-limit	5390000	5600000	105	true	true	0	9	945	930	315	6	630	945	930	6	true	false	945
+ready-source-tied-fill	3200000	5600000	105	true	false	0	9	945	944	0	9	945	945	944	6	true	false	945

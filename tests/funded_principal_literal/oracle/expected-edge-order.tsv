@@ -1,0 +1,7 @@
+profile	C2Apply	C3Apply	C4Apply	C5Apply	C6Apply	C5BReplayBeforeFresh	construct	quoteObs	apply	fill	request	confirm	complete
+actual-confirm	A2	A3	A4	A5	B6	true	2	14	5	1	1	1	2
+pending-no-confirm	A2	A3	A4	none	none	true	2	14	3	1	1	0	2
+global-unknown-with-local-confirm	A2	A3	A4	A5	none	true	2	14	4	1	1	1	2
+price-improvement	A2	A3	A4,B4	none	none	true	2	14	4	1	1	0	2
+matched-at-limit	A2	A3	A4	none	none	true	2	14	3	1	1	0	2
+ready-source-tied-fill	A2	A3	none	none	none	true	2	14	2	0	1	0	2

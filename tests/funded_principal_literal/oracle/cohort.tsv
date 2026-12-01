@@ -1,0 +1,7 @@
+profile	cap	initialA	c3request	c4fill	c5confirm	c6B	nativeA	nativeB	fills	acceptedRequests	acceptedConfirmations	nativeComplete	finalAHeld	finalALeaves	finalAPaid	finalBLeaves	finalBWorkingCents	finalFunded	finalRoom
+actual-confirm	1889	9	accepted	3@105	acceptedStaleQuote	accepted12	4	1	1	1	1	2	3	0	315	12	1260	1575	314
+pending-no-confirm	1889	9	accepted	3@105	none	belowMin6	3	0	1	1	0	2	3	6	315	0	0	945	944
+global-unknown-with-local-confirm	1889	9	accepted	3@105	acceptedStaleQuote	globalUnavailable	4	0	1	1	1	2	3	0	315	0	0	null	null
+price-improvement	1875	9	accepted	3@100	none	none	3	1	1	1	0	2	3	6	300	9	945	1875	0
+matched-at-limit	1875	9	accepted	3@105	none	none	3	0	1	1	0	2	3	6	315	0	0	945	930
+ready-source-tied-fill	1889	9	accepted	withheldSourceTie	none	belowMin6	2	0	0	1	0	2	0	9	0	0	0	945	944

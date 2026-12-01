@@ -1,0 +1,7 @@
+profile	AQuoteRole	ANativeActionCount	ANativeFillCount	AWorkingOrder	AHeld	AOrderLifecycle	AFilled	ACanceled	AOutstanding	ACancelPending	BQuoteRole	BNativeActionCount	BWorkingOrder	BHeld	BOrderOriginal	BOrderLifecycle
+actual-confirm	A/quotes/at-limit	4	1	null	3	canceled	3	6	0	false	B/quotes/current	1	FUN-ORDER-B6	0	12	open
+pending-no-confirm	A/quotes/at-limit	3	1	FUN-ORDER-A2	3	partial	3	0	6	true	B/quotes/current	0	null	0	null	null
+global-unknown-with-local-confirm	A/quotes/at-limit	4	1	null	3	canceled	3	6	0	false	B/quotes/current	0	null	0	null	null
+price-improvement	A/quotes/improved	3	1	FUN-ORDER-A2	3	partial	3	0	6	true	B/quotes/current	1	FUN-ORDER-B4	0	9	open
+matched-at-limit	A/quotes/at-limit	3	1	FUN-ORDER-A2	3	partial	3	0	6	true	B/quotes/current	0	null	0	null	null
+ready-source-tied-fill	A/quotes/source-tied	2	0	FUN-ORDER-A2	0	open	0	0	9	true	B/quotes/current	0	null	0	null	null

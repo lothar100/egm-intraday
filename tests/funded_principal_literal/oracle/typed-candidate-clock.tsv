@@ -1,0 +1,5 @@
+item	participant	cut	quoteSourceOffset	quoteReceiverOffset	allowanceAgeEqualitySource	allowanceEarlierReceipt	coverageStartOpen	coverageEndInclusive	coverageReceivedPrior	ownedDistinctPrints	units
+actual-intent-A2	A	2	2990000	3200000	2700000	2950000	1990000	2990000	3030000	2	5
+actual-intent-B3	B	3	4300000	4500000	4000000	4250000	3300000	4300000	4340000	2	5
+actual-intent-B4	B	4	5400000	5600000	5100000	5350000	4400000	5400000	5440000	2	5
+actual-intent-B6	B	6	9800000	10000000	9500000	9750000	8800000	9800000	9840000	2	5

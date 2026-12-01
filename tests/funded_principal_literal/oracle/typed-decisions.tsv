@@ -1,0 +1,7 @@
+profile	A2reason	A2Qty	B3room	B3Computed	B3reason	B4room	B4computed	B4reason	B6room	B6computed	B6reason
+actual-confirm	admitted	9	944	6	belowMinimumOrderValue	944	6	belowMinimumOrderValue	1574	12	admitted
+pending-no-confirm	admitted	9	944	6	belowMinimumOrderValue	944	6	belowMinimumOrderValue	944	6	belowMinimumOrderValue
+global-unknown-with-local-confirm	admitted	9	944	6	belowMinimumOrderValue	944	6	belowMinimumOrderValue	null	null	globalUnavailable
+price-improvement	admitted	9	930	6	belowMinimumOrderValue	945	9	admitted	null	null	noIntent
+matched-at-limit	admitted	9	930	6	belowMinimumOrderValue	930	6	belowMinimumOrderValue	null	null	noIntent
+ready-source-tied-fill	admitted	9	944	6	belowMinimumOrderValue	944	6	belowMinimumOrderValue	944	6	belowMinimumOrderValue

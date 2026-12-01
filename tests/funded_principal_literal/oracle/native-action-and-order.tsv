@@ -1,0 +1,8 @@
+witness	participant	cut	index	type	actionId	order	generation	receipt	quoteVerdict	requestedCommandUnits	actualFillUnits	nativeFillAskCents	held	workingLeaves	filled	canceled	cancelPending
+accepted-A2	A	2	1	submit	FUN-SUBMIT-A2	FUN-ORDER-A2	1	3200000	ready	9	null	null	0	9	0	0	false
+accepted-A3	A	3	2	requestCancel	FUN-CANCEL-A	FUN-ORDER-A2	1	4500000	ready	null	null	null	0	9	0	0	true
+accepted-at-limit-A4	A	4	3	fill	FUN-FILL-A	FUN-ORDER-A2	1	5600000	ready	3	3	105	3	6	3	0	true
+accepted-improved-A4	A	4	3	fill	FUN-FILL-A	FUN-ORDER-A2	1	5600000	ready	3	3	100	3	6	3	0	true
+accepted-A5	A	5	4	confirmCancel	FUN-CONFIRM-A	FUN-ORDER-A2	1	8700000	staleQuote	null	null	null	3	0	3	6	false
+accepted-B4-improved	B	4	1	submit	FUN-SUBMIT-B4	FUN-ORDER-B4	3	5600000	ready	9	null	null	0	9	0	0	false
+accepted-B6-confirmed	B	6	1	submit	FUN-SUBMIT-B6	FUN-ORDER-B6	4	10000000	ready	12	null	null	0	12	0	0	false
