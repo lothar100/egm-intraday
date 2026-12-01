@@ -1,0 +1,9 @@
+profile	index	line	type	id	orderId	boundOwner	side	commandUnits	outcome	fillUnits	fillCents	orderOriginal	orderFilled	orderCanceled	orderLeaves	lifecycle	heldAfter	workingOrderAfter
+enter-complete	1	2	submit	SB1	B1	study-owner	buy	1	accepted	0	~	1	0	0	1	open	0	B1
+enter-complete	2	3	fill	FB1	B1	study-owner	buy	1	accepted	1	100	1	1	0	0	filled	1	-
+enter-complete	3	4	submit	SS1	S1	study-owner	sell	1	accepted	0	~	1	0	0	1	open	1	S1
+enter-complete	4	6	fill	FS1	S1	study-owner	sell	1	accepted	1	104	1	1	0	0	filled	0	-
+enter-halted	1	2	submit	SB1	B1	study-owner	buy	1	accepted	0	~	1	0	0	1	open	0	B1
+enter-halted	2	3	fill	FB1	B1	study-owner	buy	1	accepted	1	100	1	1	0	0	filled	1	-
+enter-halted	3	4	submit	SS1	S1	study-owner	sell	1	accepted	0	~	1	0	0	1	open	1	S1
+enter-unfilled	1	2	submit	SB1	B1	study-owner	buy	1	accepted	0	~	1	0	0	1	open	0	B1

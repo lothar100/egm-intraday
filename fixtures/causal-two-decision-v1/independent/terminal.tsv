@@ -1,0 +1,6 @@
+profile	quoteCount	nativeCompleteIndex	applies	actualFillCount	ownedHeld	workingOrder	buyLeaves	sellLeaves	bookedPrincipalMovementCents	modeledPaidFeesCents	completeResolvedNetCents
+wait-complete	7	1	0	0	0	-	0	0	0	0	0
+wait-halted	7	1	0	0	0	-	0	0	0	0	0
+enter-complete	7	5	4	2	0	-	0	0	4	2	2
+enter-halted	7	4	3	1	1	S1	0	1	-100	1	~
+enter-unfilled	7	2	1	0	0	B1	1	0	0	0	~

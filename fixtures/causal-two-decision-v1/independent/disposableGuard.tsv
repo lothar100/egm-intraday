@@ -1,0 +1,4 @@
+disposableBook	setupActualNativeApplies	nativeProbeLine	nativeProbeType	nativeOutcome	nativeReason	heldAfter	workingAfter
+flat	0	4	submit-sell	rejected	insufficientPosition	0	-
+unfilled	1	4	submit-sell	rejected	workingOrderExists	0	B1
+filled	2	4	submit-sell	accepted	-	1	S1

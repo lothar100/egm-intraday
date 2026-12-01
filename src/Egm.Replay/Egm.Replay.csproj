@@ -1,9 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EgmCausalPolicy Condition="'$(EgmCausalPolicy)'==''">false</EgmCausalPolicy>
     <EgmConservedDepth Condition="'$(EgmConservedDepth)'==''">false</EgmConservedDepth>
   </PropertyGroup>
   <ItemGroup>
@@ -11,6 +12,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmConservedDepth)','true'))">
     <InternalsVisibleTo Include="Egm.PaperFiniteDepthEvidence" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmCausalPolicy)','true'))">
+    <InternalsVisibleTo Include="Egm.PaperCausalStudy" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -35,5 +39,31 @@
     <Error Condition="$([System.String]::Equals('$(EgmConservedDepth)','true')) And
                       !$([System.String]::Copy('%(_ConservedPath.FullPath)').StartsWith('$(_ConservedRootSlash)', System.StringComparison.Ordinal))"
            Text="A conserved depth build path escaped its dedicated artifact scope." />
+  </Target>
+  <Target Name="CheckCausalPolicyFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmCausalPolicy)','true')) And !$([System.String]::Equals('$(EgmCausalPolicy)','false'))"
+           Text="EgmCausalPolicy must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmCausalPolicy)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/causal-policy-optin$')))"
+           Text="Causal study native friend requires an explicit absolute causal-policy-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmCausalPolicy)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)causal-policy-optin(/|$)'))"
+           Text="The causal-policy-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmCausalPolicy)','true')) And $([System.String]::Equals('$(EgmConservedDepth)','true'))"
+           Text="Causal study and finite depth require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmCausalPolicy)','true'))">
+      <_CausalRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_CausalRoot>
+      <_CausalRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_CausalRoot)'))</_CausalRootSlash>
+      <_CausalCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_CausalCheckout>
+      <_CausalCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_CausalCheckout)'))</_CausalCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmCausalPolicy)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_CausalRoot)')) Or
+                       $([System.String]::Copy('$(_CausalRootSlash)').StartsWith('$(_CausalCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Causal study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmCausalPolicy)','true'))">
+      <_CausalPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmCausalPolicy)','true')) And
+                      !$([System.String]::Copy('%(_CausalPath.FullPath)').StartsWith('$(_CausalRootSlash)', System.StringComparison.Ordinal))"
+           Text="A causal study build path escaped its dedicated artifact scope." />
   </Target>
 </Project>

@@ -1,0 +1,11 @@
+profile	decision	observation	proposal	disposition	nativeApplyEdge
+wait-complete	D1	D1	wait	wait	-
+wait-complete	D2	D2wait	reduceOne	noOwnedUnit	-
+wait-halted	D1	D1	wait	wait	-
+wait-halted	D2	D2wait	reduceOne	noOwnedUnit	-
+enter-complete	D1	D1	enterOne	admitted	SB1
+enter-complete	D2	D2filled	reduceOne	admitted	SS1
+enter-halted	D1	D1	enterOne	admitted	SB1
+enter-halted	D2	D2filled	reduceOne	admitted	SS1
+enter-unfilled	D1	D1	enterOne	admitted	SB1
+enter-unfilled	D2	D2unfilled	reduceOne	workingEntryStillOpen	-

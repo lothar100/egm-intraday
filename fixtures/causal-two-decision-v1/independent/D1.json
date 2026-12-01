@@ -1,0 +1,1 @@
+{"schemaVersion":1,"kind":"causalSyntheticPolicyObservation","decision":"D1","cutTicks":1000000,"prefix":[{"receiptOffsetTicks":200000,"ready":true,"bidCents":99,"askCents":100},{"receiptOffsetTicks":1000000,"ready":true,"bidCents":99,"askCents":100}],"heldUnits":0,"workingBuyLeaves":0,"workingSellLeaves":0,"legal":{"wait":true,"enterOne":true,"reduceOne":false}}

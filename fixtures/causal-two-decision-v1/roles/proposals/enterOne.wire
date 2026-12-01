@@ -1,0 +1,1 @@
+{"schemaVersion":1,"domain":"egm-causal-two-decision-v1/proposals","owner":"study-owner","proposals":[{"decision":"D1","action":"enterOne"},{"decision":"D2","action":"reduceOne"}]}
