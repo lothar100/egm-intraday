@@ -1,0 +1,5 @@
+participant	context	membership	calendar	prints	lookbackLowerExclusive	lookbackUpperInclusive	printCount	lots
+A	Ready	satisfied	satisfied	satisfied	1990000	2990000	2	5
+B	Ready	satisfied	satisfied	satisfied	2000000	3000000	2	5
+A	StaleQuote	notEvaluated	notEvaluated	notEvaluated	null	null	null	null
+A/B	globalUnknown	notEvaluated	notEvaluated	notEvaluated	null	null	null	null

@@ -1,0 +1,13 @@
+profile	construct-A/B	observeC1	observeC2	rankedFirstC2	nativeApplyC2	observeC3	repeat C3	observeC4	complete	real fills	controls
+equal-below-min	A,B	A,B	A,B	A,B	A	A,B	B,A	A,B	A,B	0	0
+equal-at-min	A,B	A,B	A,B	A,B	A,B	A,B	B,A	A,B	A,B	0	0
+equal-one-below-lot	A,B	A,B	A,B	A,B	A,B	A,B	B,A	A,B	A,B	0	0
+equal-at-lot	A,B	A,B	A,B	A,B	A,B	A,B	B,A	A,B	A,B	0	0
+different-below-min	A,B	A,B	A,B	A,B	A	A,B	B,A	A,B	A,B	0	0
+different-at-min	A,B	A,B	A,B	A,B	A,B	A,B	B,A	A,B	A,B	0	0
+a-local-receipt-tie	A,B	A,B	A,B	A,B	B	A,B	B,A	A,B	A,B	0	0
+a-local-source-stale	A,B	A,B	A,B	A,B	B	A,B	B,A	A,B	A,B	0	0
+a-native-quote-stale	A,B	A,B	A,B	A,B	B	A,B	B,A	A,B	A,B	0	0
+global-opening-unknown	none	none	none	A,B	none	none	B,A	none	none	0	0
+global-roster-unknown	none	none	none	A,B	none	none	B,A	none	none	0	0
+arrival-permuted	A,B	A,B	A,B	A,B	A,B	A,B	B,A	A,B	A,B	0	0

@@ -1,0 +1,13 @@
+profile	budget	knownGlobal	localA	grossAfterA	roomBeforeB	BResult	finalCommitted	finalRoom	nativeApplyA	nativeApplyB	quoteObservationA	quoteObservationB	completeA	completeB
+equal-below-min	1889	true	admitted	945	944	belowMinimumOrderValue	945	944	1	0	4	4	1	1
+equal-at-min	1890	true	admitted	945	945	admitted	1890	0	1	1	4	4	1	1
+equal-one-below-lot	2204	true	admitted	945	1259	admitted	1890	314	1	1	4	4	1	1
+equal-at-lot	2205	true	admitted	945	1260	admitted	2205	0	1	1	4	4	1	1
+different-below-min	1844	true	admitted	900	944	belowMinimumOrderValue	900	944	1	0	4	4	1	1
+different-at-min	1845	true	admitted	900	945	admitted	1845	0	1	1	4	4	1	1
+a-local-receipt-tie	1890	true	evidenceUnavailable	0	1890	admitted	1260	630	0	1	4	4	1	1
+a-local-source-stale	1890	true	evidenceUnavailable	0	1890	admitted	1260	630	0	1	4	4	1	1
+a-native-quote-stale	1890	true	quoteUnavailable	0	1890	admitted	1260	630	0	1	4	4	1	1
+global-opening-unknown	1890	false	openingUnknown	null	null	openingUnknown	null	null	0	0	0	0	0	0
+global-roster-unknown	1890	false	rosterUnknown	null	null	rosterUnknown	null	null	0	0	0	0	0	0
+arrival-permuted	1890	true	admitted	945	945	admitted	1890	0	1	1	4	4	1	1

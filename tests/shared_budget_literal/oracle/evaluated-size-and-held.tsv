@@ -1,0 +1,13 @@
+profile	AApprovedLimit	AComputedUnits	AActualHeld	AActualLeaves	AAcceptedReceipt	AGridNominal	AProjectedAccepted	BApprovedLimit	BComputedUnits	BActualHeld	BActualLeaves	BAcceptedReceipt	BGridNominal	BProjectedAccepted	BBindingTerms
+equal-below-min	105	9	0	9	3200000	945	945	105	6	0	0	null	630	0	sharedWorkingBudget
+equal-at-min	105	9	0	9	3200000	945	945	105	9	0	9	3200000	945	945	sharedWorkingBudget
+equal-one-below-lot	105	9	0	9	3200000	945	945	105	9	0	9	3200000	945	945	sharedWorkingBudget
+equal-at-lot	105	9	0	9	3200000	945	945	105	12	0	12	3200000	1260	1260	participation,sharedWorkingBudget
+different-below-min	100	9	0	9	3200000	900	900	105	6	0	0	null	630	0	sharedWorkingBudget
+different-at-min	100	9	0	9	3200000	900	900	105	9	0	9	3200000	945	945	sharedWorkingBudget
+a-local-receipt-tie	105	null	0	0	null	null	0	105	12	0	12	3200000	1260	1260	participation
+a-local-source-stale	105	null	0	0	null	null	0	105	12	0	12	3200000	1260	1260	participation
+a-native-quote-stale	null	null	0	0	null	null	0	105	12	0	12	3200000	1260	1260	participation
+global-opening-unknown	null	null	null	null	null	null	null	null	null	null	null	null	null	null	null
+global-roster-unknown	null	null	null	null	null	null	null	null	null	null	null	null	null	null	null
+arrival-permuted	105	9	0	9	3200000	945	945	105	9	0	9	3200000	945	945	sharedWorkingBudget

@@ -1,0 +1,10 @@
+projection	participant	cut	sourceOrEventTicks	receiptTicks	allowanceMaxAgeTicks	reading
+current-A-quote	A	2	2990000	3200000	NA	Ready
+current-B-quote	B	2	3000000	3200000	NA	Ready
+stale-A-quote	A	2	699999	3200000	NA	StaleQuote
+A-exact-max-age	A	2	2700000	2830000	500000	current
+A-receipt-equal	A	2	2700000	3200000	500000	unavailable
+A-source-one-tick-stale	A	2	2699999	2830000	500000	unavailable
+B-exact-max-age	B	2	2700000	2830000	500000	current
+paired-terminal-A	A	4	6990000	7200000	NA	MarketClosed
+paired-terminal-B	B	4	7000000	7200000	NA	MarketClosed
