@@ -1,11 +1,93 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="VerifySequentialProtectiveBuildSelection">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <_SequentialIncoming>$(EgmSequentialProtectiveExit)</_SequentialIncoming>
+    <EgmSequentialProtectiveExit Condition="'$(EgmSequentialProtectiveExit)' == ''">false</EgmSequentialProtectiveExit>
+    <_SequentialAmbient>$([System.Environment]::GetEnvironmentVariable('EgmSequentialProtectiveExit'))</_SequentialAmbient>
+    <_SequentialAmbientDefines>$([System.Environment]::GetEnvironmentVariable('DefineConstants'))</_SequentialAmbientDefines>
+    <!-- The SDK can add transitive Snapshot references. Build must strip
+         the selector from those too, not merely from the explicit Replay edge.
+         NuGet's restore graph can carry the inert selector; it never compiles. -->
+    <_GlobalPropertiesToRemoveFromProjectReferences>$(_GlobalPropertiesToRemoveFromProjectReferences);EgmSequentialProtectiveExit</_GlobalPropertiesToRemoveFromProjectReferences>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([System.String]::Equals('$(EgmSequentialProtectiveExit)', 'true')) And '$(_SequentialAmbient)' == ''">
+    <DefineConstants>$(DefineConstants);EGM_SEQUENTIAL_PROTECTIVE_EXIT</DefineConstants>
+    <_GlobalPropertiesToRemoveFromProjectReferences>$(_GlobalPropertiesToRemoveFromProjectReferences);DefineConstants;BaseOutputPath;BaseIntermediateOutputPath;OutputPath;IntermediateOutputPath;MSBuildProjectExtensionsPath;RestoreOutputPath;ProjectAssetsFile</_GlobalPropertiesToRemoveFromProjectReferences>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Egm.Replay/Egm.Replay.csproj" />
+    <!-- SDK glob never admits the standalone implementation into the original profile. -->
+    <Compile Remove="SequentialProtectiveExit.cs" />
+    <Compile Include="SequentialProtectiveExit.cs"
+             Condition="$([System.String]::Equals('$(EgmSequentialProtectiveExit)', 'true')) And '$(_SequentialAmbient)' == ''" />
   </ItemGroup>
+
+  <!-- MSBuild imports environment keys case-insensitively, even on Linux.
+       This check is only used for a supplied selector, never an ordinary unset build. -->
+  <UsingTask TaskName="RejectAmbientSequentialProtectiveSettings" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        foreach (System.Collections.DictionaryEntry entry in System.Environment.GetEnvironmentVariables())
+        {
+            string name = (string)entry.Key;
+            string value = entry.Value as string ?? "";
+            if (value.Length != 0 && name.Equals("EgmSequentialProtectiveExit", System.StringComparison.OrdinalIgnoreCase))
+            {
+                Log.LogError("Set EgmSequentialProtectiveExit by command-line property, not in the environment.");
+                return false;
+            }
+            if (name.Equals("DefineConstants", System.StringComparison.OrdinalIgnoreCase))
+                foreach (string symbol in value.Split(new char[] {';', ',', ' ', '\t', '\r', '\n'}))
+                    if (symbol == "EGM_SEQUENTIAL_PROTECTIVE_EXIT")
+                    {
+                        Log.LogError("EGM_SEQUENTIAL_PROTECTIVE_EXIT is reserved for the explicit opt-in profile.");
+                        return false;
+                    }
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="VerifySequentialProtectiveBuildSelection"
+          BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk;_GetAllRestoreProjectPathItems">
+    <Error Condition="'$(_SequentialAmbient)' != ''" Text="Set EgmSequentialProtectiveExit by command-line property, not in the environment." />
+    <RejectAmbientSequentialProtectiveSettings Condition="'$(_SequentialIncoming)' != ''" />
+    <Error Condition="!$([System.String]::Equals('$(EgmSequentialProtectiveExit)', 'true')) And !$([System.String]::Equals('$(EgmSequentialProtectiveExit)', 'false'))"
+           Text="EgmSequentialProtectiveExit must be exactly true or false." />
+
+    <PropertyGroup>
+      <_SequentialHasSymbol>$([System.Text.RegularExpressions.Regex]::IsMatch('$(DefineConstants)', '(^|[;,\s])EGM_SEQUENTIAL_PROTECTIVE_EXIT($|[;,\s])'))</_SequentialHasSymbol>
+      <_SequentialAmbientSymbol>$([System.Text.RegularExpressions.Regex]::IsMatch('$(_SequentialAmbientDefines)', '(^|[;,\s])EGM_SEQUENTIAL_PROTECTIVE_EXIT($|[;,\s])'))</_SequentialAmbientSymbol>
+      <_SequentialReservedRoot>$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)sequential-exit-optin(/|$)'))</_SequentialReservedRoot>
+    </PropertyGroup>
+    <Error Condition="'$(_SequentialAmbientSymbol)' == 'true' Or ($([System.String]::Equals('$(EgmSequentialProtectiveExit)', 'false')) And '$(_SequentialHasSymbol)' == 'true')"
+           Text="EGM_SEQUENTIAL_PROTECTIVE_EXIT is reserved for the explicit opt-in profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmSequentialProtectiveExit)', 'false')) And '$(_SequentialReservedRoot)' == 'true'"
+           Text="The sequential-exit-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmSequentialProtectiveExit)', 'true')) And '$(_SequentialHasSymbol)' != 'true'"
+           Text="The explicit sequential exit flavor must retain its own compiler symbol." />
+    <Error Condition="$([System.String]::Equals('$(EgmSequentialProtectiveExit)', 'true')) And
+                      ('$(UseArtifactsOutput)' != 'true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/sequential-exit-optin$')))"
+           Text="Explicit sequential exit builds require --artifacts-path with a fresh absolute sequential-exit-optin directory outside the checkout." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmSequentialProtectiveExit)', 'true'))">
+      <_SequentialRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_SequentialRoot>
+      <_SequentialRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_SequentialRoot)'))</_SequentialRootSlash>
+      <_SequentialCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_SequentialCheckout>
+      <_SequentialCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_SequentialCheckout)'))</_SequentialCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmSequentialProtectiveExit)', 'true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_SequentialRoot)')) Or
+                       $([System.String]::Copy('$(_SequentialRootSlash)').StartsWith('$(_SequentialCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Sequential exit artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmSequentialProtectiveExit)', 'true'))">
+      <_SequentialPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmSequentialProtectiveExit)', 'true')) And
+                      !$([System.String]::Copy('%(_SequentialPath.FullPath)').StartsWith('$(_SequentialRootSlash)', System.StringComparison.Ordinal))"
+           Text="A sequential exit build path escaped its dedicated artifact scope." />
+  </Target>
 </Project>
