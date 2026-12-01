@@ -1,11 +1,39 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EgmConservedDepth Condition="'$(EgmConservedDepth)'==''">false</EgmConservedDepth>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Egm.Snapshot/Egm.Snapshot.csproj" />
   </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmConservedDepth)','true'))">
+    <InternalsVisibleTo Include="Egm.PaperFiniteDepthEvidence" />
+  </ItemGroup>
+  <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
+           Text="EgmConservedDepth must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmConservedDepth)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/conserved-depth-optin$')))"
+           Text="Finite Depth native friend requires an explicit absolute conserved-depth-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmConservedDepth)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)conserved-depth-optin(/|$)'))"
+           Text="The conserved-depth-optin artifact directory is not for the ordinary profile." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmConservedDepth)','true'))">
+      <_ConservedRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_ConservedRoot>
+      <_ConservedRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_ConservedRoot)'))</_ConservedRootSlash>
+      <_ConservedCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_ConservedCheckout>
+      <_ConservedCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_ConservedCheckout)'))</_ConservedCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmConservedDepth)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_ConservedRoot)')) Or
+                       $([System.String]::Copy('$(_ConservedRootSlash)').StartsWith('$(_ConservedCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Conserved depth artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmConservedDepth)','true'))">
+      <_ConservedPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmConservedDepth)','true')) And
+                      !$([System.String]::Copy('%(_ConservedPath.FullPath)').StartsWith('$(_ConservedRootSlash)', System.StringComparison.Ordinal))"
+           Text="A conserved depth build path escaped its dedicated artifact scope." />
+  </Target>
 </Project>

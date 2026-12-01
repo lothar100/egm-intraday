@@ -1,0 +1,9 @@
+arm	generation	activationLine	issued	accepted	discarded	remaining	endingDisposition
+A	1	1	2	2	0	0	replaced
+A	2	5	1	1	0	0	nativeSequenceGap
+A	3	11	1	1	0	0	replaced
+A	4	12	1	0	0	1	retainedAtEof
+B	1	1	5	4	1	0	replaced
+B	2	5	2	0	2	0	priceChanged
+B	3	7	0	0	0	0	replaced
+B	4	11	3	0	0	3	retainedAtEof

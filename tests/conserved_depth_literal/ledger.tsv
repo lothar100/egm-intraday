@@ -1,0 +1,14 @@
+arm	applyIndex	line	type	id	orderId	commandUnits	outcome	reason	actualFillUnits	actualBuyAskCents	original	filled	canceled	leaves	lifecycle	cancelPending	heldAfter	workingOrderAfter
+A	1	1	submit	A-S1	A-B1	4	accepted	-	0	~	4	0	0	4	open	0	0	A-B1
+A	2	2	fill	fd.depth-a.1.2.A-B1	A-B1	2	accepted	-	2	100	4	2	0	2	partial	0	2	A-B1
+A	3	4	requestCancel	A-C1	A-B1	~	accepted	-	0	~	4	2	0	2	partial	1	2	A-B1
+A	4	5	fill	fd.depth-a.2.5.A-B1	A-B1	1	accepted	-	1	100	4	3	0	1	partial	1	3	A-B1
+A	5	6	confirmCancel	A-X1	A-B1	~	accepted	-	0	~	4	3	1	0	canceled	0	3	-
+A	6	7	submit	A-S2	A-B2	2	accepted	-	0	~	2	0	0	2	open	0	3	A-B2
+A	7	11	fill	fd.depth-a.3.11.A-B2	A-B2	1	accepted	-	1	100	2	1	0	1	partial	0	4	A-B2
+B	1	1	submit	B-S1	B-B1	2	accepted	-	0	~	2	0	0	2	open	0	0	B-B1
+B	2	2	fill	fd.depth-b.1.2.B-B1	B-B1	2	accepted	-	2	100	2	2	0	0	filled	0	2	-
+B	3	3	submit	B-S2	B-B2	2	accepted	-	0	~	2	0	0	2	open	0	2	B-B2
+B	4	4	fill	fd.depth-b.1.4.B-B2	B-B2	2	accepted	-	2	100	2	2	0	0	filled	0	4	-
+B	5	5	submit	B-D1	B-DENIED	3	rejected	potentialUnitCap	0	~	~	~	~	~	~	~	4	-
+B	6	7	submit	B-S3	B-B3	2	accepted	-	0	~	2	0	0	2	open	0	4	B-B3
