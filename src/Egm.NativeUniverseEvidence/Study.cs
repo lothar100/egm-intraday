@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Egm.Replay;
+using Egm.SyntheticEntryRules;
 
 namespace Egm.NativeUniverseEvidence;
 
@@ -30,13 +31,20 @@ internal static partial class Study
     private sealed record Result(int SchemaVersion, string Domain, bool SyntheticOnly, bool ExecutionAuthority, string OriginAtUtc,
         string PrincipalPurpose, Projection[] Cuts, Terminal[] Terminals);
 
+    private static MarketKey SharedMarket(Identity id)=>new(id.Venue,id.Instrument,id.QuoteSource,id.CaptureEpoch,"fictionalCents");
+    private static OwnerKey SharedOwner(Identity id)=>new(id.Account,id.Book,id.Owner,id.RosterSource);
     private static View Seen(Roster[] records, Identity book, Quote current)
     {
-        var m=records.SingleOrDefault(r=>r.Identity==book &&
-            r.ObservedReceiptTicks<current.Receipt &&
-            r.EffectiveFromEventTicks<=current.Event && current.Event<r.EffectiveUntilEventTicksExclusive);
-        return m is null?new("unavailable",null):new(m.State,new(book.Book,book.Instrument,book.Venue,book.RosterSource,m.RevisionId,
-            m.ReceiptId,m.SourcePublishedTicks,m.ObservedReceiptTicks,m.EffectiveFromEventTicks,m.EffectiveUntilEventTicksExclusive));
+        // The complete closed raw roster, scope and ownership have already been validated in Prepare.
+        // The shared selector receives an owned bound tape, not a cross-book pool.
+        var key=SharedMarket(book);
+        var folded=MembershipTape.Bind(key,SharedOwner(book),records.Where(r=>r.Identity==book).Select(item=>
+            new MembershipFact(SharedMarket(item.Identity),SharedOwner(item.Identity),item.ReceiptId,item.RevisionId,item.State,
+                item.EffectiveFromEventTicks,item.EffectiveUntilEventTicksExclusive,item.SourcePublishedTicks,item.ObservedReceiptTicks,
+                item.SupersedesRevisionId)));
+        var m=folded.At(new(key,current.Event,current.Receipt,0));
+        return m is null?new("unavailable",null):new(m.State,new(book.Book,book.Instrument,book.Venue,book.RosterSource,m.Revision,
+            m.ReceiptId,m.Published,m.Received,m.Start,m.End));
     }
     private static QuoteProjection Raw(Quote q)=>new(q.Cut,q.Pin,q.Event,q.Receipt,q.Bid,q.Ask);
 

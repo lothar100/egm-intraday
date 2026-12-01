@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Egm.Replay;
+using Egm.SyntheticEntryRules;
 
 namespace Egm.TradePrintLiquidityEvidence;
 
@@ -37,7 +38,6 @@ internal static partial class Study
     private sealed record Payload(string TradeId,int Revision,string Observation,long OriginalEventOffsetTicks,
         long VersionSourceOffsetTicks,int Quantity,int? PriceCents);
     private sealed record Print(int SchemaVersion,string Domain,Scope Scope,int PhysicalOrdinal,long ObservedReceiptOffsetTicks,Payload Payload);
-    private sealed record Known(Payload Payload,long FirstObservedReceiptTicks,int FirstPhysicalOrdinal);
     private sealed record Coverage(int SchemaVersion,string Domain,Scope Scope,int PhysicalOrdinal,string ReceiptId,long FromSourceEventOpenTicks,
         long ThroughSourceEventInclusiveTicks,long SourcePublishedOffsetTicks,long ObservedReceiptOffsetTicks,string CoverageKind);
     private sealed record Frontier(int SchemaVersion,string Domain,Scope Scope,int PhysicalCut,long DecisionReceiptOffsetTicks,
@@ -47,7 +47,7 @@ internal static partial class Study
     private sealed record LinkedFill(string Kind,string OriginIntentId,string NativeId,string OrderId,int Quantity):Action(Kind);
     private sealed record Quote(QuoteAudit Audit,int Cut,long Event,long Receipt,int BidCents,int AskCents,string Pin);
     private sealed record Cut(Quote Quote,Action? Action);
-    private sealed record Input(string[] RawQuotes,string QuotePin,Cut[] Cuts,Known[] Versions,Coverage[] Certificates);
+    private sealed record Input(string[] RawQuotes,string QuotePin,Cut[] Cuts,TradeTape TradeEvidence);
 
     private static InvalidDataException Bad()=>new(Refusal);
     private static void Need(bool ok){if(!ok)throw Bad();}
@@ -74,59 +74,24 @@ internal static partial class Study
     private static T Parse<T>(string row) where T:class=>JsonSerializer.Deserialize<T>(row,Json)??throw Bad();
     private static T Parse<T>(JsonElement row) where T:class=>row.Deserialize<T>(Json)??throw Bad();
 
-    private static Known[] ReadPrints(string[] lines)
+    private static MarketKey SharedMarket(Scope s)=>new(s.Venue,s.Instrument,s.QuoteSource,s.TapeEpoch,s.Currency);
+    private static TradeTape ReadTypedTradeTape(string[] prints,string[] proofs)
     {
-        var logical=new Dictionary<(string Id,int Revision),Known>();
-        var head=new Dictionary<string,Known>(StringComparer.Ordinal);
-        long previousReceipt=0;
-        for(int i=0;i<lines.Length;++i)
+        var originals=prints.Select(row=>
         {
-            var p=Parse<Print>(lines[i]); var x=p.Payload;
-            Need(p is {SchemaVersion:1,Domain:Domain+"/print-observation"} && p.Scope==Identity && p.PhysicalOrdinal==i+1 &&
-                p.ObservedReceiptOffsetTicks>previousReceipt && p.ObservedReceiptOffsetTicks<=20_000_000 &&
-                x.OriginalEventOffsetTicks>0 && x.OriginalEventOffsetTicks<=x.VersionSourceOffsetTicks &&
-                x.VersionSourceOffsetTicks<=p.ObservedReceiptOffsetTicks && Tag(x.TradeId) && x.Revision is >=1 and <=16);
-            previousReceipt=p.ObservedReceiptOffsetTicks;
-            var key=(x.TradeId,x.Revision);
-            if(logical.TryGetValue(key,out var prior))
-            {
-                // An exact logical retransport doesn't replace its first stored receipt or any view of it.
-                Need(prior.Payload==x);
-                continue;
-            }
-            bool positive=x.Quantity is >=1 and <=1000 && x.PriceCents is >=1 and <=100_000;
-            if(head.TryGetValue(x.TradeId,out var old))
-                Need(old.Payload.Observation!="bust" && x.Revision==old.Payload.Revision+1 &&
-                    x.OriginalEventOffsetTicks==old.Payload.OriginalEventOffsetTicks &&
-                    x.VersionSourceOffsetTicks>old.Payload.VersionSourceOffsetTicks &&
-                    (x.Observation=="correct" && positive || x.Observation=="bust" && x.Quantity==0 && x.PriceCents is null));
-            else Need(x.Observation=="new" && x.Revision==1 && positive);
-            var item=new Known(x,p.ObservedReceiptOffsetTicks,p.PhysicalOrdinal);
-            logical.Add(key,item);head[x.TradeId]=item;
-        }
-        return logical.Values.ToArray();
-    }
-
-    private static Coverage[] ReadCoverage(string[] lines,Known[] known)
-    {
-        var row=lines.Select(Parse<Coverage>).ToArray();
-        var ids=new HashSet<string>(StringComparer.Ordinal);
-        long prior=0;
-        for(int i=0;i<row.Length;++i)
+            var v=Parse<Print>(row);var x=v.Payload;
+            Need(v is {SchemaVersion:1,Domain:Domain+"/print-observation"} && v.Scope==Identity);
+            return new PrintObservation(SharedMarket(v.Scope),v.Scope.PrintSource,v.PhysicalOrdinal,v.ObservedReceiptOffsetTicks,
+                new(x.TradeId,x.Revision,x.Observation,x.OriginalEventOffsetTicks,x.VersionSourceOffsetTicks,x.Quantity,x.PriceCents));
+        }).ToArray();
+        var coverage=proofs.Select(row=>
         {
-            var c=row[i];
-            Need(c is {SchemaVersion:1,Domain:Domain+"/coverage-observation",CoverageKind:"completeOriginalPrintEventMembership"} &&
-                c.Scope==Identity && c.PhysicalOrdinal==i+1 && Tag(c.ReceiptId) && ids.Add(c.ReceiptId) &&
-                c.FromSourceEventOpenTicks>=0 && c.FromSourceEventOpenTicks<c.ThroughSourceEventInclusiveTicks &&
-                c.ThroughSourceEventInclusiveTicks<=c.SourcePublishedOffsetTicks &&
-                c.SourcePublishedOffsetTicks<=c.ObservedReceiptOffsetTicks &&
-                c.ObservedReceiptOffsetTicks>prior && c.ObservedReceiptOffsetTicks<=20_000_000);
-            prior=c.ObservedReceiptOffsetTicks;
-            // A retained authored witness asserts the original membership in its span, not future revisions.
-            Need(known.Where(k=>k.Payload.Revision==1 && c.FromSourceEventOpenTicks<k.Payload.OriginalEventOffsetTicks &&
-                k.Payload.OriginalEventOffsetTicks<=c.ThroughSourceEventInclusiveTicks).All(k=>k.FirstObservedReceiptTicks<=c.ObservedReceiptOffsetTicks));
-        }
-        return row;
+            var c=Parse<Coverage>(row);
+            Need(c is {SchemaVersion:1,Domain:Domain+"/coverage-observation"} && c.Scope==Identity);
+            return new CoverageFact(SharedMarket(c.Scope),c.Scope.CoverageSource,c.PhysicalOrdinal,c.ReceiptId,c.FromSourceEventOpenTicks,
+                c.ThroughSourceEventInclusiveTicks,c.SourcePublishedOffsetTicks,c.ObservedReceiptOffsetTicks,c.CoverageKind);
+        }).ToArray();
+        return TradeTape.Bind(SharedMarket(Identity),Identity.PrintSource,Identity.CoverageSource,originals,coverage,20_000_000);
     }
 
     private static Quote[] ReadQuotes(string[] rows)
@@ -177,8 +142,7 @@ internal static partial class Study
         _=Lines(bytes[0],1,1,2100);
         string[] quotes=Lines(bytes[1],CutCount,CutCount,512);
         var ready=ReadQuotes(quotes);Need(ready.Length==CutCount);
-        var prints=ReadPrints(Lines(bytes[2],3,12,1024));
-        var proofs=ReadCoverage(Lines(bytes[3],3,8,1024),prints);
+        var trade=ReadTypedTradeTape(Lines(bytes[2],3,12,1024),Lines(bytes[3],3,8,1024));
         var physical=Lines(bytes[4],CutCount,CutCount,1420);
         var cuts=new Cut[CutCount];
         var native=new HashSet<string>(StringComparer.Ordinal);
@@ -215,6 +179,6 @@ internal static partial class Study
             cuts[i]=new(q,action);
         }
         Need(cuts[0].Action is null && cuts[^1].Action is null);
-        return new(quotes,args[3],cuts,prints,proofs);
+        return new(quotes,args[3],cuts,trade);
     }
 }

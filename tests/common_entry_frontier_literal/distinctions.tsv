@@ -1,0 +1,8 @@
+case	profile	cut	membership	civilWindow	printLiquidity	rowOutcome
+partialKnownPairOnlyUnknownPrint	overlap-high-suffix	2	satisfied	satisfied	unknown	withheldUnknown
+knownExpiryOnlyUnknownMembership	overlap-high-suffix	4	unknown	satisfied	satisfied	withheldUnknown
+uniqueMeasuredCommonNewEntry	overlap-high-suffix	5	satisfied	satisfied	satisfied	entrySubmitted
+priorAcceptedFillNotNewEntry	overlap-high-suffix	6	satisfied	satisfied	unknown	actualFill
+sourceStillInsideButReceiptAtCutoff	overlap-high-suffix	8	satisfied	rejected	satisfied	withheldRejected
+independentOppositeLatePrintRetained	overlap-low-suffix	8	satisfied	rejected	rejected	withheldRejected
+allIndividuallySatisfiedYetNeverTogether	no-overlap	10	satisfied	rejected	satisfied	withheldRejected

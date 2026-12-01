@@ -1,0 +1,5 @@
+fromCut	throughCut	state	reason	openTicks	entryCutoffTicks	sessionEndTicks	selectedReceipt
+1	1	rejected	sourceOutsideEntryWindow	11500000	18000000	22000000	CAL-COMMON-OBS
+2	7	satisfied	inEntryWindow	11500000	18000000	22000000	CAL-COMMON-OBS
+8	8	rejected	receiptOutsideEntryWindow	11500000	18000000	22000000	CAL-COMMON-OBS
+9	11	rejected	sourceOutsideEntryWindow	11500000	18000000	22000000	CAL-COMMON-OBS

@@ -1,0 +1,7 @@
+profile	withheldPhysicalCut	nativeOtherwiseViableId	replayedPriorNativeIds	heldBefore	workingBefore
+overlap-high-suffix	2	A2	-	0	-
+overlap-high-suffix	4	A4	-	0	-
+no-overlap	5	E5	-	0	-
+overlap-high-suffix	8	A8	E5,F6	1	-
+overlap-low-suffix	8	A8	E5,F6	1	-
+no-overlap	10	A10	-	0	-

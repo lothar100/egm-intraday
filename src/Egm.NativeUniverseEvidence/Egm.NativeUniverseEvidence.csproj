@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Egm.Replay/Egm.Replay.csproj" />
+    <ProjectReference Include="../Egm.SyntheticEntryRules/Egm.SyntheticEntryRules.csproj" />
   </ItemGroup>
   <Target Name="CheckNativeUniverseOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmNativeUniverse)','true'))"

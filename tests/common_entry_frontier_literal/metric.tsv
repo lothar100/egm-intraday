@@ -1,0 +1,8 @@
+profile	fromCut	throughCut	held	working	leaves	diagnosticPrincipal
+no-overlap	1	11	0	-	0	1000
+overlap-high-suffix	1	4	0	-	0	1000
+overlap-low-suffix	1	4	0	-	0	1000
+overlap-high-suffix	5	5	0	C5-ORD	1	1000
+overlap-low-suffix	5	5	0	C5-ORD	1	1000
+overlap-high-suffix	6	11	1	-	0	897
+overlap-low-suffix	6	11	1	-	0	897

@@ -1,0 +1,3 @@
+profile	cut	applyOrdinal	id	order	type	nativeOutcome	orderLifecycle	executedAskCents	sourceTicks	receiptTicks	submitReceiptTicks
+overlapHighAndLow	5	1	E5	C5-ORD	submit	accepted	open	-	14900000	15000000	-
+overlapHighAndLow	6	2	F6	C5-ORD	fill	accepted	filled	103	15900000	16000000	15000000

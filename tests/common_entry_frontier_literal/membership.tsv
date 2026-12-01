@@ -1,0 +1,7 @@
+profile	fromCut	throughCut	state	reason	selectedReceipt
+all	1	3	satisfied	observedApproval	MEM-OLD
+all	4	4	unknown	membershipUnavailable	-
+overlap-high-suffix	5	11	satisfied	observedApproval	MEM-NEW
+overlap-low-suffix	5	11	satisfied	observedApproval	MEM-NEW
+no-overlap	5	9	unknown	membershipUnavailable	-
+no-overlap	10	11	satisfied	observedApproval	MEM-NEW

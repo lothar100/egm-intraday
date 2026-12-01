@@ -1,0 +1,4 @@
+profile	physicalCuts	nativeApply	nativeFills	nativeComplete	held	working	diagnosticPrincipal
+no-overlap	11	0	0	1	0	-	1000
+overlap-high-suffix	11	2	1	1	1	-	897
+overlap-low-suffix	11	2	1	1	1	-	897

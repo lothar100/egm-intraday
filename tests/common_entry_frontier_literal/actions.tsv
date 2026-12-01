@@ -1,0 +1,4 @@
+profile	cut2	cut4	cut5	cut6	cut8	cut10
+no-overlap	withheldUnknown	withheldUnknown	withheldUnknown	noAcceptedOrigin	withheldRejected	withheldRejected
+overlap-high-suffix	withheldUnknown	withheldUnknown	entrySubmitted	actualFill	withheldRejected	withheldRejected
+overlap-low-suffix	withheldUnknown	withheldUnknown	entrySubmitted	actualFill	withheldRejected	withheldRejected

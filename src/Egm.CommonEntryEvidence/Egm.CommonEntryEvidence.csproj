@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckCommonEntryOptIn">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Egm.Replay/Egm.Replay.csproj" />
+    <ProjectReference Include="../Egm.SyntheticEntryRules/Egm.SyntheticEntryRules.csproj" />
+  </ItemGroup>
+  <Target Name="CheckCommonEntryOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmCommonEntry)','true'))"
+           Text="Synthetic common-entry study requires exact EgmCommonEntry=true." />
+    <Error Condition="'$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/common-entry-optin$'))"
+           Text="Synthetic common-entry study requires an explicit absolute common-entry-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmCommonEntry)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')) Or $([System.String]::Equals('$(EgmNativePositionSlots)','true')) Or $([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) Or $([System.String]::Equals('$(EgmNativeSameCut)','true')) Or $([System.String]::Equals('$(EgmNativeOrderGrid)','true')) Or $([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) Or $([System.String]::Equals('$(EgmNativeUniverse)','true')) Or $([System.String]::Equals('$(EgmCivilSession)','true')) Or $([System.String]::Equals('$(EgmTradePrintLiquidity)','true')))"
+           Text="Synthetic common-entry study and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmCommonEntry)','true'))">
+      <_CommonEntryRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_CommonEntryRoot>
+      <_CommonEntryRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_CommonEntryRoot)'))</_CommonEntryRootSlash>
+      <_CommonEntryCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_CommonEntryCheckout>
+      <_CommonEntryCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_CommonEntryCheckout)'))</_CommonEntryCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmCommonEntry)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_CommonEntryRoot)')) Or
+                       $([System.String]::Copy('$(_CommonEntryRootSlash)').StartsWith('$(_CommonEntryCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Synthetic common-entry study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmCommonEntry)','true'))">
+      <_CommonEntryPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmCommonEntry)','true')) And
+                      !$([System.String]::Copy('%(_CommonEntryPath.FullPath)').StartsWith('$(_CommonEntryRootSlash)', System.StringComparison.Ordinal))"
+           Text="A synthetic common-entry study build path escaped its dedicated artifact scope." />
+  </Target>
+</Project>

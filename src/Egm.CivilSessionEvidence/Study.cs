@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Egm.Replay;
+using Egm.SyntheticEntryRules;
 
 namespace Egm.CivilSessionEvidence;
 
@@ -25,16 +26,6 @@ internal static partial class Study
         string ResearchPrincipalPurpose,View[] Cuts,Terminal Terminal);
 
     private static QuoteView Project(Quote q)=>new(q.Cut,UtcText(q.Event),UtcText(q.Receipt),q.BidCents,q.AskCents,q.Pin);
-    private static bool Inside(long value,Bounds b)=>b.Open<=value && value<b.Cutoff;
-    private static string Gate(Bounds? visible, bool observed,Quote q)
-    {
-        if(!observed) return "calendarNotObserved";
-        if(visible is null)return "calendarUnresolved";
-        if(!Inside(q.Event,visible))return "sourceOutsideSession";
-        if(!Inside(q.Receipt,visible))return "receiptOutsideSession";
-        return "admitted";
-    }
-
     private sealed class Book
     {
         private readonly Action<string> observer;
@@ -146,14 +137,14 @@ internal static partial class Study
         foreach(var line in p.Cuts)
         {
             var q=line.Quote;
-            bool observed=p.CalendarReceipt is long receipt && receipt<q.Receipt;
             var c=p.Calendar;
             var w=p.Window;
+            var gate=w.Rules.Admit(w.Resolved,p.CalendarReceipt,new(CivilMarket,q.Event,q.Receipt,0));
+            bool observed=gate!="calendarNotObserved";
             var bound=observed?w.Bounds:null;
             Observation? proof=observed?new(c.ScheduleId,c.ReceiptId??throw Bad(),c.SourcePublishedAtUtc,c.ObserverReceiptUtc??throw Bad(),
                 c.Scope.CalendarSource,c.Scope.OffsetSource,c.Scope.Zone,w.Open,w.EntryCutoff,w.SessionEnd):null;
             var state=!observed?"unknown":bound is null?"unresolved":"selected";
-            var gate=Gate(bound,observed,q);
             Decision? decision=null;
             switch(line.Action)
             {

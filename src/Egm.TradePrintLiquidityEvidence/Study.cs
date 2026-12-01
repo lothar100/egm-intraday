@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Egm.Replay;
+using Egm.SyntheticEntryRules;
 
 namespace Egm.TradePrintLiquidityEvidence;
 
@@ -31,35 +32,14 @@ internal static partial class Study
     private static QuoteView Raw(Quote q)=>new(q.Cut,q.Event,q.Receipt,q.BidCents,q.AskCents,q.Pin);
     private static Liquidity Observe(Input p,Quote q)
     {
-        long lower=checked(q.Event-WindowTicks);
-        // A qualifying original membership proof only vouches for one captured span.
-        // No union of partial proofs, no inference from currently visible prints or a quote.
-        var proof=p.Certificates.LastOrDefault(x=>x.ObservedReceiptOffsetTicks<q.Receipt &&
-            x.FromSourceEventOpenTicks<=lower && x.ThroughSourceEventInclusiveTicks>=q.Event);
-        if(proof is null)return new(lower,q.Event,"unavailable",null,null,null,null);
-        var active=p.Versions.Where(x=>x.FirstObservedReceiptTicks<q.Receipt &&
-                lower<x.Payload.OriginalEventOffsetTicks && x.Payload.OriginalEventOffsetTicks<=q.Event)
-            .GroupBy(x=>x.Payload.TradeId,StringComparer.Ordinal)
-            .Select(g=>g.OrderByDescending(x=>x.Payload.Revision).First())
-            .Where(x=>x.Payload.Observation!="bust")
-            .OrderBy(x=>x.Payload.OriginalEventOffsetTicks).ThenBy(x=>x.Payload.TradeId,StringComparer.Ordinal)
-            .Select(x=>new PrintProof(x.Payload.TradeId,x.Payload.Revision,Identity.PrintSource,x.Payload.OriginalEventOffsetTicks,
-                x.Payload.VersionSourceOffsetTicks,x.FirstObservedReceiptTicks,x.FirstPhysicalOrdinal,x.Payload.Quantity,x.Payload.PriceCents))
-            .ToArray();
-        int lots=active.Sum(x=>x.Quantity);
-        return new(lower,q.Event,"covered",active.Length,lots,
-            new(proof.ReceiptId,Identity.CoverageSource,proof.FromSourceEventOpenTicks,proof.ThroughSourceEventInclusiveTicks,
-                proof.SourcePublishedOffsetTicks,proof.ObservedReceiptOffsetTicks),active);
+        var selected=p.TradeEvidence.Observe(new(SharedMarket(Identity),q.Event,q.Receipt,0),WindowTicks);
+        if(selected.Coverage is not { } proof)return new(selected.Lower,selected.Upper,"unavailable",null,null,null,null);
+        var active=(selected.Versions??throw Bad()).Select(x=>new PrintProof(x.Payload.TradeId,x.Payload.Revision,
+            Identity.PrintSource,x.Payload.Event,x.Payload.Published,x.FirstReceipt,x.FirstOrdinal,x.Payload.Quantity,x.Payload.PriceCents)).ToArray();
+        return new(selected.Lower,selected.Upper,"covered",selected.Count,selected.Lots,
+            new(proof.Id,proof.Source,proof.FromOpen,proof.ThroughInclusive,proof.Published,proof.Received),active);
     }
-
-    private static string Eligibility(Liquidity l)
-    {
-        if(l.KnownCount is not int count || l.KnownLots is not int lots)return "coverageUnavailable";
-        if(count<MinimumPrints && lots<MinimumLots)return "insufficientCountAndVolume";
-        if(count<MinimumPrints)return "insufficientCount";
-        if(lots<MinimumLots)return "insufficientVolume";
-        return "eligible";
-    }
+    private static string Eligibility(Liquidity l)=>TradeTape.Eligibility(l.KnownCount,l.KnownLots,MinimumPrints,MinimumLots);
 
     private sealed class Book
     {

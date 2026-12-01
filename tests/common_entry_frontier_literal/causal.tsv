@@ -1,0 +1,2 @@
+pair	sharedFrom	sharedThrough	exactMeasuredNativeIds	firstChangedCut	firstActualKnownLots	finishCannotRewriteAnEarlierEffect
+overlap-high-suffix_vs_overlap-low-suffix	1	6	E5,F6	7	6_vs_3	true

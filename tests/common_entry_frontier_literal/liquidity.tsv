@@ -1,0 +1,10 @@
+profile	fromCut	throughCut	state	reason	count	lots	activeVersions
+all	1	3	unknown	coverageUnavailable	-	-	-
+all	4	5	satisfied	liquidityEligible	2	5	P1:1,P2:1
+all	6	6	unknown	coverageUnavailable	-	-	-
+no-overlap	7	10	satisfied	liquidityEligible	2	6	P1:1,P2:2
+overlap-high-suffix	7	10	satisfied	liquidityEligible	2	6	P1:1,P2:2
+overlap-low-suffix	7	10	rejected	insufficientVolume	2	3	P1:1,P2:2
+no-overlap	11	11	rejected	insufficientCountAndVolume	1	4	P2:2
+overlap-high-suffix	11	11	rejected	insufficientCountAndVolume	1	4	P2:2
+overlap-low-suffix	11	11	rejected	insufficientCountAndVolume	1	1	P2:2
