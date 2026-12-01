@@ -1,0 +1,2 @@
+observationCut	realSourceRole	realSourcePhysicalCut	realSourceNativeIndex	realSourceActionId	realSourceLocalOrderId	realSourceCanceled	realSourceHeld	claimedTargetRole	claimedTargetActionId	claimedTargetLocalOrderId	claimedCanceledUnits	targetActuallyStillPendingLeaves	actionAfterCheck	slotDelta
+10	A	9	5	ACK0	O0	2	2	B	ACK0	O0	2	2	noApply	0

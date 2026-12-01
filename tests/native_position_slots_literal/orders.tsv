@@ -1,0 +1,5 @@
+role	orderId	side	original	filled	canceled	outstanding	lifecycle	cancelPending
+A	A1	buy	1	0	0	1	open	false
+A	O0	buy	4	2	2	0	canceled	false
+B	O0	buy	2	0	2	0	canceled	false
+C	CO2	buy	2	2	0	0	filled	false

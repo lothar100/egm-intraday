@@ -1,0 +1,12 @@
+role	index	physicalCut	operation	actionId	orderId	owner	orderSide	commandUnits	fillUnits	fillCents	orderOriginal	orderFilled	orderCanceled	orderLeaves	lifecycle	cancelPending	heldAfter	workingAfter
+A	1	2	submit	SUB0	O0	fixture-slot-owner	buy	4	0	~	4	0	0	4	open	false	0	O0
+A	2	3	fill	FA1	O0	fixture-slot-owner	buy	1	1	99	4	1	0	3	partial	false	1	O0
+A	3	6	requestCancel	REQ0	O0	fixture-slot-owner	buy	~	0	~	4	1	0	3	partial	true	1	O0
+A	4	7	fill	FA2	O0	fixture-slot-owner	buy	1	1	97	4	2	0	2	partial	true	2	O0
+A	5	9	confirmCancel	ACK0	O0	fixture-slot-owner	buy	~	0	~	4	2	2	0	canceled	false	2	-
+A	6	18	submit	SA1	A1	fixture-slot-owner	buy	1	0	~	1	0	0	1	open	false	2	A1
+B	1	4	submit	SUB0	O0	fixture-slot-owner	buy	2	0	~	2	0	0	2	open	false	0	O0
+B	2	8	requestCancel	REQ0	O0	fixture-slot-owner	buy	~	0	~	2	0	0	2	open	true	0	O0
+B	3	12	confirmCancel	ACK0	O0	fixture-slot-owner	buy	~	0	~	2	0	2	0	canceled	false	0	-
+C	1	16	submit	CS2	CO2	fixture-slot-owner	buy	2	0	~	2	0	0	2	open	false	0	CO2
+C	2	17	fill	FC2	CO2	fixture-slot-owner	buy	2	2	96	2	2	0	0	filled	false	2	-

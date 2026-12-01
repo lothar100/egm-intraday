@@ -1,9 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EgmNativePositionSlots Condition="'$(EgmNativePositionSlots)'==''">false</EgmNativePositionSlots>
     <EgmNativeConcentration Condition="'$(EgmNativeConcentration)'==''">false</EgmNativeConcentration>
     <EgmProtectedOrderRate Condition="'$(EgmProtectedOrderRate)'==''">false</EgmProtectedOrderRate>
     <EgmCausalPolicy Condition="'$(EgmCausalPolicy)'==''">false</EgmCausalPolicy>
@@ -23,6 +24,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeConcentration)','true'))">
     <InternalsVisibleTo Include="Egm.NativeConcentrationEvidence" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmNativePositionSlots)','true'))">
+    <InternalsVisibleTo Include="Egm.NativePositionSlotsEvidence" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -125,5 +129,31 @@
     <Error Condition="$([System.String]::Equals('$(EgmNativeConcentration)','true')) And
                       !$([System.String]::Copy('%(_ConcentrationPath.FullPath)').StartsWith('$(_ConcentrationRootSlash)', System.StringComparison.Ordinal))"
            Text="A native concentration study build path escaped its dedicated artifact scope." />
+  </Target>
+  <Target Name="CheckNativePositionSlotsFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmNativePositionSlots)','true')) And !$([System.String]::Equals('$(EgmNativePositionSlots)','false'))"
+           Text="EgmNativePositionSlots must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativePositionSlots)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/native-position-slots-optin$')))"
+           Text="Native position slot study native friend requires an explicit absolute native-position-slots-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativePositionSlots)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)native-position-slots-optin(/|$)'))"
+           Text="The native-position-slots-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativePositionSlots)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')))"
+           Text="Native position slots and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmNativePositionSlots)','true'))">
+      <_SlotsRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_SlotsRoot>
+      <_SlotsRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_SlotsRoot)'))</_SlotsRootSlash>
+      <_SlotsCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_SlotsCheckout>
+      <_SlotsCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_SlotsCheckout)'))</_SlotsCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmNativePositionSlots)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_SlotsRoot)')) Or
+                       $([System.String]::Copy('$(_SlotsRootSlash)').StartsWith('$(_SlotsCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Native position slot study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmNativePositionSlots)','true'))">
+      <_SlotsPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmNativePositionSlots)','true')) And
+                      !$([System.String]::Copy('%(_SlotsPath.FullPath)').StartsWith('$(_SlotsRootSlash)', System.StringComparison.Ordinal))"
+           Text="A native position slot study build path escaped its dedicated artifact scope." />
   </Target>
 </Project>

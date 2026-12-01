@@ -1,0 +1,7 @@
+cut	aEvent	aReceipt	bEvent	bReceipt	cEvent	cReceipt	lastActualSlotReleaseReceipt	freshA	freshB	freshC	meaning
+12	11900000	12000000	11900000	12000000	11900000	12000000	12000000	false	false	false	matchingRealBTerminalReturnsSlot
+13	12900000	13000000	12900000	13000000	12900000	13000000	12000000	true	true	true	originalDeniedAttemptNoRedispatch
+14	13900000	14000000	13900000	14000000	11490000	14000000	12000000	true	true	false	CStaleCannotBorrowOtherCurrentQuote
+15	12490000	15000000	14900000	15000000	14900000	15000000	12000000	false	true	true	AStaleCannotBorrowCCurrentQuote
+16	15900000	16000000	15900000	16000000	15900000	16000000	12000000	true	true	true	freshCUsesReturnedSlot
+18	17900000	18000000	17900000	18000000	17900000	18000000	12000000	true	true	true	sameInstrumentAZeroSlotDelta

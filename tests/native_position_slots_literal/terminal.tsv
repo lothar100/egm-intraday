@@ -1,0 +1,4 @@
+role	quoteCount	nativeCompleteIndex	nativeApplyCount	actualFillCount	held	working	executableBuyLeaves	occupied
+A	19	7	6	2	2	A1	1	true
+B	19	4	3	0	0	-	0	false
+C	19	3	2	1	2	-	0	true
