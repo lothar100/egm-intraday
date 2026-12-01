@@ -1,9 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn;CheckSyntheticCorporateActionFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn;CheckSyntheticCorporateActionFriendOptIn;CheckNativeUniverseFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EgmNativeUniverse Condition="'$(EgmNativeUniverse)'==''">false</EgmNativeUniverse>
     <EgmSyntheticCorporateAction Condition="'$(EgmSyntheticCorporateAction)'==''">false</EgmSyntheticCorporateAction>
     <EgmNativeOrderGrid Condition="'$(EgmNativeOrderGrid)'==''">false</EgmNativeOrderGrid>
     <EgmNativeSameCut Condition="'$(EgmNativeSameCut)'==''">false</EgmNativeSameCut>
@@ -43,6 +44,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmSyntheticCorporateAction)','true'))">
     <InternalsVisibleTo Include="Egm.SyntheticCorporateActionEvidence" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeUniverse)','true'))">
+    <InternalsVisibleTo Include="Egm.NativeUniverseEvidence" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -275,5 +279,31 @@
     <Error Condition="$([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')) And
                       !$([System.String]::Copy('%(_CorporateActionPath.FullPath)').StartsWith('$(_CorporateActionRootSlash)', System.StringComparison.Ordinal))"
            Text="A synthetic corporate-action feature build path escaped its dedicated artifact scope." />
+  </Target>
+  <Target Name="CheckNativeUniverseFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmNativeUniverse)','true')) And !$([System.String]::Equals('$(EgmNativeUniverse)','false'))"
+           Text="EgmNativeUniverse must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeUniverse)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/native-universe-optin$')))"
+           Text="Synthetic point-in-time universe native friend requires an explicit absolute native-universe-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeUniverse)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)native-universe-optin(/|$)'))"
+           Text="The native-universe-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeUniverse)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')) Or $([System.String]::Equals('$(EgmNativePositionSlots)','true')) Or $([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) Or $([System.String]::Equals('$(EgmNativeSameCut)','true')) Or $([System.String]::Equals('$(EgmNativeOrderGrid)','true')) Or $([System.String]::Equals('$(EgmSyntheticCorporateAction)','true')))"
+           Text="Synthetic point-in-time universe and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmNativeUniverse)','true'))">
+      <_UniverseRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_UniverseRoot>
+      <_UniverseRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_UniverseRoot)'))</_UniverseRootSlash>
+      <_UniverseCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_UniverseCheckout>
+      <_UniverseCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_UniverseCheckout)'))</_UniverseCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmNativeUniverse)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_UniverseRoot)')) Or
+                       $([System.String]::Copy('$(_UniverseRootSlash)').StartsWith('$(_UniverseCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Synthetic point-in-time universe artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeUniverse)','true'))">
+      <_UniversePath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmNativeUniverse)','true')) And
+                      !$([System.String]::Copy('%(_UniversePath.FullPath)').StartsWith('$(_UniverseRootSlash)', System.StringComparison.Ordinal))"
+           Text="A synthetic point-in-time universe build path escaped its dedicated artifact scope." />
   </Target>
 </Project>

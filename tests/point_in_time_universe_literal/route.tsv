@@ -1,0 +1,14 @@
+profile	cut	book	intent	evidenceState	ruling	nativeId	originalRuling
+both	2	A	FIRST-02	approved	entrySubmitted	AE	-
+both	3	A	FIRST-02	approved	nativeFill	AF	-
+both	6	A	EXPIRE-06	unavailable	membershipUnavailable	-	-
+both	6	B	PEER-06	approved	entrySubmitted	BE	-
+both	7	A	UNSEEN-07	unavailable	membershipUnavailable	-	-
+both	7	B	PEER-06	approved	nativeFill	BF	-
+both	8	A	FUTURE-08	unavailable	membershipUnavailable	-	-
+both	9	A	EXPIRE-06	-	exactReplayNoDispatch	-	membershipUnavailable
+retired	10	A	FRESH-10	retired	membershipRetired	-	-
+renewed	10	A	FRESH-10	approved	entrySubmitted	AR	-
+retired	11	A	AUTH-CLOSE-ONE	retired	independentlyAuthorizedReducingSubmit	AS	-
+renewed	11	A	FRESH-10	approved	nativeFill	AG	-
+retired	12	A	AUTH-CLOSE-ONE	retired	nativeFill	AX	-

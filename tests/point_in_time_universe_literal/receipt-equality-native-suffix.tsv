@@ -1,0 +1,3 @@
+book	applyOrdinal	cut	actualNativeId	orderId	type	result	side	fillUnits	fillPriceSource	fillPriceCents	nativeQuoteReceipt	nativeQuoteEvent	acceptQuoteReceipt
+A	3	8	AU8	AU8-ORD	submit	accepted	buy	0	-	-	8000000	7900000	-
+A	4	9	A8F	AU8-ORD	fill	filled	buy	1	ask	103	9000000	8900000	8000000

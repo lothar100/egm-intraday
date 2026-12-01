@@ -1,0 +1,13 @@
+book	fromCut	throughCut	proofRevision	usedNative	held	slot	outstanding	buyReserve	diagnosticPrincipal
+A	1	1	APPROVAL-A0	-	0	-	0	0	1000
+A	2	2	APPROVAL-A0	AE	0	A-OPEN	1	1	1000
+A	3	3	APPROVAL-A0	AF	1	-	0	0	899
+A	4	5	APPROVAL-A0	-	1	-	0	0	899
+A	6	7	-	-	1	-	0	0	899
+A	8	8	RENEW-AEQ	AU8	1	AU8-ORD	1	1	899
+A	9	9	RENEW-AEQ	A8F	2	-	0	0	796
+A	10	13	RENEW-AEQ	-	2	-	0	0	796
+B	1	5	APPROVAL-B0	-	0	-	0	0	2000
+B	6	6	APPROVAL-B0	BE	0	B-OPEN	1	1	2000
+B	7	7	APPROVAL-B0	BF	1	-	0	0	1799
+B	8	13	APPROVAL-B0	-	1	-	0	0	1799

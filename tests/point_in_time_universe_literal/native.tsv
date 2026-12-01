@@ -1,0 +1,9 @@
+profile	book	applyOrdinal	physicalCut	nativeId	orderId	type	result	side	fillUnits	fillFromOwnSide	priceCents	receiptTicks	quoteSourceTicks	priorSubmitReceiptTicks
+both	A	1	2	AE	A-OPEN	submit	accepted	buy	0	-	-	2000000	1900000	-
+both	A	2	3	AF	A-OPEN	fill	filled	buy	1	ask	101	3000000	2900000	2000000
+both	B	1	6	BE	B-OPEN	submit	accepted	buy	0	-	-	6000000	5900000	-
+both	B	2	7	BF	B-OPEN	fill	filled	buy	1	ask	201	7000000	6900000	6000000
+retired	A	3	11	AS	A-END	submit	accepted	sell	0	-	-	11000000	10900000	-
+retired	A	4	12	AX	A-END	fill	filled	sell	1	bid	102	12000000	11900000	11000000
+renewed	A	3	10	AR	A-NEW	submit	accepted	buy	0	-	-	10000000	9900000	-
+renewed	A	4	11	AG	A-NEW	fill	filled	buy	1	ask	103	11000000	10900000	10000000

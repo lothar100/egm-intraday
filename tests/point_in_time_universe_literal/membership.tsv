@@ -1,0 +1,6 @@
+profile	fromCut	throughCut	book	revision	receipt	effectiveFrom	effectiveUntilExclusive	observedReceiptTicks	state
+both	1	5	A	APPROVAL-A0	ROSTER-A0	0	5900000	200000	approved
+both	6	8	A	-	-	-	-	-	unavailable
+retired	9	13	A	RETIRE-A1	ROSTER-A1	8900000	19000000	7000000	retired
+renewed	9	13	A	RENEW-A1	ROSTER-A1	8900000	19000000	7000000	approved
+both	1	13	B	APPROVAL-B0	ROSTER-B0	0	19000000	210000	approved

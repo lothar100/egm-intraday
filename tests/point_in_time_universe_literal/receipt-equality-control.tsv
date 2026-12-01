@@ -1,0 +1,4 @@
+cut	book	attemptId	candidateNativeId	ownQuoteEventTick	decisionReceiptTick	revisionEffectiveFromTick	observerReceiptTick	onlyReceiptFenceStrictlyExcluded	state	expectedNativeApply
+7	A	UNSEEN-07	AU7	6900000	7000000	6900000	7000000	yes	membershipUnavailable	none
+8	A	FUTURE-08	AU8	7900000	8000000	6900000	7000000	no	entrySubmitted	AU8
+9	A	FUTURE-08	A8F	8900000	9000000	6900000	7000000	no	nativeFill	A8F
