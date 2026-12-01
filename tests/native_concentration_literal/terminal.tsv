@@ -1,0 +1,7 @@
+arm	role	quoteCount	nativeCompleteIndex	nativeApplyCount	actualFillCount	held	working	terminalOrder	terminalStatus	terminalOrderCanceled	wholeCurrentCents	groupRedCurrentCents	groupBlueCurrentCents	BMembership
+same	A	17	5	4	1	2	-	A0	canceled	1	400	400	-	known
+same	B	17	3	2	1	2	-	B7	filled	0	400	400	-	known
+separate	A	17	5	4	1	2	-	A0	canceled	1	400	200	200	known
+separate	B	17	3	2	1	2	-	B1	filled	0	400	200	200	known
+unavailable	A	17	5	4	1	2	-	A0	canceled	1	200	200	-	unavailable
+unavailable	B	17	1	0	0	0	-	-	-	-	200	200	-	unavailable

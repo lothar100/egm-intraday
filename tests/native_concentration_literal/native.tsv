@@ -1,0 +1,17 @@
+arm	role	index	physicalCut	operation	actionId	orderId	boundOwner	orderSide	commandUnits	fillUnits	fillCents	orderOriginal	orderFilled	orderCanceled	orderLeaves	lifecycle	cancelPending	heldAfter	workingAfter
+same	A	1	2	submit	SA0	A0	fixture-owner-abc	buy	3	0	~	3	0	0	3	open	false	0	A0
+same	A	2	3	fill	FA0	A0	fixture-owner-abc	buy	2	2	99	3	2	0	1	partial	false	2	A0
+same	A	3	6	requestCancel	CAN1	A0	fixture-owner-abc	buy	~	0	~	3	2	0	1	partial	true	2	A0
+same	A	4	12	confirmCancel	CAN2	A0	fixture-owner-abc	buy	~	0	~	3	2	1	0	canceled	false	2	-
+same	B	1	15	submit	SB7	B7	fixture-owner-abc	buy	2	0	~	2	0	0	2	open	false	0	B7
+same	B	2	16	fill	FB7	B7	fixture-owner-abc	buy	2	2	95	2	2	0	0	filled	false	2	-
+separate	A	1	2	submit	SA0	A0	fixture-owner-abc	buy	3	0	~	3	0	0	3	open	false	0	A0
+separate	A	2	3	fill	FA0	A0	fixture-owner-abc	buy	2	2	99	3	2	0	1	partial	false	2	A0
+separate	A	3	6	requestCancel	CAN1	A0	fixture-owner-abc	buy	~	0	~	3	2	0	1	partial	true	2	A0
+separate	A	4	12	confirmCancel	CAN2	A0	fixture-owner-abc	buy	~	0	~	3	2	1	0	canceled	false	2	-
+separate	B	1	4	submit	SB1	B1	fixture-owner-abc	buy	2	0	~	2	0	0	2	open	false	0	B1
+separate	B	2	5	fill	FB1	B1	fixture-owner-abc	buy	2	2	98	2	2	0	0	filled	false	2	-
+unavailable	A	1	2	submit	SA0	A0	fixture-owner-abc	buy	3	0	~	3	0	0	3	open	false	0	A0
+unavailable	A	2	3	fill	FA0	A0	fixture-owner-abc	buy	2	2	99	3	2	0	1	partial	false	2	A0
+unavailable	A	3	6	requestCancel	CAN1	A0	fixture-owner-abc	buy	~	0	~	3	2	0	1	partial	true	2	A0
+unavailable	A	4	12	confirmCancel	CAN2	A0	fixture-owner-abc	buy	~	0	~	3	2	1	0	canceled	false	2	-

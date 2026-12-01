@@ -1,9 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EgmNativeConcentration Condition="'$(EgmNativeConcentration)'==''">false</EgmNativeConcentration>
     <EgmProtectedOrderRate Condition="'$(EgmProtectedOrderRate)'==''">false</EgmProtectedOrderRate>
     <EgmCausalPolicy Condition="'$(EgmCausalPolicy)'==''">false</EgmCausalPolicy>
     <EgmConservedDepth Condition="'$(EgmConservedDepth)'==''">false</EgmConservedDepth>
@@ -19,6 +20,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmProtectedOrderRate)','true'))">
     <InternalsVisibleTo Include="Egm.ProtectedOrderRateEvidence" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeConcentration)','true'))">
+    <InternalsVisibleTo Include="Egm.NativeConcentrationEvidence" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -95,5 +99,31 @@
     <Error Condition="$([System.String]::Equals('$(EgmProtectedOrderRate)','true')) And
                       !$([System.String]::Copy('%(_RatePath.FullPath)').StartsWith('$(_RateRootSlash)', System.StringComparison.Ordinal))"
            Text="A protected rate study build path escaped its dedicated artifact scope." />
+  </Target>
+  <Target Name="CheckNativeConcentrationFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmNativeConcentration)','true')) And !$([System.String]::Equals('$(EgmNativeConcentration)','false'))"
+           Text="EgmNativeConcentration must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeConcentration)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/native-concentration-optin$')))"
+           Text="Native concentration study native friend requires an explicit absolute native-concentration-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeConcentration)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)native-concentration-optin(/|$)'))"
+           Text="The native-concentration-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeConcentration)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')))"
+           Text="Native concentration and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmNativeConcentration)','true'))">
+      <_ConcentrationRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_ConcentrationRoot>
+      <_ConcentrationRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_ConcentrationRoot)'))</_ConcentrationRootSlash>
+      <_ConcentrationCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_ConcentrationCheckout>
+      <_ConcentrationCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_ConcentrationCheckout)'))</_ConcentrationCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmNativeConcentration)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_ConcentrationRoot)')) Or
+                       $([System.String]::Copy('$(_ConcentrationRootSlash)').StartsWith('$(_ConcentrationCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Native concentration study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeConcentration)','true'))">
+      <_ConcentrationPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmNativeConcentration)','true')) And
+                      !$([System.String]::Copy('%(_ConcentrationPath.FullPath)').StartsWith('$(_ConcentrationRootSlash)', System.StringComparison.Ordinal))"
+           Text="A native concentration study build path escaped its dedicated artifact scope." />
   </Target>
 </Project>
