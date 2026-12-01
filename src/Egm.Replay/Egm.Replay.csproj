@@ -1,9 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn">
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="CheckFiniteDepthFriendOptIn;CheckCausalPolicyFriendOptIn;CheckProtectedOrderRateFriendOptIn;CheckNativeConcentrationFriendOptIn;CheckNativePositionSlotsFriendOptIn;CheckNativeStrategyAllocationFriendOptIn;CheckNativeSameCutFriendOptIn;CheckNativeOrderGridFriendOptIn">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EgmNativeOrderGrid Condition="'$(EgmNativeOrderGrid)'==''">false</EgmNativeOrderGrid>
     <EgmNativeSameCut Condition="'$(EgmNativeSameCut)'==''">false</EgmNativeSameCut>
     <EgmNativeStrategyAllocation Condition="'$(EgmNativeStrategyAllocation)'==''">false</EgmNativeStrategyAllocation>
     <EgmNativePositionSlots Condition="'$(EgmNativePositionSlots)'==''">false</EgmNativePositionSlots>
@@ -35,6 +36,9 @@
   </ItemGroup>
   <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeSameCut)','true'))">
     <InternalsVisibleTo Include="Egm.NativeSameCutEvidence" />
+  </ItemGroup>
+  <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeOrderGrid)','true'))">
+    <InternalsVisibleTo Include="Egm.NativeOrderGridEvidence" />
   </ItemGroup>
   <Target Name="CheckFiniteDepthFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
     <Error Condition="!$([System.String]::Equals('$(EgmConservedDepth)','true')) And !$([System.String]::Equals('$(EgmConservedDepth)','false'))"
@@ -215,5 +219,31 @@
     <Error Condition="$([System.String]::Equals('$(EgmNativeSameCut)','true')) And
                       !$([System.String]::Copy('%(_SameCutPath.FullPath)').StartsWith('$(_SameCutRootSlash)', System.StringComparison.Ordinal))"
            Text="A native same-cut study build path escaped its dedicated artifact scope." />
+  </Target>
+  <Target Name="CheckNativeOrderGridFriendOptIn" BeforeTargets="PrepareForBuild;_GenerateRestoreGraphProjectEntry;_GenerateRestoreProjectPathWalk">
+    <Error Condition="!$([System.String]::Equals('$(EgmNativeOrderGrid)','true')) And !$([System.String]::Equals('$(EgmNativeOrderGrid)','false'))"
+           Text="EgmNativeOrderGrid must be exactly true or false." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeOrderGrid)','true')) And ('$(UseArtifactsOutput)'!='true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '^/.+/native-order-grid-optin$')))"
+           Text="Native order-grid study native friend requires an explicit absolute native-order-grid-optin artifacts-path." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeOrderGrid)','false')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(ArtifactsPath)', '(^|/)native-order-grid-optin(/|$)'))"
+           Text="The native-order-grid-optin artifact directory is not for the ordinary profile." />
+    <Error Condition="$([System.String]::Equals('$(EgmNativeOrderGrid)','true')) And ($([System.String]::Equals('$(EgmConservedDepth)','true')) Or $([System.String]::Equals('$(EgmCausalPolicy)','true')) Or $([System.String]::Equals('$(EgmProtectedOrderRate)','true')) Or $([System.String]::Equals('$(EgmNativeConcentration)','true')) Or $([System.String]::Equals('$(EgmNativePositionSlots)','true')) Or $([System.String]::Equals('$(EgmNativeStrategyAllocation)','true')) Or $([System.String]::Equals('$(EgmNativeSameCut)','true')))"
+           Text="Native order-grid and other opt-in studies require separate artifact profiles." />
+    <PropertyGroup Condition="$([System.String]::Equals('$(EgmNativeOrderGrid)','true'))">
+      <_OrderGridRoot>$([System.IO.Path]::GetFullPath('$(ArtifactsPath)'))</_OrderGridRoot>
+      <_OrderGridRootSlash>$([MSBuild]::EnsureTrailingSlash('$(_OrderGridRoot)'))</_OrderGridRootSlash>
+      <_OrderGridCheckout>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../'))</_OrderGridCheckout>
+      <_OrderGridCheckoutSlash>$([MSBuild]::EnsureTrailingSlash('$(_OrderGridCheckout)'))</_OrderGridCheckoutSlash>
+    </PropertyGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmNativeOrderGrid)','true')) And
+                      (!$([System.String]::Equals('$(ArtifactsPath)', '$(_OrderGridRoot)')) Or
+                       $([System.String]::Copy('$(_OrderGridRootSlash)').StartsWith('$(_OrderGridCheckoutSlash)', System.StringComparison.Ordinal)))"
+           Text="Native order-grid study artifacts need a canonical path outside the checkout." />
+    <ItemGroup Condition="$([System.String]::Equals('$(EgmNativeOrderGrid)','true'))">
+      <_OrderGridPath Include="$(BaseOutputPath);$(BaseIntermediateOutputPath);$(OutputPath);$(IntermediateOutputPath);$(MSBuildProjectExtensionsPath);$(RestoreOutputPath);$(ProjectAssetsFile)" />
+    </ItemGroup>
+    <Error Condition="$([System.String]::Equals('$(EgmNativeOrderGrid)','true')) And
+                      !$([System.String]::Copy('%(_OrderGridPath.FullPath)').StartsWith('$(_OrderGridRootSlash)', System.StringComparison.Ordinal))"
+           Text="A native order-grid study build path escaped its dedicated artifact scope." />
   </Target>
 </Project>

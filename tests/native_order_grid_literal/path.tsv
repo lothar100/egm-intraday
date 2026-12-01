@@ -1,0 +1,13 @@
+cut	nativeQuote	askCents	observation	decision	actualNative	heldAfter	buyLeavesAfter	cancelPendingAfter	acceptedLimitCents	chargedLeavesCents	releasedLeavesCents
+1	ready	100	none	noAction	-	0	0	false	-	0	0
+2	ready	100	buy	offPriceTick	-	0	0	false	-	0	0
+3	ready	100	buy	offQuantityStep	-	0	0	false	-	0	0
+4	ready	100	buy	belowMinimumOrderValue	-	0	0	false	-	0	0
+5	ready	100	buy	admittedSyntheticBuy	SB	0	9	false	105	945	0
+6	ready	100	observedFill	actualNativeFill	FB1	3	6	false	105	630	0
+7	ready	110	observedFill	aboveAcceptedLimit	-	3	6	false	105	630	0
+8	ready	100	observedFill	actualNativeFill	FB2	6	3	false	105	315	0
+9	ready	100	requestCancel	actualCancelPending	REQ	6	3	true	105	315	0
+10	ready	100	confirmCancel	actualCancelConfirmed	ACK	6	0	false	105	0	315
+11	ready	100	exactReplay	replayed:offPriceTick	-	6	0	false	-	0	0
+12	ready	100	none	noAction	-	6	0	false	-	0	0

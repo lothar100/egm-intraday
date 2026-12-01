@@ -1,0 +1,6 @@
+index	cut	operation	nativeId	orderId	units	nativeFilledUnits	fillAtCents	orderOriginal	orderFilled	orderCanceled	orderLeaves	lifecycle	cancelPending	actualHeld
+1	5	submit	SB	OB	9	0	-	9	0	0	9	open	false	0
+2	6	fill	FB1	OB	3	3	100	9	3	0	6	partial	false	3
+3	8	fill	FB2	OB	3	3	100	9	6	0	3	partial	false	6
+4	9	requestCancel	REQ	OB	-	0	-	9	6	0	3	partial	true	6
+5	10	confirmCancel	ACK	OB	-	0	-	9	6	3	0	canceled	false	6

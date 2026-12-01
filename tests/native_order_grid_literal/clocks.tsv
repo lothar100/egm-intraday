@@ -1,0 +1,7 @@
+cut	eventTicks	receiptTicks	actualAcceptingSubmitReceiptTicks	strictOwnSource	strictOwnReceipt	executedNative
+5	4900000	5000000	-	-	-	SB
+6	5900000	6000000	5000000	true	true	FB1
+7	6900000	7000000	5000000	true	true	-
+8	7900000	8000000	5000000	true	true	FB2
+9	8900000	9000000	5000000	true	true	REQ
+10	9900000	10000000	5000000	true	true	ACK

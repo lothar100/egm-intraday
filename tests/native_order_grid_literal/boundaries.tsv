@@ -1,0 +1,5 @@
+cut	intent	validLimitTick	validQuantityStep	submittedQuantity	requestedLimitCents	exactSubmittedOrderValueCents	minOk	nativePotentialRoomBefore	nativeCapOk	cashCapCents	cashCapOk	askCents	askValuedQuantityCents	askBelowOrAtLimit
+2	I-OFF-TICK	false	true	9	107	963	true	18	true	2500	true	100	900	true
+3	I-OFF-STEP	true	false	10	105	1050	true	18	true	2500	true	100	1000	true
+4	I-TOO-SMALL	true	true	6	105	630	false	18	true	2500	true	100	600	true
+5	I-EXACT-MIN	true	true	9	105	945	true	18	true	2500	true	100	900	true
