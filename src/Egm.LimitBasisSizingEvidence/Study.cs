@@ -37,19 +37,23 @@ internal static partial class Study
     private sealed record Report(int SchemaVersion,string Domain,string Profile,bool SyntheticOnly,bool ExecutionAuthority,
         MarketIdentity Market,OwnerIdentity Owner,CutView[] Cuts,Terminal Terminal);
 
-    private static Gates Observe(Input input,EvidenceClock at)
+    private static Gates Observe(Input input,EvidenceClock at) =>
+        ObserveGates(input.Membership,input.Civil,input.Calendar,input.Window,input.Trade,at);
+
+    private static Gates ObserveGates(MembershipTape membership,CivilRules rules,CalendarRole calendarRole,
+        ResolvedCivilWindow window,TradeTape tape,EvidenceClock at)
     {
-        var m=input.Membership.At(at);
+        var m=membership.At(at);
         var member=m is null?new MemberCell("unknown","membershipUnavailable",null):
             new(m.State=="approved"?"satisfied":"rejected",m.State=="approved"?"observedApproval":"observedRetirement",
                 new(m.Revision,m.ReceiptId,m.Owner.Source,m.Published,m.Received,m.Start,m.End));
-        var c=input.Calendar;var b=input.Window.Bounds;
-        string civil=input.Civil.Admit(input.Window,c.ObservedReceiptOffsetTicks,at);
+        var c=calendarRole;var b=window.Bounds;
+        string civil=rules.Admit(window,c.ObservedReceiptOffsetTicks,at);
         var calendar=new CalendarCell(civil=="admitted"?"satisfied":civil is "calendarNotObserved" or "calendarUnresolved"?"unknown":"rejected",
             civil switch {"admitted"=>"inEntryWindow","sourceOutsideSession"=>"sourceOutsideEntryWindow","receiptOutsideSession"=>"receiptOutsideEntryWindow",_=>civil},
             civil=="calendarNotObserved"?null:new(c.ReceiptId,c.EvidenceSource,c.SourcePublishedOffsetTicks,c.ObservedReceiptOffsetTicks,
                 b?.Open-at.UtcOrigin,b?.Cutoff-at.UtcOrigin,b?.End-at.UtcOrigin));
-        var t=input.Trade.Observe(at,Lookback);
+        var t=tape.Observe(at,Lookback);
         var eligibility=TradeTape.Eligibility(t.Count,t.Lots,MinCount,MinLots);
         var coverage=t.Coverage;
         var liquidity=new LiquidityCell(eligibility=="eligible"?"satisfied":eligibility=="coverageUnavailable"?"unknown":"rejected",
@@ -264,6 +268,8 @@ internal static partial class Study
     }
     private static int Main(string[] args)
     {
+        if(args.FirstOrDefault()=="rehearse-sized-expiry")
+            return Timed.Run(args[1..]);
         string output;
         try
         {

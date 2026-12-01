@@ -1,0 +1,10 @@
+profile	order	original	filled	canceled	outstanding	lifecycle	cancelPending
+p1	A	9	1	8	0	canceled	false
+p1	C	9	0	0	9	open	false
+p2	A	12	1	11	0	canceled	false
+p2	C	9	0	0	9	open	false
+p3	A	9	1	0	8	partial	false
+p4	A	9	1	8	0	canceled	false
+p4	C	12	0	0	12	open	false
+p5	A	9	1	8	0	canceled	false
+p5	C	9	0	0	9	open	false

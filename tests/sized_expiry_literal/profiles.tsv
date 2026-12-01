@@ -1,0 +1,6 @@
+alias	profile	c2Qty	c8CandidateQty	c8Disposition	applyCount	fillCount	acceptedExpiry	acceptedConfirmation	rejectedNotPending	terminalIndex	held	working	leaves	reservedCents	paidCents	projectedPrincipalCents
+p1	q9-expiry-q9-successor	9	9	accepted	6	1	1	1	0	7	1	C	9	945	104	2396
+p2	q12-expiry-q9-successor	12	9	accepted	5	1	1	1	0	6	1	C	9	945	104	2396
+p3	q9-late-no-release	9	9	rejected	5	1	0	0	1	6	1	A	8	840	104	2396
+p4	q9-expiry-q12-successor	9	12	accepted	6	1	1	1	0	7	1	C	12	1260	104	2396
+p5	q9-expiry-contender-unknown	9	9	accepted	5	1	1	1	0	6	1	C	9	945	104	2396

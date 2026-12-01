@@ -1,0 +1,6 @@
+profile	c4Request	c4FillPending	c5Status	c6Status	c6LinkedActualRequest	c7Status	c7NativeApply
+p1	request-before-fill	true	workingOrderExists	accepted	SZE-EXPIRY-REQ-A	replayed:workingOrderExists	0
+p2	request-before-fill	true	noProposal	accepted	SZE-EXPIRY-REQ-A	noProposal	0
+p3	notDue	false	workingOrderExists	cancelNotPending	-	replayed:workingOrderExists	0
+p4	request-before-fill	true	workingOrderExists	accepted	SZE-EXPIRY-REQ-A	replayed:workingOrderExists	0
+p5	request-before-fill	true	evidenceUnavailable	accepted	SZE-EXPIRY-REQ-A	replayed:evidenceUnavailable	0

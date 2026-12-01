@@ -1,0 +1,15 @@
+profile	cut	order	riskN	riskD	notionalN	notionalD	powerN	powerD	partN	partD	binder	rounded	prospectiveWhole	potentialCap	prospectiveCharge	fictionalPrincipal	dispatch	authenticatedDisposition
+p1	2	A	1200	57	1259	105	2100	105	18	1	notional	9	9	18	945	2500	true	accepted
+p1	5	B	1200	57	945	105	2100	105	18	1	notional	9	18	18	1785	2396	true	workingOrderExists
+p1	8	C	570	57	2100	105	2100	105	18	1	risk	9	10	18	945	2396	true	accepted
+p2	2	A	1200	57	1260	105	2100	105	18	1	notional	12	12	18	1260	2500	true	accepted
+p2	8	C	570	57	2100	105	2100	105	18	1	risk	9	10	18	945	2396	true	accepted
+p3	2	A	1200	57	1259	105	2100	105	18	1	notional	9	9	18	945	2500	true	accepted
+p3	5	B	1200	57	945	105	2100	105	18	1	notional	9	18	18	1785	2396	true	workingOrderExists
+p3	8	C	570	57	2100	105	2100	105	18	1	risk	9	18	18	1785	2396	true	workingOrderExists
+p4	2	A	1200	57	1259	105	2100	105	18	1	notional	9	9	18	945	2500	true	accepted
+p4	5	B	1200	57	945	105	2100	105	18	1	notional	9	18	18	1785	2396	true	workingOrderExists
+p4	8	C	684	57	2100	105	2100	105	18	1	risk	12	13	18	1260	2396	true	accepted
+p5	2	A	1200	57	1259	105	2100	105	18	1	notional	9	9	18	945	2500	true	accepted
+p5	5	B	-	-	-	-	-	-	-	-	-	-	-	18	-	2396	false	evidenceUnavailable
+p5	8	C	570	57	2100	105	2100	105	18	1	risk	9	10	18	945	2396	true	accepted

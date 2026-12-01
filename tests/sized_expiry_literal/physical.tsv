@@ -1,0 +1,10 @@
+cut	eventTicks	receivedTicks	bidCents	askCents	rawStatus	entryEvidence
+1	1010000	1100000	98	100	ready	none
+2	2100000	2200000	98	100	ready	approved+inEntryWindow+2prints/5lots
+3	3000000	3100000	99	101	ready	none
+4	4300000	4400000	102	104	ready	none
+5	5400000	5500000	98	100	ready	approved+inEntryWindow+2prints/5lots
+6	5600000	8200000	99	101	staleQuote	notEvaluated
+7	8400000	8500000	98	100	ready	replayNotEvaluated
+8	9500000	9600000	101	103	ready	approved+inEntryWindow+2prints/5lots
+9	10600000	10700000	98	100	marketClosed	none

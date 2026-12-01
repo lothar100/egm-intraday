@@ -1,0 +1,7 @@
+index	cut	actionId	kind	quantity	held	working	workingLeaves	fillAskCents
+1	2	SZE-SUBMIT-A	submit	9	0	A	9	-
+2	4	SZE-EXPIRY-REQ-A	requestCancel	-	0	A	9	-
+3	4	SZE-FILL-A	fill	1	1	A	8	104
+4	4	SZE-DET-EARLY-CONFIRM-A	confirmCancel	-	1	-	0	-
+5	5	SZE-SUBMIT-B	submit	9	1	B	9	-
+6	9	-	complete	-	1	B	9	-
