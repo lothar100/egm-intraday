@@ -8,7 +8,7 @@ internal static partial class Study
 {
     private static partial class FundedPrincipal
     {
-        private static class AmendmentFence
+        private static partial class AmendmentFence
         {
             private const string Route = "egm-synthetic-funded-amendment-fence-v1";
             private const string Wire = "egm-synthetic-amend-fence-amendment-fence-v1";
@@ -171,32 +171,39 @@ internal static partial class Study
                 return parsed;
             }
 
-            private static Trial PrepareTrial(string[] args, bool enforceEnrollment)
+            private static (PlanWire Plan, byte[][] Raw) ReadEnrollment(string[] args, bool enforceEnrollment, string[] roles,
+                Dictionary<string, string> enrolled, string planDomain, int cutCount)
             {
-                int pairs = Roles.Length + 1;
+                int pairs = roles.Length + 1;
                 Need(args.Length == pairs * 2 && Enumerable.Range(0, pairs).All(i => PinnedSyntheticInput.IsPin(args[i * 2 + 1])));
                 var paths = Enumerable.Range(0, pairs).Select(i => args[2 * i]).ToArray();
                 Need(paths.Distinct(StringComparer.Ordinal).Count() == pairs &&
                     paths.All(p => Path.IsPathFullyQualified(p) && p == Path.GetFullPath(p) && !p.Contains("//", StringComparison.Ordinal)));
-                if (enforceEnrollment) Need(Enrollment.ContainsValue(args[^1]));
+                if (enforceEnrollment) Need(enrolled.ContainsValue(args[^1]));
                 byte[] Read(int index, string role) => PinnedSyntheticInput.Read(paths[index], MaxRole, args[index * 2 + 1], role);
-                var pb = Read(Roles.Length, "plan");
+                var pb = Read(roles.Length, "plan");
                 var plan = From<PlanWire>(Lines(pb, 1, 1, MaxRole)[0]);
-                Need(plan is { SchemaVersion: 1, Domain: Route + "/plan", FirstCut: 1, LastCut: Cuts, Roles.Length: 20 } &&
-                    plan.Portfolio == Portfolio && Enrollment.TryGetValue(plan.Profile, out string? pin) &&
+                Need(plan is { SchemaVersion: 1, FirstCut: 1 } && plan.Domain == planDomain && plan.LastCut == cutCount && plan.Roles.Length == roles.Length &&
+                    plan.Portfolio == Portfolio && enrolled.TryGetValue(plan.Profile, out string? pin) &&
                     (!enforceEnrollment || pin == args[^1]));
-                var raw = new byte[Roles.Length][];
+                var raw = new byte[roles.Length][];
                 int bytes = pb.Length;
                 for (int i = 0; i < raw.Length; ++i)
                 {
                     var entry = plan.Roles[i];
-                    Need(entry is not null && entry.Role == Roles[i] && entry.Bytes is > 0 and <= MaxRole &&
+                    Need(entry is not null && entry.Role == roles[i] && entry.Bytes is > 0 and <= MaxRole &&
                         entry.Sha256 == args[2 * i + 1]);
                     bytes = checked(bytes + entry.Bytes);
                     Need(bytes <= MaxAggregate);
-                    raw[i] = Read(i, Roles[i]);
+                    raw[i] = Read(i, roles[i]);
                     Need(raw[i].Length == entry.Bytes);
                 }
+                return (plan, raw);
+            }
+
+            private static Trial PrepareTrial(string[] args, bool enforceEnrollment)
+            {
+                var (plan, raw) = ReadEnrollment(args, enforceEnrollment, Roles, Enrollment, Route + "/plan", Cuts);
                 var c = From<Contract>(Lines(raw[0], 1, 1, MaxRole)[0]);
                 Need(c is { SchemaVersion: 1, Domain: Wire + "/contract", OriginAtUtc: Stamp, PhysicalCutCount: Cuts,
                     MaxQuoteAgeMs: QuoteAge, MaxAllowanceSourceAgeTicks: AllowanceAge, TerminalReceiverTicks: Closing,
@@ -287,6 +294,16 @@ internal static partial class Study
             }
 
             private sealed record CorrectionView(Watermark Coverage, Delivery? First, Delivery? Repeat);
+            private static (CorrectionView Observation, bool Unreconciled, string Status) ObserveCorrection(
+                Delivery[] deliveries, Watermark w, long receiver, bool unreconciled)
+            {
+                var arrived = deliveries.Where(d => d.PhysicalReceiptOffsetTicks < receiver).ToArray();
+                var projected = new CorrectionView(w, arrived.ElementAtOrDefault(0), arrived.ElementAtOrDefault(1));
+                unreconciled |= projected.First is not null;
+                return (projected, unreconciled, unreconciled ? "correctionUnreconciled" :
+                    w.ThroughInclusive == receiver - 1 ? "known" : "correctionCoverageUnavailable");
+            }
+
             private sealed record FrameView(int Cut, long ReceiverOffsetTicks, bool Terminal, string PolicyStatus, CorrectionView? Corrections,
                 Funded? BeforeLocal, LifeDecision? Local, Funded? AfterLocal, ReplayDisposition? Replay, Decision? NewCandidate, Funded? Final,
                 ObservedBook[] NativeBooks);
@@ -313,12 +330,7 @@ internal static partial class Study
                     if (f.Physical is 6 or 7)
                     {
                         Need(authenticRootSeen);
-                        var w = trial.Watermarks[f.Physical - 6];
-                        var d = trial.Deliveries.Where(d => d.PhysicalReceiptOffsetTicks < f.Receiver).ToArray();
-                        observed = new(w, d.ElementAtOrDefault(0), d.ElementAtOrDefault(1));
-                        unreconciled |= observed.First is not null;
-                        status = unreconciled ? "correctionUnreconciled" : w.ThroughInclusive == f.Receiver - 1
-                            ? "known" : "correctionCoverageUnavailable";
+                        (observed, unreconciled, status) = ObserveCorrection(trial.Deliveries, trial.Watermarks[f.Physical - 6], f.Receiver, unreconciled);
                     }
                     bool known = status == "known";
                     var before = AccountReading(books, cap, known);

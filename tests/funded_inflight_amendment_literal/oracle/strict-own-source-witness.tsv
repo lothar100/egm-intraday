@@ -1,0 +1,3 @@
+case	priorB6source	actualB6Receiver	thenOwnSource	thenOwnReceipt	statusWithoutOwnershipRule	rawB7LfSha256	postAcceptanceOwnedPositive
+measured-good-both	9800000	10000000	10800000	11000000	Ready	451943af24e1c78ab60ca147277457ad80e3825a806dbcbe0207c94baec46620	true
+coherently-bound-ready-source-tie	9800000	10000000	10000000	11000000	Ready	7279767e1be431998b7b15c71c537c37ad442318b32ad47dcf5749baf6dbadb4	false

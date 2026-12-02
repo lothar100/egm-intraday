@@ -1,0 +1,1 @@
+{"schemaVersion":1,"kind":"complete","index":5,"quoteSha256":"bf3e4328b586eb61374df8db85ff73f87dc4ab38621aa91e51c57cecd9fa5b7f","maxQuoteAgeMs":250,"quoteCount":9,"actionCount":4,"fillCount":1,"position":3,"workingOrderId":null,"orders":[{"orderId":"AMF-ORDER-B6","side":"buy","original":12,"filled":3,"canceled":9,"outstanding":0,"lifecycle":"canceled","cancelPending":false}]}

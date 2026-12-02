@@ -1,0 +1,5 @@
+cut	index	type	action	orderId	ownedEvent	pairedReceiver	quoteResult	nativeWorkingLifecycle	knownHeld	ordFilled	ordCanceled	ordLeaves	pending	nativeFillPriceCents	observedPaid
+2	1	submit	AMF-SUBMIT-A2	AMF-ORDER-A2	2990000	3200000	ready	open	0	0	0	9	false	null	0
+3	2	requestCancel	AMF-CANCEL-A	AMF-ORDER-A2	3100000	4500000	ready	open	0	0	0	9	true	null	0
+4	3	fill	AMF-FILL-A	AMF-ORDER-A2	5390000	5600000	ready	partial	3	3	0	6	true	105	315
+5	4	confirmCancel	AMF-CONFIRM-A	AMF-ORDER-A2	6199999	8700000	staleQuote	canceled	3	3	6	0	false	null	315

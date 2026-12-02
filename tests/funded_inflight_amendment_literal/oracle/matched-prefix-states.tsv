@@ -1,0 +1,7 @@
+cut	receiver	policyStatus	watermark	visibleFirst	visibleRepeat	globalPaid	globalWorking	globalFunded	globalRoom	Aheld	Apaid	Aleaves	Bheld	Bpaid	Bleaves	Bpending	actualAction
+1	300000	known	none	0	0	0	0	0	1889	0	0	0	0	0	0	false	none
+2	3200000	known	none	0	0	0	945	945	944	0	0	9	0	0	0	false	AMF-SUBMIT-A2
+3	4500000	known	none	0	0	0	945	945	944	0	0	9	0	0	0	false	AMF-CANCEL-A
+4	5600000	known	none	0	0	315	630	945	944	3	315	6	0	0	0	false	AMF-FILL-A
+5	8700000	known	none	0	0	315	0	315	1574	3	315	0	0	0	0	false	AMF-CONFIRM-A
+6	10000000	known	9999999	0	0	315	1260	1575	314	3	315	0	0	0	12	false	AMF-SUBMIT-B6

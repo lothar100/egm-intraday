@@ -36,7 +36,7 @@ internal static partial class Study
             bool SyntheticOnly, bool ExecutionAuthority, int AuthorizedOpeningCapCents, Frame[] Cuts,
             NativeTerminal[] Terminals, Funded? FinalFunded);
 
-        private sealed class Book : IDisposable
+        private sealed partial class Book : IDisposable
         {
             private readonly Local data;
             private readonly Action<string, string?, int, string?> trace;

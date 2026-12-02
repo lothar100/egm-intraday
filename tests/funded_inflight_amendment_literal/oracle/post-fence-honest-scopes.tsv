@@ -1,0 +1,7 @@
+profile	cut	receiver	policyStatus	presentWatermark	visibleFirst	visibleRepeat	globalPaid	globalWorking	globalFunded	globalRoom	Aheld	Apaid	Bleaves	Boriginal	BownedFill	Bcancelled	Bpaid	BworkingCents	Bheld	Bpending	Bstatus	newCandidate
+request-fill-confirm	7	11000000	correctionUnreconciled	10999999	1	1	null	null	null	null	3	315	9	12	3	0	300	945	3	true	partial	none
+request-fill-confirm	8	13600000	correctionUnreconciled	null	1	1	null	null	null	null	3	315	0	12	3	9	300	0	3	false	canceled	none
+request-fill-confirm	9	14500000	notEvaluated	null	null	null	null	null	null	null	3	315	0	12	3	9	300	0	3	false	canceled	none
+fill-no-request	7	11000000	correctionUnreconciled	10999999	1	1	null	null	null	null	3	315	9	12	3	0	300	945	3	false	partial	none
+fill-no-request	8	13600000	correctionUnreconciled	null	1	1	null	null	null	null	3	315	9	12	3	0	300	945	3	false	partial	none
+fill-no-request	9	14500000	notEvaluated	null	null	null	null	null	null	null	3	315	9	12	3	0	300	945	3	false	partial	none

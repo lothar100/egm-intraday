@@ -1,0 +1,7 @@
+profile	cut	slot	actualType	actualIndex	actualID	ownQuoteStatus	sequence	ownEvent	ownReceiver	ownedHeldBefore	ownedHeldAfter	paidBefore	paidAfter	workingBefore	workingAfter	pendingBefore	pendingAfter	fillPriceIfActualCents	workingReleaseByConfirmCents
+request-fill-confirm	6	1	submit	1	AMF-SUBMIT-B6	Ready	6	9800000	10000000	0	0	0	0	0	1260	false	false	null	0
+request-fill-confirm	7	1	requestCancel	2	AMF-BREQ7	Ready	7	10800000	11000000	0	0	0	0	1260	1260	false	true	null	0
+request-fill-confirm	7	2	fill	3	AMF-BFILL7	Ready	7	10800000	11000000	0	3	0	300	1260	945	true	true	100	0
+request-fill-confirm	8	1	confirmCancel	4	AMF-BACK8	StaleQuote	8	11099999	13600000	3	3	300	300	945	0	true	false	null	945
+fill-no-request	6	1	submit	1	AMF-SUBMIT-B6	Ready	6	9800000	10000000	0	0	0	0	0	1260	false	false	null	0
+fill-no-request	7	1	fill	2	AMF-BFILL7	Ready	7	10800000	11000000	0	3	0	300	1260	945	false	false	100	0
