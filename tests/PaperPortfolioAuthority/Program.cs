@@ -80,6 +80,8 @@ internal static partial class PortfolioAuthority
         var stats=new Stats();
         try
         {
+            if(args is ["exercise-paired-read-sync",var enrollmentRoot,var savedRoot,var syncFixtures])
+                return ExerciseSavedSync(enrollmentRoot,savedRoot,syncFixtures);
             if(args is ["seed-portfolio",var model,var input,var storePath])
             {
                 var enrolled=LoadEnrollment(model);
