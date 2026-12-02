@@ -1,0 +1,1 @@
+{"wire":"paper-hydration-native-actions-v1","feedEpoch":"paper-prefix-v1","nativeActionFields":["index","physicalLine","type","id","orderId","side","units"],"actions":[[1,2,"submit","C0","X","buy",5],[2,2,"submit","C1","B","buy",4],[3,3,"fill","F1","B",null,2],[4,4,"requestCancel","C2","B",null,null],[5,7,"fill","F2","B",null,1]],"oneControlAfter":[4,4,"paused"]}

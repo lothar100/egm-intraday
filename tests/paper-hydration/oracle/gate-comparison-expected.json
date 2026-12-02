@@ -1,0 +1,1 @@
+{"fields":["case","decision","gate","nativeApplyCount"],"rows":[["updateOffer","held","snapshotRequired",0],["staleSnapshotOffer","held","staleQuote",0],["readySnapshotOffer","duplicate","ready",1]]}

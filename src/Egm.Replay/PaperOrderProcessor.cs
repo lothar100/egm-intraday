@@ -10,7 +10,7 @@ internal sealed record PaperControlState(PaperEntryControl EntryControl, int Hel
 internal readonly record struct EvaluatedPaperAction(int Index, PaperAction Action, QuoteAudit Audit,
     string Outcome, string? Reason, PaperUnitCapEvaluation? UnitCap, int HeldAfter, int ReservedBuyAfter, bool Filled);
 
-internal sealed class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialUnits = null)
+internal sealed partial class PaperOrderProcessor(PaperLedger ledger, int? maxPotentialUnits = null)
 {
     private readonly Dictionary<(bool Operator, string Id), (PaperAction Action, int Index)> seen = new();
     private readonly Dictionary<string, PaperOrder> orders = new(StringComparer.Ordinal);
