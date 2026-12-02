@@ -1,0 +1,2 @@
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":7,"kind":"update","eventAtUtc":"2026-01-05T14:30:00.650Z","receivedAtUtc":"2026-01-05T14:30:00.700Z","bid":100.04,"ask":100.06,"marketStatus":"open"}
+{"schemaVersion":1,"source":"synthetic","instrument":"DEMO","sequence":11,"kind":"snapshot","eventAtUtc":"2026-01-05T14:30:01.050Z","receivedAtUtc":"2026-01-05T14:30:01.100Z","bid":100.07,"ask":100.09,"marketStatus":"open"}

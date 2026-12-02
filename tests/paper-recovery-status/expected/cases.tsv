@@ -1,0 +1,17 @@
+case	ordinal	attemptedSlot	expectedGeneration	savedStatus	displayRevision	held	reservedBuy	cancelDisplay	cancelAction	fills	quoteDisposition	quoteCaptures	quoteRows	ownerConstruction	nativeApply	nativeControl	authorityWrites
+transition	1	observed-r5	1	verified	5	3	1	pending	C2	2	notRequested	0	0	0	0	0	0
+transition	2	observed-r5	1	verified	5	3	1	pending	C2	2	snapshotRequired	1	1	0	0	0	0
+transition	3	missing	1	lastVerified	5	3	1	pending	C2	2	savedReadUnavailable	0	0	0	0	0	0
+transition	4	observed-r8	2	verified	8	3	0	confirmed	A1	2	notRequested	0	0	0	0	0	0
+transition	5	observed-r5	1	lastVerified	8	3	0	confirmed	A1	2	savedReadUnavailable	0	0	0	0	0	0
+transition	6	mismatch	2	lastVerified	8	3	0	confirmed	A1	2	savedReadUnavailable	0	0	0	0	0	0
+transition	7	observed-r8	2	verified	8	3	0	confirmed	A1	2	notRequested	0	0	0	0	0	0
+quotes	1	observed-r5	1	verified	5	3	1	pending	C2	2	notRequested	0	0	0	0	0	0
+quotes	2	observed-r5	1	verified	5	3	1	pending	C2	2	snapshotRequired	1	1	0	0	0	0
+quotes	3	observed-r5	1	verified	5	3	1	pending	C2	2	staleQuote	1	2	0	0	0	0
+quotes	4	observed-r5	1	verified	5	3	1	pending	C2	2	ready	1	2	0	0	0	0
+quote-edge-missing	1	observed-r5	1	verified	5	3	1	pending	C2	2	evidenceUnavailable	0	0	0	0	0	0
+quote-edge-wrong-blob	1	observed-r5	1	verified	5	3	1	pending	C2	2	evidenceUnavailable	0	0	0	0	0	0
+first-r8	1	observed-r8	2	verified	8	3	0	confirmed	A1	2	notRequested	0	0	0	0	0	0
+no-trust	1	missing	1	unavailable	-	-	-	-	-	-	savedReadUnavailable	0	0	0	0	0	0
+no-trust	2	mismatch	2	unavailable	-	-	-	-	-	-	savedReadUnavailable	0	0	0	0	0	0

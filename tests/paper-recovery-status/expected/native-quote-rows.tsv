@@ -1,0 +1,6 @@
+role	physical	source	instrument	seq	eventUtc	receivedUtc	ageMs	nativeGate	sha256RawLF
+updateOffer	1	synthetic	DEMO	7	2026-01-05T14:30:00.650Z	2026-01-05T14:30:00.700Z	50	snapshotRequired	9fd30b6588abd425fa6e20d0083615ef02516a8581e83e01c0ded53ddb335500
+staleSnapshotOffer	1	synthetic	DEMO	7	2026-01-05T14:30:00.650Z	2026-01-05T14:30:00.700Z	50	snapshotRequired	9fd30b6588abd425fa6e20d0083615ef02516a8581e83e01c0ded53ddb335500
+staleSnapshotOffer	2	synthetic	DEMO	11	2026-01-05T14:30:00.780Z	2026-01-05T14:30:01.100Z	320	staleQuote	23122595f216e99e2fd0f45f3e93ca25182314ab3a40548ae23e8fed717b7c76
+readySnapshotOffer	1	synthetic	DEMO	7	2026-01-05T14:30:00.650Z	2026-01-05T14:30:00.700Z	50	snapshotRequired	9fd30b6588abd425fa6e20d0083615ef02516a8581e83e01c0ded53ddb335500
+readySnapshotOffer	2	synthetic	DEMO	11	2026-01-05T14:30:01.050Z	2026-01-05T14:30:01.100Z	50	ready	ac43c45c06a0a712a0a95e0ba53b77d1213aea5d7545faeb0ce7d72bdcacf3c0

@@ -1,0 +1,41 @@
+Paper recovery · synthetic rehearsal [1/7]
+Saved book: Verified saved paper book (r5).
+Paper exposure: 3 held, 1 reserved; cancellation pending for B (C2); 2 fills.
+Entry control: Paused. Historical paper state, not live authority.
+Quote check: Fresh quote not verified.
+
+Paper recovery · synthetic rehearsal [2/7]
+Saved book: Verified saved paper book (r5).
+Paper exposure: 3 held, 1 reserved; cancellation pending for B (C2); 2 fills.
+Entry control: Paused. Historical paper state, not live authority.
+Quote check: Waiting for a fresh snapshot.
+
+Paper recovery · synthetic rehearsal [3/7]
+Saved book: Saved paper book unavailable; showing last verified r5.
+Paper exposure: 3 held, 1 reserved; cancellation pending for B (C2); 2 fills.
+Entry control: Paused. Historical paper state, not live authority.
+Quote check: Not checked because the requested saved book was not verified.
+
+Paper recovery · synthetic rehearsal [4/7]
+Saved book: Verified saved paper book (r8).
+Paper exposure: 3 held, 0 reserved; cancellation confirmed for B (A1); 2 fills. Position remains open.
+Entry control: Paused. Historical paper state, not live authority.
+Quote check: Fresh quote not verified.
+
+Paper recovery · synthetic rehearsal [5/7]
+Saved book: Saved paper book unavailable; showing last verified r8.
+Paper exposure: 3 held, 0 reserved; cancellation confirmed for B (A1); 2 fills. Position remains open.
+Entry control: Paused. Historical paper state, not live authority.
+Quote check: Not checked because the requested saved book was not verified.
+
+Paper recovery · synthetic rehearsal [6/7]
+Saved book: Saved paper book unavailable; showing last verified r8.
+Paper exposure: 3 held, 0 reserved; cancellation confirmed for B (A1); 2 fills. Position remains open.
+Entry control: Paused. Historical paper state, not live authority.
+Quote check: Not checked because the requested saved book was not verified.
+
+Paper recovery · synthetic rehearsal [7/7]
+Saved book: Verified saved paper book (r8).
+Paper exposure: 3 held, 0 reserved; cancellation confirmed for B (A1); 2 fills. Position remains open.
+Entry control: Paused. Historical paper state, not live authority.
+Quote check: Fresh quote not verified.

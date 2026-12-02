@@ -1,0 +1,23 @@
+Paper recovery · synthetic rehearsal [1/4]
+Saved book: Verified saved paper book (r5).
+Paper exposure: 3 held, 1 reserved; cancellation pending for B (C2); 2 fills.
+Entry control: Paused. Historical paper state, not live authority.
+Quote check: Fresh quote not verified.
+
+Paper recovery · synthetic rehearsal [2/4]
+Saved book: Verified saved paper book (r5).
+Paper exposure: 3 held, 1 reserved; cancellation pending for B (C2); 2 fills.
+Entry control: Paused. Historical paper state, not live authority.
+Quote check: Waiting for a fresh snapshot.
+
+Paper recovery · synthetic rehearsal [3/4]
+Saved book: Verified saved paper book (r5).
+Paper exposure: 3 held, 1 reserved; cancellation pending for B (C2); 2 fills.
+Entry control: Paused. Historical paper state, not live authority.
+Quote check: Fresh snapshot rejected: too old.
+
+Paper recovery · synthetic rehearsal [4/4]
+Saved book: Verified saved paper book (r5).
+Paper exposure: 3 held, 1 reserved; cancellation pending for B (C2); 2 fills.
+Entry control: Paused. Historical paper state, not live authority.
+Quote check: Quote check passed in this rehearsal; entries still paused.

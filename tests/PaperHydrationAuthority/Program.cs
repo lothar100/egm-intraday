@@ -92,6 +92,7 @@ internal static partial class HydrationAuthority
 
     internal static int Run(string[] args)
     {
+        if(args.Length>0 && args[0]=="recovery-status")return RunRecoveryStatus(args);
         try
         {
             if(args is ["initial" or "stop-after-commit",var root,var store])
