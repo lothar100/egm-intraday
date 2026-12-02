@@ -1,0 +1,4 @@
+canonical	f1	T1:t1-a,t1-b	E1:e1-deadline,e1-unfilled,e1-abstain
+canonical	f2	T1:t1-a,t1-b;T2:t2-a,t2-b	E2:e2-fixed,e2-held
+empty-fit	f1	T1:-	E1:e1-deadline,e1-unfilled,e1-abstain
+empty-test	f2	T1:t1-a,t1-b;T2:t2-a,t2-b	E2:-

@@ -1,0 +1,10 @@
+case	expected
+missing-current-fit-pin	noReadTestRoleNoChild
+wrong-fit-fold-or-calendar	noReadTestRoleNoChild
+forged-fit-pick-with-self-hash	noReadTestRoleNoChild
+later-test-file-on-fit-side	neverReadNotEvenIfMissing
+unavailable-fit-no-seal	noReadTestRoleNoChild
+spent-test-slot-later-call	noReadTestRoleNoChild
+post-intent-missing-test	sourceUnavailableNoChildNoReopening
+post-intent-native-incomplete	noTerminalNoReopening
+precutoff-test-route-is-pure	noFitFeedbackEvenWithKnownScoredE1

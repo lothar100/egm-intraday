@@ -1,0 +1,14 @@
+fit-a	f1	c217099782532974aa7dcb4cddf2c115d2f992b8a684f4e0f6a916d05f300494	calendar/canonical.json	native/fit-a.json	observers/fit-a.json	t1-a,t1-b
+fit-a-embargo-boundary	f1	92fd8253afe2432970f9dd3ca9098a7fcdc131f0ae14fd5c22d777323ebac3f9	calendar/canonical.json	native/fit-a-embargo-boundary.json	observers/fit-a-embargo-boundary.json	t1-a,t1-b
+fit-a-embargo-one-tick-over	f1	7cf64aab10711e12b45dda1eac5dab45aa2c9d7b2712c8476495e7d45408db52	calendar/canonical.json	native/fit-a-embargo-one-tick-over.json	observers/fit-a-embargo-one-tick-over.json	t1-a,t1-b
+fit-a-empty	f1	fee17fb62c61de96ff4ca4bf4a50bcd04fb9172a2bbf4b4b0d26ca5f11a9f5bc	calendar/empty-fit.json	-	-	-
+fit-a-malformed-tail	f1	9774163b4ce97c0ace36fc535f2dab1b505dd0432efc5a7d5ad350964b172f9e	calendar/canonical.json	native/fit-a-malformed-tail.json	observers/fit-a.json	t1-a,t1-b
+fit-a-observation-before	f1	37e1503e3be1efc27f790dcb1b32036dc7335c762d6c7aed9e9253251007c35f	calendar/canonical.json	native/fit-a.json	observers/fit-a-observation-before.json	t1-a,t1-b
+fit-a-observation-equal	f1	f5c804c4c959fe9fe33ca257458414c896eebc812feb2ed7d5f2bcc7f705d261	calendar/canonical.json	native/fit-a.json	observers/fit-a-observation-equal.json	t1-a,t1-b
+fit-a-observation-later	f1	333d265afe0849bd2de45d40ed618c8cdc4305d1bb408175c4c7601590950222	calendar/canonical.json	native/fit-a.json	observers/fit-a-observation-later.json	t1-a,t1-b
+fit-a-observation-missing	f1	1ee1f9bfa871c0ed6dba02fcc3b2237c527d46670447996035dcc8531a06c7d9	calendar/canonical.json	native/fit-a.json	observers/fit-a-observation-missing.json	t1-a,t1-b
+fit-a-tie	f1	4548f3f0942a88b3593b462c65ad6292e5b3c6d0ba32fd2ecd603040d0e52057	calendar/canonical.json	native/fit-a-tie.json	observers/fit-a-tie.json	t1-a,t1-b
+fit-a-unresolved	f1	780a1340e6d98a41448ac9e6ae894828463738d0cb7f5407b8988761ca72fc00	calendar/canonical.json	native/fit-a-unresolved.json	observers/fit-a-unresolved.json	t1-a,t1-b
+fit-b	f2	49fed38b07b1980a88657d5d7264aff331ad0e0f1a5b8633f16fe23972304d43	calendar/canonical.json	native/fit-b.json	observers/fit-b.json	t1-a,t1-b,t2-a,t2-b
+fit-b-e1-feedback	f2	8cfc368e72cd28813399d9e316af92d573e91f1bfbbe3b289326a43d71b96f80	calendar/canonical.json	native/fit-b-e1-feedback.json	observers/fit-b-e1-feedback.json	t1-a,t1-b,e1-deadline,t2-a,t2-b
+fit-b-empty-test-calendar	f2	7a8211a655101737f3183a30f05cf143e70634598d35b605e614925fd6f87338	calendar/empty-test.json	native/fit-b.json	observers/fit-b.json	t1-a,t1-b,t2-a,t2-b

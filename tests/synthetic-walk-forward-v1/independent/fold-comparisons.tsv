@@ -1,0 +1,12 @@
+profile	window	chosen	abstained	attempted	selectedNetCents	fixedNetCents	noTradeNetCents	selectedMinusFixedCents	selectedMinusNoTradeCents
+e1	e1-deadline	trailingBid	false	true	17	10	0	7	17
+e1	e1-unfilled	trailingBid	false	true	0	0	0	0	0
+e1	e1-abstain	noTrade	true	false	0	5	0	-5	0
+e1-exit-at-deadline	e1-deadline	trailingBid	false	true	17	10	0	7	17
+e1-exit-at-deadline	e1-unfilled	trailingBid	false	true	0	0	0	0	0
+e1-exit-at-deadline	e1-abstain	noTrade	true	false	0	5	0	-5	0
+e1-exit-one-tick-after	e1-deadline	trailingBid	false	true	-	10	0	-	-
+e1-exit-one-tick-after	e1-unfilled	trailingBid	false	true	0	0	0	0	0
+e1-exit-one-tick-after	e1-abstain	noTrade	true	false	0	5	0	-5	0
+e2	e2-fixed	fixedEntry	false	true	20	20	0	0	20
+e2	e2-held	trailingBid	false	true	-	13	0	-	-

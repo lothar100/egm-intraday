@@ -1,0 +1,11 @@
+profile	baseline	pairs	windows	pairedOnlyCents	completeCents	selectedHeldIds	baselineHeldIds
+e1	fixedEntry	3	3	2	2	-	-
+e1	noTrade	3	3	17	17	-	-
+e1-exit-at-deadline	fixedEntry	3	3	2	2	-	-
+e1-exit-at-deadline	noTrade	3	3	17	17	-	-
+e1-exit-one-tick-after	fixedEntry	2	3	-5	-	e1-deadline	-
+e1-exit-one-tick-after	noTrade	2	3	0	-	e1-deadline	-
+e2	fixedEntry	1	2	0	-	e2-held	-
+e2	noTrade	1	2	20	-	e2-held	-
+e2-empty	fixedEntry	0	0	-	-	-	-
+e2-empty	noTrade	0	0	-	-	-	-

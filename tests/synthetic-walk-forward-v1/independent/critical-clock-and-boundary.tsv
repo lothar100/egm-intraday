@@ -1,0 +1,13 @@
+scope	window	line-or-role	physicalOrAuthoredSource	receiverOrUntil	verdict
+fit-a-observation-before	t1-b	observer	2026-04-07T23:59:59.9999999Z	2026-04-08T00:00:00.0000000Z	oneTickBeforeCutoff
+fit-a-observation-equal	t1-b	observer	2026-04-08T00:00:00.0000000Z	2026-04-08T00:00:00.0000000Z	atCutoffUnavailable
+fit-a-observation-later	t1-b	observer	2026-04-08T00:00:00.0000001Z	2026-04-08T00:00:00.0000000Z	afterCutoffUnavailable
+fit-a-observation-missing	t1-b	observer	-	2026-04-08T00:00:00.0000000Z	missingEvidence
+fit-a-embargo-boundary	t1-b	nominalSupport	2026-04-06T23:59:45.0000000Z	2026-04-07T00:00:00.0000000Z	endsAtHalfOpenEmbargoStart
+fit-a-embargo-one-tick-over	t1-b	nominalSupport	2026-04-06T23:59:45.0000001Z	2026-04-07T00:00:00.0000001Z	extendsIntoEmbargo
+fit-a-unresolved	t1-b	7	110000000	110000001	trailingExitRefusedAfterNativeDeadline
+e1-exit-at-deadline	e1-deadline	7	110000000	110000000	trailingExitClosesAtNativeDeadline
+e1-exit-one-tick-after	e1-deadline	7	110000000	110000001	trailingExitRefusedAfterNativeDeadline
+e1	e1-unfilled	4	40000001	40000001	afterExactEntryDeadline
+e2	e2-fixed	3	20000000	20000000	excludeEvenThoughBidDeltaWouldMeetP2
+e2	e2-held	7	110000000	110000001	trailingExitRefusedAfterNativeDeadline

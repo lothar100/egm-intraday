@@ -1,0 +1,8 @@
+e1	f1	50f8041a9220a17d1275dd31a2a6a5c62bddfc467f374a432484fe6cf0213990	calendar/canonical.json	native/e1.json	fit-plans/fit-a.json	e1-deadline,e1-unfilled,e1-abstain
+e1-exit-at-deadline	f1	e64577a5b93ae0c40f5f6468dd27ecde8ae16fe52206b1f67b31bf5f8e81311a	calendar/canonical.json	native/e1-exit-at-deadline.json	fit-plans/fit-a.json	e1-deadline,e1-unfilled,e1-abstain
+e1-exit-one-tick-after	f1	45cd9b7b9c2bcf656048599775d26c68edbe7b8e5cc604041e4caa6ee4750c2f	calendar/canonical.json	native/e1-exit-one-tick-after.json	fit-plans/fit-a.json	e1-deadline,e1-unfilled,e1-abstain
+e2	f2	91b3e4782b721f1a75c1a57a80c8ae418d481e9ea4fe51f5690f55d04df9a047	calendar/canonical.json	native/e2.json	fit-plans/fit-b.json	e2-fixed,e2-held
+e2-empty	f2	b38b453cabb6e3a635ad43bf9a65a2fa3f03a53e7a5b53129c2e07ed710260ba	calendar/empty-test.json	-	fit-plans/fit-b-empty-test-calendar.json	-
+e2-malformed-tail	f2	91cf3c064e65316f788fdcb465a2a0ca6212d2961bf2e7392cdb342c1fb08be4	calendar/canonical.json	native/e2-malformed-tail.json	fit-plans/fit-b.json	e2-fixed,e2-held
+e2-relabelled-development	f2	f149188b9a880b366b228b864669bca40f65bc54a18ea411a1228b2e37540d50	calendar/canonical.json	native/e2-relabelled-development.json	fit-plans/fit-b.json	e2-fixed,e2-held
+e2-wrong-prior-test-id	f2	0162390d52418885d4f2a2c716bd8bf9a4bf36a231b231de97da5efb916e5faf	calendar/canonical.json	native/e2-wrong-prior-test-id.json	fit-plans/fit-b.json	e1-deadline,e2-held
