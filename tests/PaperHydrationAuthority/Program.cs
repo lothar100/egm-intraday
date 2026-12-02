@@ -61,9 +61,11 @@ internal static partial class HydrationAuthority
             store.Commit(image,seed:true);
             store.VerifyLock();
         }
-        internal void CommitIfExpected(string expected,byte[] image)
+        internal byte[] ReadCurrentForRestartInspection()=>store.Read();
+        internal void CommitIfExpected(string expected,byte[] image,Action? admit=null)
         {
             _=ReadCommitted(expected);
+            admit?.Invoke();
             store.Commit(image);
             store.VerifyLock();
         }
@@ -93,6 +95,8 @@ internal static partial class HydrationAuthority
     internal static int Run(string[] args)
     {
         if(args.Length>0 && args[0]=="recovery-status")return RunRecoveryStatus(args);
+        if(args.Length>0 && args[0]=="hydrate-restart-attempt")return RunRestartAttempt(args);
+        if(args.Length>0 && args[0]=="inspect-restart-outcome")return RunRestartOutcome(args);
         try
         {
             if(args is ["initial" or "stop-after-commit",var root,var store])
@@ -286,7 +290,7 @@ internal static partial class HydrationAuthority
         return (prior,atLoad,processor,ledger);
     }
 
-    private static int Continue(string input,string stage,string pin,bool conflict)
+    private static int Continue(string input,string stage,string pin,bool conflict,RestartAttempt? attempt=null)
     {
         RequireMain(input);
         // Capture only new ingress. Nothing opens, rebuilds, or interprets
@@ -332,6 +336,8 @@ internal static partial class HydrationAuthority
             actions.ToArray(),fills.ToArray());
         VerifyCapture(newHead);
         byte[] raw=Encode(newHead);
+        if(attempt is not null)
+            return CompleteRestartAttempt(attempt,state,pin,raw,history,ledger,quotes);
         state.CommitIfExpected(pin,raw);
         Emit(new{kind="paperHydrationResumedFixture",historicalApply=history, historicalAtLoad=Describe(atLoad),
             originalFills=old.Fills.Select(f=>f.Wire), continuedNativeApply=ledger.Rows.Count, headSha256=PinnedSyntheticInput.Hash(raw),gates=Observation(quotes),

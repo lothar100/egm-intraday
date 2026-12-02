@@ -1,0 +1,20 @@
+id	profile	selectedLayer	exactSubstitutionOrCondition	expectedOutput
+I01	clean-ack	intent	ignore physical intent while exact admitted prepare exists (separate read-only copies)	unavailable
+I02	clean-ack	prepare	prepared pin none despite physical retained record and terminal absent in request	unavailable
+I03	clean-ack	prepare	provide 64 zero hex as nonmatching external prepare pin	unavailable
+I04	clean-ack	prepare	select exact observed pre-release prepared bytes and its own independent digest; same ordinary mode and candidate bytes, wrong nonce/intent	unavailable
+I05	clean-ack	intent	use exact literal null substitute for scope owner and re-pin only observer unit input	unavailable
+I06	clean-ack	prepare	pure benign typed replica replaces priorSha256 with 64 zeros and re-pins	unavailable
+I07	clean-ack	intent	pure benign typed replica replaces suffix action digest with 64 zeros and re-pins	unavailable
+I08	clean-ack	head	ordinary staged original finite r5 bytes under selected actual prepared r8 while not claiming terminal	prior-unconfirmed
+I09	clean-ack	head	coherent unrelated r8 with all-zero predecessor, admitted only to pure typed lineage negative with candidate repin	unavailable
+I10	post-sync-no-ack	terminal	none selector even when same-looking copied terminal bytes exist in separate private directory	new-no-ack
+I11	clean-ack	terminal	clean bound typed terminal under physical r5, exact real stream pin and prep retained	unavailable
+I12	clean-ack	terminal	pure closed replica changes stdoutEof only to false, externally re-pinned at unit level	new-bad-ack
+I13	clean-ack	terminal	pure closed replica changes stderrEof only to false, externally re-pinned at unit level	new-bad-ack
+I14	clean-ack	terminal	pure closed replica changes waitExit from 0 to 1, externally re-pinned at unit level	new-bad-ack
+I15	clean-ack	terminal	valid claimed scalar terminal but exact original stdout absent before read-only snapshot	new-bad-ack
+I16	clean-ack	terminal	valid claimed scalar terminal but actual exactly captured stdout without last LF/truncated, wrong size and raw identity	new-bad-ack
+I17	clean-ack	terminal	pure closed replica changes only nonce to ordinary pre-release attempt nonce and re-pins; actual ordinary-mode streams otherwise exact	new-bad-ack
+I18	clean-ack	terminal	pure closed replica changes preparedSha256 to exact other-case prepare digest; validation re-pinned at unit level	new-bad-ack
+I19	clean-ack	head	owned legitimate store lock busy at read, no history scan/retry	unavailable

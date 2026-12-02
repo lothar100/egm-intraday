@@ -1,0 +1,4 @@
+index	type	actionId	orderId	disposition	reason	originalIndex	held	reserved	working	cancelPending	quoteLine	seq	quoteLfSha
+6	fill	F2	B	duplicate	duplicateId	5	3	1	B	true	2	11	ac43c45c06a0a712a0a95e0ba53b77d1213aea5d7545faeb0ce7d72bdcacf3c0
+7	submit	C0	X	duplicate	duplicateId	1	3	1	B	true	2	11	ac43c45c06a0a712a0a95e0ba53b77d1213aea5d7545faeb0ce7d72bdcacf3c0
+8	confirmCancel	A1	B	accepted	-	-	3	0	-	false	3	12	627c032aab6ca1e803efcf7244ac7a11d652d7074e3eca6bbb4115ec76fca977

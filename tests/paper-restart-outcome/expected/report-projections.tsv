@@ -1,0 +1,6 @@
+key	savedRevision	held	reserved	cancel	ack	working	permission
+unavailable	-	-	-	-	notVerified	-	false
+prior-unconfirmed	5	3	1	pending(C2)	notObserved	B	false
+new-no-ack	8	3	0	confirmed(A1)	notObserved	-	false
+new-bad-ack	8	3	0	confirmed(A1)	notVerified	-	false
+new-ack	8	3	0	confirmed(A1)	verified	-	false

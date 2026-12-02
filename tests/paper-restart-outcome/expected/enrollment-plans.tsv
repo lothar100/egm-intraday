@@ -1,0 +1,8 @@
+profile	nonce	mode	ownerDisposition	actualWaitExit	release	prepareArtifact	expectedNativeEdges	readSelectedBook	originalAck
+pre-release	0e30a224000000000000000000000001	ordinary	ownedStopBeforeRelease	-9	no	genuine	3	r5	notObserved
+post-sync-no-ack	0e30a224000000000000000000000002	stopAfterCommit	ownedStopAfterSuccessfulSync	-9	valid	genuine	3	r8	notObserved
+clean-ack	0e30a224000000000000000000000003	ordinary	ownedCleanBothEOF	0	valid	genuine	3	r8	verified
+closed-no-token	0e30a224000000000000000000000004	ordinary	closedReleaseRefused	1	emptyEOF	genuine	3	r5	notObserved
+partial-token	0e30a224000000000000000000000005	ordinary	closedReleaseRefused	1	canonicalTokenMissingFinalLF	genuine	3	r5	notObserved
+extra-token	0e30a224000000000000000000000006	ordinary	closedReleaseRefused	1	canonicalTokenFollowedBySecondLF	genuine	3	r5	notObserved
+wrong-nonce-token	0e30a224000000000000000000000007	ordinary	closedReleaseRefused	1	canonicalWithNonceFromOtherAttempt	genuine	3	r5	notObserved
