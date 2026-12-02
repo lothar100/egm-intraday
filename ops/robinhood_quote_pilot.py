@@ -1,6 +1,7 @@
 """One v1 BTC-USD quote request contract. There is no live launcher or HTTP adapter here."""
 from base64 import b64encode
 from dataclasses import dataclass
+from hashlib import sha256
 import json
 import re
 import sys
@@ -78,19 +79,33 @@ def sign_ed25519(seed, message):
     return Ed25519PrivateKey.from_private_bytes(seed).sign(message)
 
 
+@dataclass(frozen=True)
+class _AcceptedQuote:
+    body_sha256: str
+    price_basis: str
+    bid: str
+    ask: str
+
+
 def one_attempt(api_key=None, *, signer=None, exchange=None, wall_ns=time.time_ns, tick_ns=time.monotonic_ns):
     """Execute the contract against an injected trusted adapter only. No adapter is provisioned here.
 
     The future runner must enforce its own absolute deadline, including DNS, and one direct TLS GET.
     Exchange return values are observations from that adapter, not broker authenticity assertions.
     """
+    out, _ = _owned_attempt(api_key, signer=signer, exchange=exchange, wall_ns=wall_ns, tick_ns=tick_ns)
+    return out
+
+
+def _owned_attempt(api_key, *, signer, exchange, wall_ns, tick_ns, retain_accepted=False):
+    """One shared admission; the private result exists only after strict acceptance."""
     attempts = 0
     def result(reason, quote=None):
-        return dict(schemaVersion=1, kind="robinhoodQuotePilotContract", apiVersion="v1", symbol="BTC-USD",
-                    outcome="quoteShapeObserved" if quote else "closed", reason=reason,
-                    injectedExchangeAttempts=attempts, quote=quote, sourceEventAtUtc=None, receivedAtUtc=None,
-                    quoteAgeMs=None, sizeVerified=False, marketStatus="unknown", readinessVerified=False,
-                    replayEligible=False, orderable=False, strategyResult=None)
+        return (dict(schemaVersion=1, kind="robinhoodQuotePilotContract", apiVersion="v1", symbol="BTC-USD",
+                     outcome="quoteShapeObserved" if quote else "closed", reason=reason,
+                     injectedExchangeAttempts=attempts, quote=quote, sourceEventAtUtc=None, receivedAtUtc=None,
+                     quoteAgeMs=None, sizeVerified=False, marketStatus="unknown", readinessVerified=False,
+                     replayEligible=False, orderable=False, strategyResult=None), None)
 
     if not callable(signer) or not callable(exchange):
         return result("trustedLauncherUnavailable")
@@ -147,8 +162,11 @@ def one_attempt(api_key=None, *, signer=None, exchange=None, wall_ns=time.time_n
     except (ValueError, RecursionError):
         return result("quoteShapeRejected")
     # A fixed subset of strict numbers and timestamp provenance; not the raw reply or header data.
-    return result("diagnosticsOnly", {k: quote[k] for k in
-                  ("priceBasis", "bid", "ask", "locked", "providerTimestampRaw", "providerTimestampBasis")})
+    audit, _ = result("diagnosticsOnly", {k: quote[k] for k in
+                      ("priceBasis", "bid", "ask", "locked", "providerTimestampRaw", "providerTimestampBasis")})
+    accepted = (_AcceptedQuote(sha256(reply.body).hexdigest(), quote["priceBasis"], quote["bid"], quote["ask"])
+                if retain_accepted else None)
+    return audit, accepted
 
 
 if __name__ == "__main__":
