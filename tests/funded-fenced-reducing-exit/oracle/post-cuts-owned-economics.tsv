@@ -1,0 +1,10 @@
+profile	cut	receiver	policyStatus	currentWatermark	Aheld	AoriginalTracedPaid	AworkingSellLeaves	ABasisConsumed	AOwnProceeds	ALocalResidualBasis	AGrossOnly	AGlobalSpendable	Bheld	BOriginalPaid	BworkingBuyLeaves	BworkingCents	actualSellEdge	currentSharedRoom
+owned-reduce-two	8	13600000	correctionUnreconciled	null	3	315	2	0	0	315	0	null	3	300	9	945	AMF-SELL-A8	null
+owned-reduce-two	9	14500000	correctionUnreconciled	null	1	315	0	210	188	105	-22	null	3	300	9	945	AMF-SELLFILL-A9	null
+owned-reduce-two	10	15500000	notEvaluated	null	1	315	0	210	188	105	-22	null	3	300	9	945	none	null
+no-reducing-authority	8	13600000	correctionUnreconciled	null	3	315	0	0	0	315	0	null	3	300	9	945	none	null
+no-reducing-authority	9	14500000	correctionUnreconciled	null	3	315	0	0	0	315	0	null	3	300	9	945	none	null
+no-reducing-authority	10	15500000	notEvaluated	null	3	315	0	0	0	315	0	null	3	300	9	945	none	null
+expired-approval-no-sell	8	13600000	correctionUnreconciled	null	3	315	0	0	0	315	0	null	3	300	9	945	none	null
+expired-approval-no-sell	9	14500000	correctionUnreconciled	null	3	315	0	0	0	315	0	null	3	300	9	945	none	null
+expired-approval-no-sell	10	15500000	notEvaluated	null	3	315	0	0	0	315	0	null	3	300	9	945	none	null

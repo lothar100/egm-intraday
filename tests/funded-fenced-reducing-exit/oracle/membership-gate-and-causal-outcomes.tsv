@@ -1,0 +1,7 @@
+profile	cut	ownRawEvent	pairedReceipt	priorObservedApprovalReceipt	priorApprovalEndExclusive	currentDecisionEvidence	mandateOrOffer	reductionStageResult	actualSellNative
+owned-reduce-two	8	13400000	13600000	40000	15500000	approved	explicitA8Mandate	admittedOwnedSell	AMF-SELL-A8
+owned-reduce-two	9	14250000	14500000	40000	15500000	approved	explicitA9Capacity	acceptedOwnedSellFill	AMF-SELLFILL-A9
+no-reducing-authority	8	13400000	13600000	40000	15500000	approved	none	noMandate	none
+no-reducing-authority	9	14250000	14500000	40000	15500000	approved	none	noOffer	none
+expired-approval-no-sell	8	13400000	13600000	40000	12800000	membershipUnavailable	explicitA8Mandate	withheldMembership	none
+expired-approval-no-sell	9	14250000	14500000	40000	12800000	membershipUnavailable	explicitA9Capacity	noAcceptedOwnedSell	none

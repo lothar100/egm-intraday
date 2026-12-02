@@ -1,0 +1,8 @@
+cut	receiver	policyStatus	WatermarkThrough	ObservedFirst	ObservedRepeat	GlobalCentsPaid	GlobalWorking	GlobalFunded	GlobalRoom	Aheld	AOriginalNativePaid	AworkingBuyLeaves	Bheld	BActualPaid	BworkingBuyLeaves	BworkingCents	actualActions
+1	300000	known	null	0	0	0	0	0	1889	0	0	0	0	0	0	0	none
+2	3200000	known	null	0	0	0	945	945	944	0	0	9	0	0	0	0	AMF-SUBMIT-A2
+3	4500000	known	null	0	0	0	945	945	944	0	0	9	0	0	0	0	AMF-CANCEL-A
+4	5600000	known	null	0	0	315	630	945	944	3	315	6	0	0	0	0	AMF-FILL-A
+5	8700000	known	null	0	0	315	0	315	1574	3	315	0	0	0	0	0	AMF-CONFIRM-A
+6	10000000	known	9999999	0	0	315	1260	1575	314	3	315	0	0	0	12	1260	AMF-SUBMIT-B6
+7	11000000	correctionUnreconciled	10999999	1	1	null	null	null	null	3	315	0	3	300	9	945	AMF-BFILL7

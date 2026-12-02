@@ -75,6 +75,7 @@ internal static partial class Study
             internal LocalState Read()
             {
                 var state = native.ReadControlState();
+                if (sale is not null) return ReadReducingState(state.WorkingOrder, state.EntryControl, state.HeldUnits);
                 var w = state.WorkingOrder;
                 Need(state.EntryControl == PaperEntryControl.Open && state.HeldUnits == held && held is >= 0 and <= NativeCap &&
                     paid is >= 0 and <= LocalCeiling && (last?.Filled ?? 0) == held && (accepted is null) == (last is null));
@@ -218,7 +219,7 @@ internal static partial class Study
                 native.Complete(new PaperScenario(data.Tape.Pin, data.Tape.Raw, []), QuoteAge, applies);
                 string line = Next();
                 var c = Native<LedgerComplete>(line);
-                PaperOrder[] roster = last is null ? [] : [last];
+                PaperOrder[] roster = sale is {} s ? [last ?? throw Bad(), s] : last is null ? [] : [last];
                 Need(c is { SchemaVersion: 1, Kind: "complete", MaxQuoteAgeMs: QuoteAge } && c.QuoteCount == shape.Cuts &&
                     c.QuoteSha256 == data.Tape.Pin && c.ActionCount == applies && c.FillCount == fills && c.Index == applies + 1 &&
                     c.Position == result.Held && c.WorkingOrderId == result.Working?.OrderId && c.Orders.SequenceEqual(roster) && Read() == result);

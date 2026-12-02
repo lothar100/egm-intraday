@@ -1,0 +1,8 @@
+testOnlySource	priorApprovalEndExclusive	priorApprovalReceipt	ownQuoteEvent	ownQuoteReceive	expectedCurrentApproval	note
+matched-current-C8	15500000	40000	13400000	13600000	true	still within earlier observed own approval
+matched-current-C9	15500000	40000	14250000	14500000	true	still within earlier observed own approval
+actual-expired-C8	12800000	40000	13400000	13600000	false	valid whole scope; not a malformed capture
+actual-expired-C9	12800000	40000	14250000	14500000	false	valid callback offer but no accepted owned sell
+independent-typed-fill-boundary-C8	14250000	40000	13400000	13600000	true	detached pure membership predicate; no native claim
+independent-typed-fill-boundary-C9	14250000	40000	14250000	14500000	false	end equality exactly, Ready quote alone insufficient; pure gate test only
+independent-typed-strict-receipt-C9	15500000	14500000	14250000	14500000	false	membership receipt equal to observed cut is not prior; pure gate test only

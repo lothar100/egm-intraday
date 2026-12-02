@@ -268,6 +268,8 @@ internal static partial class Study
     }
     private static int Main(string[] args)
     {
+        if(args.FirstOrDefault()=="rehearse-funded-fenced-reducing-exit")
+            return FundedPrincipal.RunReducingExit(args[1..]);
         if(args.FirstOrDefault()=="rehearse-funded-inflight-amendment")
             return FundedPrincipal.RunInFlight(args[1..]);
         if(args.FirstOrDefault()=="rehearse-funded-amendment-fence")

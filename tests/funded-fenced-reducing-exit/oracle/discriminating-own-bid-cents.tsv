@@ -1,0 +1,5 @@
+priceRole	cents	quantity	intendedProceeds	isActualOwnedFillPrice
+A-current-executable-Bid	94	2	188	true
+A-current-ask	101	2	202	false
+A-prior-submit-bid	98	2	196	false
+B-current-bid	109	2	218	false

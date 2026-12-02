@@ -92,7 +92,7 @@ internal static partial class Study
             internal static string EvaluateInFlight(string[] args, bool enrolled, Action<string, string?, int, string?> trace) =>
                 InFlightStudy.Evaluate(args, enrolled, trace);
 
-            private static class InFlightStudy
+            private static partial class InFlightStudy
             {
                 private const string FlightRoute = "egm-synthetic-funded-inflight-amendment-v1";
                 private const string FlightProtocol = "owned-working-order-receipts-v1";
@@ -116,7 +116,7 @@ internal static partial class Study
                     string CorrectionSource, string CoverageSource, string CorrectionProtocol, string BLifecycleProtocol,
                     string BRequestAuthoritySource, string BFillAuthoritySource, string BTerminalAuthoritySource);
                 private sealed record FlightTrial(string Profile, OpeningWire Opening, Local[] Books, Cut[] Frames, Delivery[] Deliveries,
-                    Watermark[] Watermarks, WorkingReceipt[] WorkingReceipts);
+                    Watermark[] Watermarks, WorkingReceipt[] WorkingReceipts, ReductionCapture? Reduction);
 
                 private static readonly string[] WorkingFields =
                     ["schemaVersion","domain","portfolio","participant","market","owner","executionSource","physicalOrdinal",
@@ -186,39 +186,48 @@ internal static partial class Study
                     return result;
                 }
 
-                private static FlightTrial PrepareFlight(string[] args, bool enrolled)
+                private static FlightTrial PrepareFlight(string[] args, bool enrolled, bool reducing = false)
                 {
-                    var (plan, raw) = ReadEnrollment(args, enrolled, FlightRoles, FlightEnrollment, FlightRoute + "/plan", FlightCuts);
-                    var c = From<FlightContract>(Lines(raw[0], 1, 1, MaxRole)[0]);
-                    Need(c is { SchemaVersion: 1, Domain: FlightRoute + "/contract", OriginAtUtc: Stamp, PhysicalCutCount: FlightCuts,
-                        MaxQuoteAgeMs: QuoteAge, MaxAllowanceSourceAgeTicks: AllowanceAge, TerminalReceiverTicks: FlightClosing,
+                    string domain = reducing ? ReductionRoute : FlightRoute;
+                    WireShape shape = reducing ? ReductionShape : FlightShape;
+                    long[] receivers = reducing ? ReductionReceivers : FlightReceivers;
+                    int cuts = shape.Cuts;
+                    var (plan, raw) = ReadEnrollment(args, enrolled, reducing ? ReductionRoles : FlightRoles,
+                        reducing ? ReductionEnrollment : FlightEnrollment, domain + "/plan", cuts);
+                    string contractLine = Lines(raw[0], 1, 1, MaxRole)[0];
+                    var c = reducing ? ReadReductionContract(contractLine) : From<FlightContract>(contractLine);
+                    Need(c is { SchemaVersion: 1, OriginAtUtc: Stamp,
+                        MaxQuoteAgeMs: QuoteAge, MaxAllowanceSourceAgeTicks: AllowanceAge,
                         PolicySource: PolicyAuthority, ARequestAuthoritySource: RequestAuthority, AFillAuthoritySource: FillAuthority,
                         ATerminalAuthoritySource: TerminalAuthority, SyntheticOnly: true, ExecutionAuthority: false,
                         CorrectionSource: CorrectionAuthority, CoverageSource: CoverageAuthority, CorrectionProtocol: Protocol,
                         BLifecycleProtocol: FlightProtocol, BRequestAuthoritySource: BRequestAuthority, BFillAuthoritySource: BFillAuthority,
-                        BTerminalAuthoritySource: BTerminalAuthority } && c.Portfolio == Portfolio &&
+                        BTerminalAuthoritySource: BTerminalAuthority } && c.Portfolio == Portfolio && c.Domain == domain + "/contract" &&
+                        c.PhysicalCutCount == cuts && c.TerminalReceiverTicks == shape.Close &&
                         c.PrintRules == new PrintRules(Lookback, MinCount, MinLots) && c.ScopeRoster.SequenceEqual(Owners.Select(p =>
                             new ContractParticipant(p.Code, p.Rank, p.Market, p.Owner, p.Sources, LocalCeiling, ExpectedGrid))));
                     var opening = From<OpeningWire>(Lines(raw[1], 1, 1, MaxRole)[0]);
                     Need(opening is { SchemaVersion: 1, Domain: Wire + "/portfolio-opening", EvidenceSource: PolicyAuthority,
                         PhysicalCut: 1, MaximumFundedPrincipalCents: 1889 } && opening.Portfolio == Portfolio &&
                         Id(opening.InitialAuthorityId) && Id(opening.ObservationId) && opening.SourceOffsetTicks > 0 &&
-                        opening.SourceOffsetTicks <= opening.ReceiptOffsetTicks && opening.ReceiptOffsetTicks < FlightReceivers[0] &&
+                        opening.SourceOffsetTicks <= opening.ReceiptOffsetTicks && opening.ReceiptOffsetTicks < receivers[0] &&
                         opening.Opening.SequenceEqual(Owners.Select(p => new RosterEntry(p.Code, p.Market, p.Owner, 0, null, 0, 0))));
                     var identifiers = new HashSet<string>(StringComparer.Ordinal) {opening.InitialAuthorityId,opening.ObservationId};
                     Need(identifiers.Count == 2);
-                    Tape[] tapes = [BindQuotes(Owners[0], raw[3], plan.Roles[3].Sha256, FlightShape),
-                        BindQuotes(Owners[1], raw[10], plan.Roles[10].Sha256, FlightShape)];
-                    var front = Lines(raw[2], FlightCuts, FlightCuts, 4200).Select(From<FrontierWire>).ToArray();
+                    Tape[] tapes = [BindQuotes(Owners[0], raw[3], plan.Roles[3].Sha256, shape),
+                        BindQuotes(Owners[1], raw[10], plan.Roles[10].Sha256, shape)];
+                    var front = Lines(raw[2], cuts, cuts, 4200).Select(From<FrontierWire>).ToArray();
                     bool requestArm = plan.Profile == "request-fill-confirm";
-                    int[] orderedCounts = [0,1,1,1,1,1,requestArm?2:1,requestArm?1:0,0];
-                    for (int i = 0; i < FlightCuts; ++i)
+                    bool mandate = reducing && plan.Profile != "no-reducing-authority";
+                    int[] orderedCounts = reducing ? [0,1,1,1,1,1,1,mandate?1:0,mandate?1:0,0]
+                        : [0,1,1,1,1,1,requestArm?2:1,requestArm?1:0,0];
+                    for (int i = 0; i < cuts; ++i)
                     {
                         var f = front[i];
-                        var domain = (i < 6 ? Route : FlightRoute) + "/cohort-frontier";
-                        Need(f is { SchemaVersion: 1, Quotes.Length: 2 } && f.Domain == domain && f.Portfolio == Portfolio &&
-                            f.PhysicalCut == i+1 && f.CohortReceiverOffsetTicks == FlightReceivers[i] &&
-                            f.Terminal == (i == FlightCuts-1) && f.Ordered.Length == orderedCounts[i]);
+                        var frontierDomain = (i < 6 ? Route : i == 6 ? FlightRoute : domain) + "/cohort-frontier";
+                        Need(f is { SchemaVersion: 1, Quotes.Length: 2 } && f.Domain == frontierDomain && f.Portfolio == Portfolio &&
+                            f.PhysicalCut == i+1 && f.CohortReceiverOffsetTicks == receivers[i] &&
+                            f.Terminal == (i == cuts-1) && f.Ordered.Length == orderedCounts[i]);
                         for (int j = 0; j < 2; ++j)
                         {
                             var q=tapes[j].Quotes[i]; var p=Owners[j];
@@ -240,7 +249,7 @@ internal static partial class Study
                     var lifecycle = Lines(raw[17], 3, 3, 1900);
                     LifeWire Life(int i, string? request)
                     {
-                        var l = ValidateLifecycle(lifecycle[i], a2, tapes[0], i + 1, identifiers, request, FlightShape,
+                        var l = ValidateLifecycle(lifecycle[i], a2, tapes[0], i + 1, identifiers, request, shape,
                             RequestAuthority, FillAuthority, TerminalAuthority);
                         Need(From<OwnRef>(front[l.ObservedAtPhysicalCut-1].Ordered[0]) == new OwnRef("ownLifecycleReceipt","A",l.EvidenceId));
                         return l;
@@ -248,22 +257,21 @@ internal static partial class Study
                     var x3=Life(0,null); var x4=Life(1,x3.NativeActionId); var x5=Life(2,x3.NativeActionId);
                     var aq4=tapes[0].Quotes[3];
                     Need(x4 is { NativeActionId: "AMF-FILL-A", EligibleWholeUnits: OriginalFillUnits } &&
-                        aq4 is { Ask: OriginalFillPrice, Audit.EntryDataReady: true } && aq4.Clock.Event > FlightReceivers[1]);
+                        aq4 is { Ask: OriginalFillPrice, Audit.EntryDataReady: true } && aq4.Clock.Event > receivers[1]);
                     var root=new Root(a2,x4,aq4);
                     var deliveries=BindCorrections(raw[18],root,identifiers);
                     var marks=BindWatermarks(raw[19],root,deliveries,identifiers);
-                    Need(deliveries.Length == 2 && deliveries[0].PhysicalReceiptOffsetTicks == FlightReceivers[5] &&
-                        deliveries[1].PhysicalReceiptOffsetTicks < FlightReceivers[6] && marks[0].ThroughInclusive == FlightReceivers[5]-1 &&
-                        marks[1].ThroughInclusive == FlightReceivers[6]-1 && marks[0].LogicalHighwater == 0 && marks[1].LogicalHighwater == 1);
+                    Need(deliveries.Length == 2 && deliveries[0].PhysicalReceiptOffsetTicks == receivers[5] &&
+                        deliveries[1].PhysicalReceiptOffsetTicks < receivers[6] && marks[0].ThroughInclusive == receivers[5]-1 &&
+                        marks[1].ThroughInclusive == receivers[6]-1 && marks[0].LogicalHighwater == 0 && marks[1].LogicalHighwater == 1);
                     var working=BindWorkingReceipts(raw[20],requestArm,b6,tapes[1],front,identifiers);
-                    Local[] books=[BindLocal(Owners[0],tapes[0],raw,3,[a2],identifiers,FlightShape),
-                        BindLocal(Owners[1],tapes[1],raw,10,[b6],identifiers,FlightShape)];
-                    var frames=new[] {new Cut(1,FlightReceivers[0],false,null,null,null),new Cut(2,FlightReceivers[1],false,null,a2,null),
-                        new Cut(3,FlightReceivers[2],false,x3,null,null),new Cut(4,FlightReceivers[3],false,x4,null,null),
-                        new Cut(5,FlightReceivers[4],false,x5,null,null),new Cut(6,FlightReceivers[5],false,null,b6,null),
-                        new Cut(7,FlightReceivers[6],false,null,null,null),new Cut(8,FlightReceivers[7],false,null,null,null),
-                        new Cut(9,FlightReceivers[8],true,null,null,null)};
-                    return new(plan.Profile,opening,books,frames,deliveries,marks,working);
+                    Local[] books=[BindLocal(Owners[0],tapes[0],raw,3,[a2],identifiers,shape),
+                        BindLocal(Owners[1],tapes[1],raw,10,[b6],identifiers,shape)];
+                    var reduction = reducing ? BindReduction(raw[21], mandate, a2, x4, x5, books[0], front, identifiers) : null;
+                    var frames = receivers.Select((r, i) => new Cut(i + 1, r, i + 1 == cuts,
+                        i switch { 2 => x3, 3 => x4, 4 => x5, _ => null },
+                        i switch { 1 => a2, 5 => b6, _ => null }, null)).ToArray();
+                    return new(plan.Profile,opening,books,frames,deliveries,marks,working,reduction);
                 }
 
                 private sealed record FlightFrame(int Cut, long ReceiverOffsetTicks, bool Terminal, string PolicyStatus, CorrectionView? Corrections,
@@ -275,10 +283,19 @@ internal static partial class Study
                 internal static string Evaluate(string[] args, bool enrolled, Action<string, string?, int, string?> trace)
                 {
                     var trial=PrepareFlight(args,enrolled);
-                    using var a=new Book(trial.Books[0],trace,FlightShape);
-                    using var b=new Book(trial.Books[1],trace,FlightShape);
+                    var result=RunTrial(trial,trace);
+                    return JsonSerializer.Serialize(result.Flight,ResultJson)+"\n";
+                }
+
+                private static (FlightResult Flight, ReductionCut[] Reductions) RunTrial(FlightTrial trial,
+                    Action<string, string?, int, string?> trace)
+                {
+                    var shape = trial.Reduction is null ? FlightShape : ReductionShape;
+                    using var a=new Book(trial.Books[0],trace,shape);
+                    using var b=new Book(trial.Books[1],trace,shape);
                     Book[] books=[a,b];
-                    var output=new List<FlightFrame>(FlightCuts);
+                    var output=new List<FlightFrame>(shape.Cuts);
+                    var outcomes = new List<ReductionCut>(3);
                     var consumed=new HashSet<string>(StringComparer.Ordinal);
                     int cap=trial.Opening.MaximumFundedPrincipalCents;
                     bool originalSeen=false, unreconciled=false;
@@ -310,6 +327,15 @@ internal static partial class Study
                                 PinnedSyntheticInput.Hash(Encoding.ASCII.GetBytes(original.RawLine))==RootReceiptPin);
                             originalSeen=true;
                         }
+                        if (trial.Reduction is {} captured)
+                        {
+                            if (f.Physical == 5) VerifyClosedRoot(aEvent, captured.Root);
+                            if (f.Physical >= 8)
+                            {
+                                Need(unreconciled && !known && originalSeen);
+                                outcomes.Add(ObserveReduction(captured, trial.Books[0], a, q[0], f.Terminal));
+                            }
+                        }
                         var bEvents=new List<LifeDecision>(2);
                         foreach(var e in trial.WorkingReceipts.Where(x=>x.ObservedAtPhysicalCut==f.Physical))
                         {
@@ -334,8 +360,8 @@ internal static partial class Study
                     }
                     NativeTerminal[] terminal=[a.Finish(),b.Finish()];
                     Need(originalSeen && unreconciled && consumed.Count==2);
-                    return JsonSerializer.Serialize(new FlightResult(1,FlightRoute+"/result",trial.Profile,Portfolio,true,false,cap,
-                        output.ToArray(),terminal),ResultJson)+"\n";
+                    return (new FlightResult(1,(trial.Reduction is null ? FlightRoute : ReductionRoute)+"/result",
+                        trial.Profile,Portfolio,true,false,cap,output.ToArray(),terminal), outcomes.ToArray());
                 }
             }
         }
