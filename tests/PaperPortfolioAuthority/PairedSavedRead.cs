@@ -77,6 +77,12 @@ internal static partial class PortfolioAuthority
             ReferenceEquals(ticket.Attachment.Audience,audience) &&
             ReferenceEquals(ticket.Attachment,attachment) &&
             ReferenceEquals(ticket,pending);
+        internal bool RevokeExactPending(SavedTicket ticket)
+        {
+            if(!Owns(ticket))return false;
+            pending=null;
+            return true;
+        }
         internal void Detach()
         {
             pending=null; attachment=null;
@@ -132,18 +138,23 @@ internal static partial class PortfolioAuthority
         internal SavedReply? Capture(SavedClient client,SavedTicket request)
         {
             if(!client.Owns(request))return null;
-            try
-            {
-                using var stable=new FencedPaperStore(path,seed:false,readOnly:true);
-                byte[] body=stable.Read();
-                ++counts.Captures;
-                _=DecodeSaved(body,enrollment,()=>++counts.SourceTyped);
-                return SavedReply.Full(body);
-            }
-            catch(Exception failure) when(Closed(failure))
-            {
-                return SavedReply.Unavailable;
-            }
+            return ReadCurrentSaved(path,enrollment,counts);
+        }
+    }
+
+    private static SavedReply ReadCurrentSaved(string path,Enrolled enrollment,SavedReadCounts counts)
+    {
+        try
+        {
+            using var stable=new FencedPaperStore(path,seed:false,readOnly:true);
+            byte[] body=stable.Read();
+            ++counts.Captures;
+            _=DecodeSaved(body,enrollment,()=>++counts.SourceTyped);
+            return SavedReply.Full(body);
+        }
+        catch(Exception failure) when(Closed(failure))
+        {
+            return SavedReply.Unavailable;
         }
     }
 

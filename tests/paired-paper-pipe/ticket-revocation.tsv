@@ -1,0 +1,7 @@
+stage	retiredTicket	currentTicket	ownedCheck	localMutation	consume	byteAdmission	typed	view
+retained-c5-before-timeout	-	R	true	0	0	0	0	SameVerifiedC5
+unknown-current-revokes	R	-	false	0	0	0	0	SameVerifiedC5
+late-from-owned-pending-queue	R	-	false	0	0	0	0	SameVerifiedC5
+issue-replacement	R	S	true	0	0	0	0	SameVerifiedC5
+late-old-cannot-abandon-new	R	S	false	0	0	0	0	SameVerifiedC5
+old-result-with-new-latest	R	S	false	0	0	0	0	SameVerifiedC5

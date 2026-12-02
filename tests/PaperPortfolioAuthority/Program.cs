@@ -80,6 +80,12 @@ internal static partial class PortfolioAuthority
         var stats=new Stats();
         try
         {
+            if(args is ["emit-paired-saved-once",var helperEnrollment,var helperStore])
+                return EmitPairedOnce(helperEnrollment,helperStore);
+            if(args is ["client-paired-saved-once",var clientEnrollment,var clientStore])
+                return ClientPairedOnce(clientEnrollment,clientStore);
+            if(args is ["exercise-paired-owned-closure",var controlEnrollment,var controlledSource,var controlRoles])
+                return ExerciseOwnedClosure(controlEnrollment,controlledSource,controlRoles);
             if(args is ["exercise-paired-read-sync",var enrollmentRoot,var savedRoot,var syncFixtures])
                 return ExerciseSavedSync(enrollmentRoot,savedRoot,syncFixtures);
             if(args is ["seed-portfolio",var model,var input,var storePath])
