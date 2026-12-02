@@ -20,7 +20,7 @@ internal sealed class ShadowTicket(ShadowBinding binding, string sha256)
 
 internal sealed record ShadowView(
     NativeWindowPlan Native, NativeWindow Detail, string Status, ImmutableArray<RecordedForecastRow> Rows,
-    int ReceiptConsumptions, int InnerDecodes, long AuthoredObserverTick);
+    int ReceiptConsumptions, int InnerDecodes, long AuthoredObserverTick, long NativeVersion);
 
 internal sealed class ShadowAdvisoryMailbox
 {
@@ -201,7 +201,7 @@ internal sealed class ShadowAdvisoryMailbox
             // RecordedForecastData would require a source-availability tick
             // that this fixture deliberately does not measure.
             var detail = exterior with { RecordedNativeRule = rule, StreamDetail = new(explanation, technical) };
-            return new(native, detail, state, visible, receipts, decodes, time);
+            return new(native, detail, state, visible, receipts, decodes, time, actual.Version);
         }
     }
 

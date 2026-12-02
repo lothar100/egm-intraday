@@ -115,6 +115,11 @@ internal static partial class GtkDesktop
 
     internal static int Run(NativeWindow[] specs) => Run(specs, null);
 
+#if EGM_SHADOW_ADVISORY_EVIDENCE
+    internal static int RunShadowDetail(NativeShadowDetailSession session) =>
+        Run([], session, shadow: session);
+#endif
+
     internal static int RunJev(NativeWindow[] specs, RecordedUnitCapSection? recordedRule) =>
         Run(specs, null, syntheticJev: true, recordedRule);
 
@@ -123,13 +128,30 @@ internal static partial class GtkDesktop
         CurrentExplorerHistory? explorerHistory = null,
         Func<NativeFeedUpdate, NativeWindowPlan>? joint = null, PaperOrderTelemetry? paperTelemetry = null,
         IReadOnlyList<NativeWindowPlan>? historicalReview = null, PaperHourMode? hour = null, SymbolExplorer? symbols = null,
-        StrategyTimelineProjection.Gui? strategies = null,StrategyNotifications? notices = null)
+        StrategyTimelineProjection.Gui? strategies = null,StrategyNotifications? notices = null
+#if EGM_SHADOW_ADVISORY_EVIDENCE
+        , NativeShadowDetailSession? shadow = null
+#endif
+        )
     {
         if (!HasDisplayEnvironment())
         {
             Console.Error.WriteLine("Native GTK needs a local Linux Wayland display; no GTK initialization was attempted.");
             return 3;
         }
+#if EGM_SHADOW_ADVISORY_EVIDENCE
+        ShadowView? shadowView = null;
+        if (shadow is not null)
+        {
+            if (!ReferenceEquals(feed, shadow) || specs.Length != 0 || syntheticJev || recordedRule is not null ||
+                currentAdvisory is not null || explorerHistory is not null || joint is not null ||
+                paperTelemetry is not null || historicalReview is not null || hour is not null ||
+                symbols is not null || strategies is not null || notices is not null)
+                throw new InvalidOperationException("Expected the exclusive private shadow Detail mode.");
+            shadowView = shadow.Read();
+            specs = NativeShadowDetailSession.Windows(shadowView);
+        }
+#endif
         bool scrollable = specs.Any(x => x.Scrollable);
         if (scrollable && feed is not null) throw new InvalidOperationException("Scrollable text is for static archives only.");
         bool review = historicalReview is not null;
@@ -139,6 +161,9 @@ internal static partial class GtkDesktop
         bool recordedBars = specs.Any(x => x.RecordedForecast is { Rows.Length: > 0 } ||
             x.RecordedNativeRule?.Percent is not null);
         bool latestOnMenu = currentAdvisory is not null || explorerHistory is not null || paperTelemetry is not null;
+#if EGM_SHADOW_ADVISORY_EVIDENCE
+        if (shadow is not null) { changingAdvisory = true; latestOnMenu = true; }
+#endif
         if (latestOnMenu && feed is null || (currentAdvisory is not null && explorerHistory is not null) != (joint is not null) ||
             review && (feed is not null || syntheticJev || latestOnMenu || recordedRule is not null))
             throw new InvalidOperationException("A current projection requires an exact verified paper feed and mode.");
@@ -304,6 +329,16 @@ internal static partial class GtkDesktop
 
         void RefreshFeed(bool force)
         {
+#if EGM_SHADOW_ADVISORY_EVIDENCE
+            if (shadow is not null)
+            {
+                var view = shadow.Read();
+                if (shadowView is { } previous && NativeShadowDetailSession.SamePresentation(previous, view)) return;
+                shadowView = view;
+                PaintPlan(NativeShadowDetailSession.Windows(view));
+                return;
+            }
+#endif
             var next = feed!.Latest; // Capture exactly one immutable mailbox value per paint.
             if (!force && next.Version == renderedVersion) return;
             var projected = paperTelemetry?.Build(next) ?? joint?.Invoke(next) ?? currentAdvisory?.Build(next) ?? explorerHistory?.Build(next) ??
@@ -337,7 +372,11 @@ internal static partial class GtkDesktop
                         gtk_text_buffer_set_text(viewport.Buffer, viewport.Body = detail.TechnicalBody, -1);
                 }
                 else gtk_label_set_text(slot.Label, spec.Body);
-                if (slot.CurrentAdvisories is { } rows) PaintCurrentAdvisories(rows, spec);
+                if (slot.CurrentAdvisories is { } rows) PaintCurrentAdvisories(rows, spec
+#if EGM_SHADOW_ADVISORY_EVIDENCE
+                    , shadowView
+#endif
+                    );
                 if (slot.StreamChart is { } chartState && !ReferenceEquals(chartState.Plot, spec.RecordedQuotes))
                 {
                     chartState.Plot = spec.RecordedQuotes;
@@ -700,7 +739,16 @@ internal static partial class GtkDesktop
                 });
                 nint item = gtk_menu_item_new_with_label(name);
                 gtk_menu_shell_append(menu, item);
-                Bind(slot, item, "activate", () => OpenFromMenu(target.Role));
+#if EGM_SHADOW_ADVISORY_EVIDENCE
+                if (shadow is not null)
+                    Bind(slot, item, "activate", () =>
+                    {
+                        if (windows.TryGetValue(spec.Role, out var owner) && ReferenceEquals(owner, slot))
+                            OpenFromMenu(target.Role);
+                    });
+                else
+#endif
+                    Bind(slot, item, "activate", () => OpenFromMenu(target.Role));
             }
             if (feed is NativeReattachFeed reattach)
             {
@@ -881,7 +929,11 @@ internal static partial class GtkDesktop
             }
             Bind(slot, window, "destroy", () =>
             {
-                if (windows.TryGetValue(spec.Role, out var current) && current.Handle == window)
+                if (windows.TryGetValue(spec.Role, out var current) && current.Handle == window
+#if EGM_SHADOW_ADVISORY_EVIDENCE
+                    && (shadow is null || ReferenceEquals(current, slot))
+#endif
+                    )
                 {
                     windows.Remove(spec.Role);
                     if (strategies is not null && strategyPlay is not null && spec.Role=="detail")
@@ -900,7 +952,11 @@ internal static partial class GtkDesktop
             if (slot.Explorer is { } browser) PaintSymbolControls(browser);
             if (slot.StrategyRows is { } rowsForStrategy) PaintStrategyRows(rowsForStrategy);
             if (slot.NoticeMenu is { } popup) PaintNotices(popup);
-            if (slot.CurrentAdvisories is { } currentRows) PaintCurrentAdvisories(currentRows, spec);
+            if (slot.CurrentAdvisories is { } currentRows) PaintCurrentAdvisories(currentRows, spec
+#if EGM_SHADOW_ADVISORY_EVIDENCE
+                , shadowView
+#endif
+                );
             if (spec.Jev is not null) RenderJev(slot, spec);
         }
     }
@@ -946,9 +1002,16 @@ internal static partial class GtkDesktop
         return new(line, label, bar);
     }
 
-    private static void PaintCurrentAdvisories(CurrentAdvisoryWidget[] rows, NativeWindow? spec)
+    private static void PaintCurrentAdvisories(CurrentAdvisoryWidget[] rows, NativeWindow? spec
+#if EGM_SHADOW_ADVISORY_EVIDENCE
+        , ShadowView? privateView = null
+#endif
+        )
     {
         var weights = spec?.RecordedForecast?.Rows;
+#if EGM_SHADOW_ADVISORY_EVIDENCE
+        if (privateView is not null) weights = privateView.Rows.ToArray();
+#endif
         if (rows.Length != 4 || weights is not (null or { Length: 0 or 3 }))
             throw new InvalidOperationException("Invalid current advisory widget projection.");
         for (int i = 0; i < 3; i++)

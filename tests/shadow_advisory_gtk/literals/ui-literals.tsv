@@ -1,0 +1,10 @@
+role	value
+heading	Synthetic Jev shadow advisory (offline)
+scope	Authored fixture weights only. No Jev or provider call. Not used for orders.
+unavailableRule	Native paper unit cap · Unavailable for this cursor.
+block	Native paper unit cap · Block (0%).
+pass	Native paper unit cap · Pass (100%).
+notEvaluated	Native paper unit cap · Not evaluated.
+targetFirst	Target first
+stopFirst	Stop first
+neitherByCutoff	Neither by cutoff

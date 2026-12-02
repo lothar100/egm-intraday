@@ -8,10 +8,13 @@
   <ItemGroup>
     <ProjectReference Include="../Egm.Snapshot/Egm.Snapshot.csproj" />
   </ItemGroup>
+  <PropertyGroup Condition="$([System.String]::Equals('$(EgmShadowAdvisoryEvidence)', 'true'))">
+    <DefineConstants>$(DefineConstants);EGM_SHADOW_ADVISORY_EVIDENCE</DefineConstants>
+  </PropertyGroup>
   <!-- Internal finite synthetic evidence only. No public mode, host or wire. -->
   <ItemGroup>
-    <Compile Remove="ShadowAdvisoryMailbox.cs" />
-    <Compile Include="ShadowAdvisoryMailbox.cs"
+    <Compile Remove="ShadowAdvisoryMailbox.cs;NativeShadowDetailSession.cs" />
+    <Compile Include="ShadowAdvisoryMailbox.cs;NativeShadowDetailSession.cs"
       Condition="$([System.String]::Equals('$(EgmShadowAdvisoryEvidence)', 'true'))" />
   </ItemGroup>
   <Target Name="CheckShadowAdvisoryEvidenceBuild" BeforeTargets="_GenerateRestoreProjectPathWalk;PrepareForBuild;CoreCompile">
@@ -19,6 +22,9 @@
       !$([System.String]::Equals('$(EgmShadowAdvisoryEvidence)', 'true')) And
       !$([System.String]::Equals('$(EgmShadowAdvisoryEvidence)', 'false'))"
       Text="Use an exact private shadow advisory evidence build selector." />
+    <Error Condition="!$([System.String]::Equals('$(EgmShadowAdvisoryEvidence)', 'true')) And
+      $([System.String]::Copy('$(DefineConstants)').Contains('EGM_SHADOW_ADVISORY_EVIDENCE'))"
+      Text="The private shadow advisory symbol cannot be in an ordinary build." />
     <Error Condition="$([System.String]::Equals('$(EgmShadowAdvisoryEvidence)', 'true')) And
       ('$(UseArtifactsOutput)' != 'true' Or '$(ArtifactsPath)' == '' Or
       !$([System.IO.Path]::IsPathFullyQualified('$(ArtifactsPath)')))"

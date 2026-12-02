@@ -1,0 +1,7 @@
+scenario	nativePalette	paneStatusAtExpiry	maxSteps	maxGtkCommands
+contrast	light	none	18	96
+contrast	dark	none	18	96
+expiry-timer	light	open	8	48
+expiry-timer	dark	open	8	48
+expiry-reopen	light	closed	10	48
+expiry-reopen	dark	closed	10	48
