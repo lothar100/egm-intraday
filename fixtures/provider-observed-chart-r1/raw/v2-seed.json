@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "origin": "syntheticFixture",
+  "apiVersion": "v2",
+  "requestedSymbol": "BTC-USD",
+  "responseStatus": 200,
+  "response": {"results": [{"symbol": "BTC-USD", "bid": 99.998700, "ask": 100.000300}]}
+}

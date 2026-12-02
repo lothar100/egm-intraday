@@ -1,0 +1,1 @@
+{"schemaVersion":1,"origin":"syntheticFixture","apiVersion":"v1","requestedSymbol":"BTC-USD","responseStatus":200,"response":{"results":[{"symbol":"BTC-USD","price":100.00,"bid_inclusive_of_sell_spread":103.00,"sell_spread":0,"ask_inclusive_of_buy_spread":103.00,"buy_spread":0,"timestamp":"2035-06-03T18:00:00.000000001Z"}]}}
