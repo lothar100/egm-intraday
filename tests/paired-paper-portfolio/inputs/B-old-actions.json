@@ -1,0 +1,1 @@
+{"schemaVersion":1,"kind":"pairedPaperBookActions","key":"B","instrument":"SYN-BETA","phase":"old","nativeActions":[[1,1,"submit","C0","X","buy",9],[2,1,"submit","S1","W1","buy",4],[3,2,"fill","F1","W1",null,1],[4,3,"requestCancel","C2","W1",null,null]],"pauseAtCut":4}

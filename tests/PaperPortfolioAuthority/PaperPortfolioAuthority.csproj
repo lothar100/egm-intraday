@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <!-- The paired fixture compiles the actual native source, not a copied engine or a
+       new default friend. No ordinary Replay or package target references it. -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/Egm.Snapshot/Egm.Snapshot.csproj" />
+    <Compile Include="../../src/Egm.Replay/PaperOrderProcessor.cs" />
+    <Compile Include="../../src/Egm.Replay/PaperLedger.cs" />
+    <Compile Include="../../src/Egm.Replay/PaperScenario.cs" />
+    <Compile Include="../../src/Egm.Replay/QuoteReplayReader.cs" />
+    <Compile Include="../../src/Egm.Replay/QuoteEvent.cs" />
+    <Compile Include="../../src/Egm.Replay/QuoteGate.cs" />
+    <Compile Include="../../src/Egm.Replay/ExactInput.cs" />
+    <Compile Include="../../src/Egm.Replay/ExactQuotePriceConverter.cs" />
+    <Compile Include="../../src/Egm.Replay/PinnedSyntheticInput.cs" />
+    <Compile Include="../../src/Egm.Replay/FencedPaperStore.cs" />
+    <Compile Include="../PaperHydrationAuthority/NativeHydration.cs" />
+  </ItemGroup>
+</Project>

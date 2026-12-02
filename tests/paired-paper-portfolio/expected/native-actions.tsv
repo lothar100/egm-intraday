@@ -1,0 +1,9 @@
+scope	cut	phase	line	nativeIndex	id	order	outcome	reason	held	reserved	working	cancelPending	fillUnits	fillMinor	quoteResult
+A	1	old	1	1	C0	X	rejected	potentialUnitCap	0	0	-	false	-	-	ready
+A	1	old	1	2	S1	W1	accepted	-	0	2	W1	false	-	-	ready
+A	2	old	2	3	F1	W1	accepted	-	2	0	-	false	2	10005	ready
+B	1	old	1	1	C0	X	rejected	potentialUnitCap	0	0	-	false	-	-	ready
+B	1	old	1	2	S1	W1	accepted	-	0	4	W1	false	-	-	ready
+B	2	old	2	3	F1	W1	accepted	-	1	3	W1	false	1	20107	ready
+B	3	old	3	4	C2	W1	accepted	-	1	3	W1	true	-	-	ready
+B	5	fresh	1	5	A1	W1	accepted	-	1	0	-	false	-	-	ready

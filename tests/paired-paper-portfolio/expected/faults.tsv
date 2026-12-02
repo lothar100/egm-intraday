@@ -1,0 +1,14 @@
+role	layer	disposition	booksConstructed	nativeApply	commit
+mixed-a-prior-b-current	known independently valid A@4+B@5 with correct nested pins and newly held exact whole digest	crossCohort	0	0	0
+mixed-a-current-b-prior	known independently valid A@5+B@4 with correct nested pins and newly held exact whole digest	crossCohort	0	0	0
+swapped-whole-roster	exact C5 body book roles in B,A order	closedRoster	0	0	0
+duplicate-a	valid A@5 repeated	A_B_rosterRequired	0	0	0
+missing-b	one valid member	A_B_rosterRequired	0	0	0
+different-predecessor	valid shape forged predecessor distinct from independently retained whole C4	expectedPredecessor	0	0	0
+stamped-current-but-wrong-own-event	at same C5 expected own A event moved 1 ms earlier without changing receive or LF pin	clocksOrCut	0	0	0
+foreign-quote-hash-equal-receiver	derive authentic B quote body pin while A clock otherwise stays equal	causalOwnReceipt	0	0	0
+foreign-owner-same-order-id	A uses B owner despite logically same W1 and F1 strings	closedBookScope	0	0	0
+premature-open-a	make exactly A open with same genuine native economic counts	pausedPerBook	0	0	0
+premature-open-b	make exactly B open with same genuine native economic counts	pausedPerBook	0	0	0
+premature-ready-shared	recovered native inventory does not authorize shared admission	unavailableRequired	0	0	0
+invented-zero-cash	explicit 0 cannot replace unknown	cashUnknownIsNull	0	0	0

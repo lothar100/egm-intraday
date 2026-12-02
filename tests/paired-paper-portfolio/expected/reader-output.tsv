@@ -1,0 +1,4 @@
+frame	savedGeneration	cut	A_position	A_reserve	A_cancel	A_entry	A_fills	B_position	B_reserve	B_cancel	B_entry	B_fills	sharedAdmission	cash	liveAuthority
+C4	1	4	2	0	none	paused	1	1	3	pending(C2)	paused	1	unavailable	-	false
+C5	2	5	2	0	none	paused	1	1	0	confirmed(A1)	paused	1	unavailable	-	false
+unavailable	-	-	-	-	-	-	-	-	-	-	-	-	unavailable	-	false
