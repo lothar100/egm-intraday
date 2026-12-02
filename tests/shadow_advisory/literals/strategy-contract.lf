@@ -1,0 +1,5 @@
+egm-private-shadow-fixture-strategy-v1
+strategy=fixed-buy-candidates-v1
+build=incremental-risk-v1-fixture-response-v1
+policy=10fe325bf4c39b5db732108924d1c5f8e26d7a9aec0c0d3efc5c83fdcb4d5673
+basis=three-exhaustive-authored-outcomes-v1

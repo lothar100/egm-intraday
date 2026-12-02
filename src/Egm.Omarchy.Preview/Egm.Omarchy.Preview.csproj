@@ -8,4 +8,23 @@
   <ItemGroup>
     <ProjectReference Include="../Egm.Snapshot/Egm.Snapshot.csproj" />
   </ItemGroup>
+  <!-- Internal finite synthetic evidence only. No public mode, host or wire. -->
+  <ItemGroup>
+    <Compile Remove="ShadowAdvisoryMailbox.cs" />
+    <Compile Include="ShadowAdvisoryMailbox.cs"
+      Condition="$([System.String]::Equals('$(EgmShadowAdvisoryEvidence)', 'true'))" />
+  </ItemGroup>
+  <Target Name="CheckShadowAdvisoryEvidenceBuild" BeforeTargets="_GenerateRestoreProjectPathWalk;PrepareForBuild;CoreCompile">
+    <Error Condition="'$(EgmShadowAdvisoryEvidence)' != '' And
+      !$([System.String]::Equals('$(EgmShadowAdvisoryEvidence)', 'true')) And
+      !$([System.String]::Equals('$(EgmShadowAdvisoryEvidence)', 'false'))"
+      Text="Use an exact private shadow advisory evidence build selector." />
+    <Error Condition="$([System.String]::Equals('$(EgmShadowAdvisoryEvidence)', 'true')) And
+      ('$(UseArtifactsOutput)' != 'true' Or '$(ArtifactsPath)' == '' Or
+      !$([System.IO.Path]::IsPathFullyQualified('$(ArtifactsPath)')))"
+      Text="The private shadow advisory evidence role needs isolated artifacts." />
+    <Error Condition="$([System.String]::Equals('$(EgmShadowAdvisoryEvidence)', 'true')) And
+      !$([System.String]::Equals($([System.IO.Path]::GetFileName('$(ArtifactsPath)')), 'shadow-advisory-evidence'))"
+      Text="Use the dedicated private shadow-advisory-evidence scope." />
+  </Target>
 </Project>

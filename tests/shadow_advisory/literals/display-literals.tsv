@@ -1,0 +1,10 @@
+status	summary
+noVerifiedCursor	Shadow advisory waiting for a confirmed paper snapshot.
+noRequest	No shadow advisory requested for this paper snapshot.
+awaitingResult	Waiting for a matching shadow advisory receipt.
+observedSyntheticWeights	Synthetic shadow weights only. No Jev or provider call; not used for orders.
+expired	Shadow advisory window expired. No current percentages.
+rejectedMalformed	Matching shadow advisory receipt was rejected. No current percentages.
+viewDetached	Shadow advisory view detached. No current percentages.
+paperComplete	Paper recording complete. No current shadow advisory percentages.
+inputEnded	Native fixture input ended. No current shadow advisory percentages.

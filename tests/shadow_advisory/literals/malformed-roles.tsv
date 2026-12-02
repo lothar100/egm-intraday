@@ -1,0 +1,8 @@
+role	actualInnerDecodes
+receipt-bad-duplicate-key.json	1
+receipt-bad-extra.json	1
+receipt-bad-missing-weight.json	1
+receipt-bad-total.json	1
+receipt-bad-type.json	1
+receipt-bad-echo.json	1
+receipt-bad-cap.json	0

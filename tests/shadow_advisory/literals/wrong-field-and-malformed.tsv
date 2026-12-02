@@ -1,0 +1,11 @@
+role	field	value
+A1-wrong-owner	owner	foreign-owner
+A1-wrong-attachment	attachment	foreign-owned
+A1-wrong-generation	generation	2
+A1-wrong-run	run	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+A1-wrong-epoch	epoch	foreign-epoch
+A1-wrong-revision	revision	2
+A1-wrong-snapshot	snapshotSha256	f1f3cef7b175140f3c52983c236a9a0e8c7be814ce1af996d5f6f8521f37f15d
+A1-wrong-strategy	strategy	fixed-buy-candidates-v2
+A1-wrong-strategy-hash	strategySha256	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+A1-wrong-request	requestId	B1
