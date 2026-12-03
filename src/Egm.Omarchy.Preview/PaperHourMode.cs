@@ -211,15 +211,32 @@ internal sealed partial class PaperHourMode
         var cursor=new PresentedCursor("syntheticSessionCut",run,"hour-v1",n,at.RawQuoteSha256);
         NativeWindow chartWindow=new("explorer","EGM | Explorer | OFFLINE",760,400,chart,
             RecordedQuotes:explorer is null || explorer.Selected==SymbolExplorer.TestKey ? Plot(n):null);
+        if (explorer is not null) chartWindow=explorer.Project(chartWindow,play,origin,run);
+        chartWindow=chartWindow with { Body=chartWindow.Body+QuoteReadout(chartWindow.RecordedQuotes,n) };
         return new(1,"omarchySyntheticPaperHour",run,cursor,false,
         [
-            explorer is null ? chartWindow : explorer.Project(chartWindow,play,origin,run),
+            chartWindow,
             new("paper","EGM | Paper | OFFLINE",680,330,ledger),
             new("detail","EGM | Detail | OFFLINE",780,420,details,RecordedForecast:forecastDoc,RecordedNativeRule:rule)
                 { StreamDetail=new(summary,details) },
             new("liveDisabled","EGM | Live unavailable | OFFLINE",480,210,
                 $"{status}\n\nLive view unavailable. Only this local synthetic recording is playing.")
         ]);
+    }
+
+    private static string QuoteReadout(RecordedQuotePlot? plot,int cut)
+    {
+        const string unavailable="unavailable";
+        string spread=unavailable,change=unavailable;
+        if (plot?.Segments is { Length:>0 } segments &&
+            segments[^1].Points is { Length:>0 } points && points[^1].Line==cut+1)
+        {
+            var latest=points[^1];
+            spread=(latest.Ask-latest.Bid).ToString("F2",CultureInfo.InvariantCulture);
+            if (points.Length>1 && points[^2].Line==cut)
+                change=(latest.Bid-points[^2].Bid).ToString("+0.00;-0.00;0.00",CultureInfo.InvariantCulture);
+        }
+        return $"\nRecorded spread: {spread} | Bid change vs. 5 s ago: {change}";
     }
 
     private static string Decision(ActionState? a,Cut c,int cap)
