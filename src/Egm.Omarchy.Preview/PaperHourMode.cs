@@ -213,6 +213,8 @@ internal sealed partial class PaperHourMode
         string ledger=$"{status}\nHeld units: {at.Held}\nReserved buy units: {pending}\nWorking order: {work}\n" +
             (at.Complete ? "Replay complete; final recorded state, not a new action." : "Verified simulated order state at the selected quote.");
         string details=$"{summary}\n\nSelected run: {run}\nCut: {n+1}/{report.Cuts.Length}\n{quote}\n{ledger}";
+        string timeline=explorer is not null && strategyResults is { } owned
+            ? DecisionTimeline(owned.Cuts[n]) : "";
         var cursor=new PresentedCursor("syntheticSessionCut",run,"hour-v1",n,at.RawQuoteSha256);
         NativeWindow chartWindow=new("explorer","EGM | Explorer | OFFLINE",760,400,chart,
             RecordedQuotes:explorer is null || explorer.Selected==SymbolExplorer.TestKey ? Plot(n):null);
@@ -222,8 +224,8 @@ internal sealed partial class PaperHourMode
         [
             chartWindow,
             new("paper","EGM | Paper | OFFLINE",680,330,ledger+StrategyScoreboard(n)+(explorer is not null && strategyResults is not null ? ExplorerResultsScope : "")),
-            new("detail","EGM | Detail | OFFLINE",780,420,details,RecordedForecast:forecastDoc,RecordedNativeRule:rule)
-                { StreamDetail=new(summary,details) },
+            new("detail","EGM | Detail | OFFLINE",780,420,details+timeline,RecordedForecast:forecastDoc,RecordedNativeRule:rule)
+                { StreamDetail=new(summary+timeline,details+timeline) },
             new("liveDisabled","EGM | Live unavailable | OFFLINE",480,210,
                 $"{status}\n\nLive view unavailable. Only this local synthetic recording is playing.")
         ]);

@@ -8,6 +8,7 @@ using System.Text.Json;
 
 if(args.Length!=7) throw new ArgumentException("base and candidate Preview; hour, owners, explorer, triple, receipt file");
 CultureInfo.CurrentCulture=CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo("fr-FR");
+const string timelineMarker="\n\nRecorded TEST decision\n";
 const string scope="\nPaper results are for TEST only; chart selection does not change the strategy.";
 string[] keys=["paper:test","stock:aapl","stock:msft","crypto:btc-usd","crypto:eth-usd"];
 var hour=File.ReadAllBytes(args[2]);
@@ -23,6 +24,31 @@ static void Need(bool ok,string what)
 }
 string Chart(object plan)=>Projection.Value<string>(Projection.Window(plan,"explorer"),"Body");
 string Paper(object plan)=>Projection.Value<string>(Projection.Window(plan,"paper"),"Body");
+string DecisionSuffix(object plan)
+{
+    var detail=Projection.Window(plan,"detail");
+    var body=Projection.Value<string>(detail,"Body");
+    var marker=body.IndexOf(timelineMarker,StringComparison.Ordinal);
+    Need(marker>=0 && body.LastIndexOf(timelineMarker,StringComparison.Ordinal)==marker,"exactly one decision suffix");
+    return body[marker..];
+}
+void NormalizeIntendedDetail(object oldPlan,object newPlan)
+{
+    var a=Projection.Window(oldPlan,"detail");
+    var b=Projection.Window(newPlan,"detail");
+    var oldStream=Projection.Value<object>(a,"StreamDetail");
+    var newStream=Projection.Value<object>(b,"StreamDetail");
+    var suffix=DecisionSuffix(newPlan);
+    var oldBody=Projection.Value<string>(a,"Body");
+    Need(Projection.Value<string>(b,"Body")==oldBody+suffix,"Detail body changed only by its exact suffix");
+    foreach(string prop in new[]{"Summary","TechnicalBody"})
+    {
+        var original=Projection.Value<string>(oldStream,prop);
+        Need(Projection.Value<string>(newStream,prop)==original+suffix,"streamed Detail prefix "+prop);
+        Projection.Set(newStream,prop,original);
+    }
+    Projection.Set(b,"Body",oldBody);
+}
 long step=5*Stopwatch.Frequency;
 void Clock(string method,long? stamp=null,bool? value=null)
 {
@@ -52,6 +78,7 @@ for(int cut=0;cut<=720;cut++)
         var bWindow=Projection.Window(b,"paper");
         var row=new {cut,status,key,chart=Chart(b),paper=Paper(b),plot};
         Projection.Set(bWindow,"Body",Paper(unscoped));
+        NormalizeIntendedDetail(a,b);
         Need(ordinary.AsSpan().SequenceEqual(baseline.NonChart(a)) &&
              ordinary.AsSpan().SequenceEqual(candidate.NonChart(b)) &&
              detail.AsSpan().SequenceEqual(candidate.Detail(b)), "unchanged non-Chart state "+key);
@@ -64,7 +91,11 @@ Clock("Tick",721*step,false);
 Need(candidate.Selected=="crypto:eth-usd" && candidate.LatestFill()==645,"terminal current native recency");
 Clock("Restart",800*step);
 Need(candidate.LatestFill()<0 && candidate.Selected=="crypto:eth-usd","restart hides future native fills, keeps selection");
-var initialPaper=Paper(candidate.View(0,"Playing"));
+var firstCombined=candidate.View(0,"Playing");
+var initialPaper=Paper(firstCombined);
+var initialDecision=DecisionSuffix(firstCombined);
+Need(initialDecision.Contains("Admission: No attempt",StringComparison.Ordinal) &&
+     !initialDecision.Contains("Evidence:",StringComparison.Ordinal),"restart cannot reveal a future decision");
 Clock("Pause",value:true);
 Clock("Tick",901*step,false);
 Need(candidate.LatestFill()<0,"pause no clock lookahead");
@@ -72,7 +103,9 @@ candidate.Search("BTC/USD");
 Need(candidate.ResultKeys.SequenceEqual(["crypto:btc-usd"]) && candidate.Selected=="crypto:eth-usd","search filters, no selection change");
 Need(!candidate.Select("stock:aapl") && !candidate.Recent(false),"filtered key and future Recent refused");
 Need(candidate.Select("crypto:btc-usd"),"select searched pair");
-var chartAtPause=Chart(candidate.View(0,"Paused"));
+var pausedView=candidate.View(0,"Paused");
+var chartAtPause=Chart(pausedView);
+Need(initialDecision==DecisionSuffix(pausedView),"paused chart switch cannot affect current timeline");
 Need(chartAtPause.Contains("BTC-USD",StringComparison.Ordinal),"actual chart synchronizes key");
 Need(candidate.FavoriteButton=="Add favorite (this session)" && candidate.ChangeCount==0,"nonpersistent default");
 candidate.Favorite();
@@ -86,8 +119,12 @@ Clock("Tick",902*step-1,false);
 for(int i=1;i<=47;i++) Clock("Tick",(901+i)*step,true);
 Need(candidate.LatestFill()==47 && !candidate.Recent(false) && candidate.Recent(true) && candidate.Selected=="paper:test",
     "accepted fill enables only TEST as Recent");
-Need(Paper(candidate.View(47,"Playing"))==Paper(baseline.View(47,"Playing",explorer:false))+scope,"Recent uses same cursor and book");
+var afterFill=candidate.View(47,"Playing");
+Need(Paper(afterFill)==Paper(baseline.View(47,"Playing",explorer:false))+scope,"Recent uses same cursor and book");
+Need(DecisionSuffix(afterFill).Contains("Evidence: Momentum Watch | action F01 | order B01",StringComparison.Ordinal) &&
+     DecisionSuffix(afterFill).Contains("Accepted simulated buy 2 at",StringComparison.Ordinal),"resumed current fill decision");
 Clock("Restart",1000*step);
+Need(DecisionSuffix(candidate.View(0,"Playing"))==initialDecision,"second restart removes recorded fill context");
 Need(candidate.LatestFill()<0 && candidate.ResultKeys.SequenceEqual(["crypto:btc-usd"]) && candidate.ChangeCount==0,
     "restart resets time but not session preferences");
 Need(candidate.Select("crypto:btc-usd"),"session favorite still selectable");
@@ -99,7 +136,7 @@ fresh.Filter();
 Need(fresh.Selected=="paper:test" && fresh.ResultKeys.Length==0 && fresh.ChangeCount==0,"fresh session has no saved favorites");
 Console.WriteLine(JsonSerializer.Serialize(new { rows, baseline=baseline.Admission,candidate=candidate.Admission,
     controls=new[]{"allSameCut","terminal","restart","pause","caseSensitiveKey","search","filter","favoriteAdd",
-        "noEarlyRecent","onlyTestRecent","resume","favoriteSurvivesPlaybackRestart","favoriteRemove","freshEmpty"} }));
+        "noEarlyRecent","onlyTestRecent","resume","favoriteSurvivesPlaybackRestart","favoriteRemove","freshEmpty","pausedDecisionSameCut","recentCutDecision","noDecisionLookahead"} }));
 
 sealed class Projection
 {

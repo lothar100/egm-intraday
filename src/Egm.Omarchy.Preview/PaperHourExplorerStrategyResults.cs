@@ -34,7 +34,8 @@ internal sealed partial class PaperHourMode
     private static int RunExplorerStrategyResults(string[] args)
     {
         bool gtk=args[0]==GtkExplorerResults;
-        if (gtk ? args.Length!=1 : args.Length!=2 || !SymbolExplorer.Keys.Contains(args[1],StringComparer.Ordinal))
+        bool audit=!gtk && args.Length==3 && args[2]=="--decision-timeline";
+        if (gtk ? args.Length!=1 : (args.Length!=2 && !audit) || !SymbolExplorer.Keys.Contains(args[1],StringComparer.Ordinal))
             return 2;
         try
         {
@@ -55,7 +56,14 @@ internal sealed partial class PaperHourMode
                 var paper=view.InitialWindows.Single(w=>w.Role=="paper");
                 var plot=chart.RecordedQuotes;
                 bool quoteAvailable=plot?.Segments.LastOrDefault()?.Points.LastOrDefault()?.Line==cut+1;
-                global::Preview.Emit(new { cut=play.Index,status=play.Status,key,instrument,quoteAvailable,
+                if (audit)
+                {
+                    var detail=view.InitialWindows.Single(w=>w.Role=="detail").StreamDetail ??
+                        throw new InvalidDataException("Missing recorded decision view.");
+                    global::Preview.Emit(new { cut=play.Index,status=play.Status,key,instrument,quoteAvailable,
+                        chart=chart.Body,paper=paper.Body,detail },output);
+                }
+                else global::Preview.Emit(new { cut=play.Index,status=play.Status,key,instrument,quoteAvailable,
                     chart=chart.Body,paper=paper.Body },output);
             }
             return 0;
