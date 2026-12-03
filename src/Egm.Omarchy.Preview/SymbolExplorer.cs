@@ -7,6 +7,7 @@ namespace Egm.Omarchy.Preview;
 internal sealed class SymbolExplorer
 {
     internal const string WitnessSha = "0fee5574cadc7be8ad3d64e7c0d6b35c531332fd9bcefbfd3fb58c1cc14b006f";
+    internal const int WitnessLimit = 1 << 20;
     internal const string TestKey = "paper:test";
     private const string Source = "synthetic-explorer";
     internal const string Scope = "STOCK & CRYPTO EXPLORER · fictional TEST prices, no market connection";
@@ -36,9 +37,8 @@ internal sealed class SymbolExplorer
         persistent=p.Persistent;
     }
 
-    internal static SymbolExplorer Capture(string path, DateTimeOffset origin, string? prefs)
+    private static Track[] DecodeWitness(ReadOnlySpan<byte> bytes, DateTimeOffset origin)
     {
-        var bytes=OmarchyPalette.ReadStableRegular(path,1<<20);
         Ensure(SnapshotCodec.Hash(bytes)==WitnessSha);
         var d=JsonSerializer.Deserialize<Document>(bytes,SnapshotCodec.Json) ?? throw new InvalidDataException();
         Ensure(d is { SchemaVersion:1,Kind:"sealedSyntheticSymbolExplorer",SyntheticOnly:true,Source:Source,
@@ -61,6 +61,15 @@ internal sealed class SymbolExplorer
                 last=c.Sequence;
             }
         }
+        return d.Tracks;
+    }
+
+    internal static SymbolExplorer FromSessionWitness(ReadOnlySpan<byte> bytes, DateTimeOffset origin) =>
+        new(DecodeWitness(bytes,origin),new Preference(1,[],false));
+
+    internal static SymbolExplorer Capture(string path, DateTimeOffset origin, string? prefs)
+    {
+        var tracks=DecodeWitness(OmarchyPalette.ReadStableRegular(path,WitnessLimit),origin);
         var p=new Preference(1,[],false);
         if (prefs is not null)
         {
@@ -70,7 +79,7 @@ internal sealed class SymbolExplorer
                    p.Keys.Distinct(StringComparer.Ordinal).Count()==p.Keys.Length &&
                    p.Keys.All(k=>Keys.Contains(k,StringComparer.Ordinal)));
         }
-        return new SymbolExplorer(d.Tracks,p);
+        return new SymbolExplorer(tracks,p);
     }
 
     private static void Ensure(bool condition)

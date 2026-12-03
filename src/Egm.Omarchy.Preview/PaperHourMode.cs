@@ -101,7 +101,7 @@ internal sealed partial class PaperHourMode
 
     internal static bool IsMode(string? mode) => mode is "--gtk-paper-hour" or "--native-paper-hour-summary" or
         "--gtk-paper-hour-explorer" or "--native-paper-hour-explorer-summary" or
-        "--native-paper-hour-owners-summary" or "--native-paper-hour-owner-cut" or GtkResults or NativeResults;
+        "--native-paper-hour-owners-summary" or "--native-paper-hour-owner-cut" or GtkResults or NativeResults or GtkExplorerResults or NativeExplorerResults;
 
     internal static PaperHourMode Capture(string path)
     {
@@ -117,6 +117,7 @@ internal sealed partial class PaperHourMode
     {
         string command=args[0];
         if (command is GtkResults or NativeResults) return RunStrategyResults(args);
+        if (command is GtkExplorerResults or NativeExplorerResults) return RunExplorerStrategyResults(args);
         bool visibleExplorer=command=="--gtk-paper-hour-explorer";
         bool explorerRequest=visibleExplorer || command=="--native-paper-hour-explorer-summary";
         bool ownerCut=command=="--native-paper-hour-owner-cut";
@@ -220,7 +221,7 @@ internal sealed partial class PaperHourMode
         return new(1,"omarchySyntheticPaperHour",run,cursor,false,
         [
             chartWindow,
-            new("paper","EGM | Paper | OFFLINE",680,330,ledger+StrategyScoreboard(n)),
+            new("paper","EGM | Paper | OFFLINE",680,330,ledger+StrategyScoreboard(n)+(explorer is not null && strategyResults is not null ? ExplorerResultsScope : "")),
             new("detail","EGM | Detail | OFFLINE",780,420,details,RecordedForecast:forecastDoc,RecordedNativeRule:rule)
                 { StreamDetail=new(summary,details) },
             new("liveDisabled","EGM | Live unavailable | OFFLINE",480,210,
