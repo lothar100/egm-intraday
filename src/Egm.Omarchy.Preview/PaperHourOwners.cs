@@ -88,8 +88,13 @@ internal sealed partial class PaperHourMode
 
     private Ownership ReadOwners(string path)
     {
-        var raw=OmarchyPalette.ReadStableRegular(path,128<<10);
+        var raw=OmarchyPalette.ReadStableRegular(path,OwnerReportLimit);
         Require(SnapshotCodec.Hash(raw)==OwnerReportSha);
+        return DecodeOwners(raw);
+    }
+
+    private Ownership DecodeOwners(ReadOnlySpan<byte> raw)
+    {
         var w=JsonSerializer.Deserialize<OwnershipWire>(raw,SnapshotCodec.Json) ?? throw new InvalidDataException();
         string expectedRun=SnapshotCodec.Hash(Encoding.ASCII.GetBytes("sealed-hour-owner-v1\n"+ReportSha+"\n"+
             report.QuoteSha256+"\n"+w.OwnershipPlanSha256+"\n"));

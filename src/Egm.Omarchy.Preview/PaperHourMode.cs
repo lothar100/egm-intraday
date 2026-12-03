@@ -101,18 +101,22 @@ internal sealed partial class PaperHourMode
 
     internal static bool IsMode(string? mode) => mode is "--gtk-paper-hour" or "--native-paper-hour-summary" or
         "--gtk-paper-hour-explorer" or "--native-paper-hour-explorer-summary" or
-        "--native-paper-hour-owners-summary" or "--native-paper-hour-owner-cut";
+        "--native-paper-hour-owners-summary" or "--native-paper-hour-owner-cut" or GtkResults or NativeResults;
 
     internal static PaperHourMode Capture(string path)
     {
-        var file=OmarchyPalette.ReadStableRegular(path,512*1024);
+        var file=OmarchyPalette.ReadStableRegular(path,HourReportLimit);
         Require(SnapshotCodec.Hash(file)==ReportSha);
-        return new(JsonSerializer.Deserialize<HourReport>(file,SnapshotCodec.Json) ?? throw new InvalidDataException());
+        return new(DecodeHour(file));
     }
+
+    private static HourReport DecodeHour(ReadOnlySpan<byte> bytes) =>
+        JsonSerializer.Deserialize<HourReport>(bytes,SnapshotCodec.Json) ?? throw new InvalidDataException();
 
     internal static int Run(string[] args)
     {
         string command=args[0];
+        if (command is GtkResults or NativeResults) return RunStrategyResults(args);
         bool visibleExplorer=command=="--gtk-paper-hour-explorer";
         bool explorerRequest=visibleExplorer || command=="--native-paper-hour-explorer-summary";
         bool ownerCut=command=="--native-paper-hour-owner-cut";
@@ -216,7 +220,7 @@ internal sealed partial class PaperHourMode
         return new(1,"omarchySyntheticPaperHour",run,cursor,false,
         [
             chartWindow,
-            new("paper","EGM | Paper | OFFLINE",680,330,ledger),
+            new("paper","EGM | Paper | OFFLINE",680,330,ledger+StrategyScoreboard(n)),
             new("detail","EGM | Detail | OFFLINE",780,420,details,RecordedForecast:forecastDoc,RecordedNativeRule:rule)
                 { StreamDetail=new(summary,details) },
             new("liveDisabled","EGM | Live unavailable | OFFLINE",480,210,
