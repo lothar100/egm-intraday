@@ -101,7 +101,7 @@ internal sealed partial class PaperHourMode
 
     internal static bool IsMode(string? mode) => mode is "--gtk-paper-hour" or "--native-paper-hour-summary" or
         "--gtk-paper-hour-explorer" or "--native-paper-hour-explorer-summary" or
-        "--native-paper-hour-owners-summary" or "--native-paper-hour-owner-cut" or GtkResults or NativeResults or GtkExplorerResults or NativeExplorerResults;
+        "--native-paper-hour-owners-summary" or "--native-paper-hour-owner-cut" or GtkResults or NativeResults or GtkExplorerResults or NativeExplorerResults or GtkAuthoredAdvisory or NativeAuthoredAdvisory;
 
     internal static PaperHourMode Capture(string path)
     {
@@ -117,7 +117,8 @@ internal sealed partial class PaperHourMode
     {
         string command=args[0];
         if (command is GtkResults or NativeResults) return RunStrategyResults(args);
-        if (command is GtkExplorerResults or NativeExplorerResults) return RunExplorerStrategyResults(args);
+        if (command is GtkExplorerResults or NativeExplorerResults or GtkAuthoredAdvisory or NativeAuthoredAdvisory)
+            return RunExplorerStrategyResults(args);
         bool visibleExplorer=command=="--gtk-paper-hour-explorer";
         bool explorerRequest=visibleExplorer || command=="--native-paper-hour-explorer-summary";
         bool ownerCut=command=="--native-paper-hour-owner-cut";
@@ -193,22 +194,29 @@ internal sealed partial class PaperHourMode
                 $"Native cap is {report.Cap} units.",evaluated.Passed?100:0)
             : null;
         string happened=Decision(last,at,report.Cap);
-        var f=at.Forecast;
-        string forecast=at.Complete ? ForecastScope+" The recording ended; no current percentages." : f.Status switch
+        RecordedForecastData? forecastDoc;
+        string forecast;
+        if (authoredAdvisories is not null)
+            (forecastDoc,forecast)=AuthoredForecast(at);
+        else
         {
-            "authored"=>ForecastScope,
-            "late"=>ForecastScope+" Received too late; no percentages.",
-            "quoteUnavailable"=>ForecastScope+" No percentages at an unavailable quote.",
-            _=>ForecastScope+" No forecast authored for this cut."
-        };
+            var f=at.Forecast;
+            forecast=at.Complete ? ForecastScope+" The recording ended; no current percentages." : f.Status switch
+            {
+                "authored"=>ForecastScope,
+                "late"=>ForecastScope+" Received too late; no percentages.",
+                "quoteUnavailable"=>ForecastScope+" No percentages at an unavailable quote.",
+                _=>ForecastScope+" No forecast authored for this cut."
+            };
+            var forecastRows=!at.Complete && f.Ppm is { } ppm
+                ? new[]{ "Target first", "Stop first", "Timeout" }.Select((name,i) =>
+                    new RecordedForecastRow(i.ToString(CultureInfo.InvariantCulture),name,ppm[i],ppm[i]/10_000m,
+                        (ppm[i]/10_000m).ToString("0.####",CultureInfo.InvariantCulture)+"%",ppm[i]/1_000_000d)).ToArray()
+                : [];
+            forecastDoc=new RecordedForecastData(f.Status,f.Ppm is null?"withheld":"validated",f.Ppm is null?f.Status:null,
+                f.SourceMs,f.SourceMs,f.DeadlineMs,f.DisplayCutMs,f.ObserverMs,f.ObserverMs-f.SourceMs,f.DisplayCutMs-f.SourceMs,forecastRows);
+        }
         string summary=$"Offline synthetic paper\n{status}\n{happened}\n{forecast}";
-        var forecastRows=!at.Complete && f.Ppm is { } ppm
-            ? new[]{ "Target first", "Stop first", "Timeout" }.Select((name,i) =>
-                new RecordedForecastRow(i.ToString(CultureInfo.InvariantCulture),name,ppm[i],ppm[i]/10_000m,
-                    (ppm[i]/10_000m).ToString("0.####",CultureInfo.InvariantCulture)+"%",ppm[i]/1_000_000d)).ToArray()
-            : [];
-        var forecastDoc=new RecordedForecastData(f.Status,f.Ppm is null?"withheld":"validated",f.Ppm is null?f.Status:null,
-            f.SourceMs,f.SourceMs,f.DeadlineMs,f.DisplayCutMs,f.ObserverMs,f.ObserverMs-f.SourceMs,f.DisplayCutMs-f.SourceMs,forecastRows);
         int pending = at.Working is { Side:"buy" } buy ? buy.Outstanding : 0;
         string ledger=$"{status}\nHeld units: {at.Held}\nReserved buy units: {pending}\nWorking order: {work}\n" +
             (at.Complete ? "Replay complete; final recorded state, not a new action." : "Verified simulated order state at the selected quote.");
