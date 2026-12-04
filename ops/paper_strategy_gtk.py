@@ -27,7 +27,7 @@ def display(plan, *, dark=False):
         print("App Dark requires the Linux x64 GTK 3 ABI.", file=sys.stderr)
         return 3
     try:
-        gtk = Gtk(dark=dark)
+        gtk = Gtk(dark=dark, notices="queueNotices" in plan)
     except (OSError, AttributeError):
         print("Paper strategy browser needs the GTK 3 native libraries.", file=sys.stderr)
         return 3
@@ -43,7 +43,7 @@ def display(plan, *, dark=False):
 
 
 class Gtk:
-    def __init__(self, *, dark=False):
+    def __init__(self, *, dark=False, notices=False):
         p, i, u, s, v = c.c_void_p, c.c_int, c.c_uint, c.c_char_p, None
         self.callback = c.CFUNCTYPE(None, p, p)
         gtk = c.CDLL("libgtk-3.so.0")
@@ -65,6 +65,8 @@ class Gtk:
             (gtk, "gtk_text_view_set_cursor_visible", v, p, i), (gtk, "gtk_text_view_set_wrap_mode", v, p, i),
             (gtk, "gtk_text_view_get_buffer", p, p), (gtk, "gtk_text_buffer_set_text", v, p, s, i),
         ]
+        if notices:
+            signatures.append((gtk, "gtk_button_set_label", v, p, s))
         if dark:
             value, gtype = c.POINTER(GValue), c.c_size_t
             signatures.extend([
@@ -153,6 +155,11 @@ class Browser:
         self.review = None
         self.review_callbacks = []
         self.review_closed = self.g.callback(self.close_review)
+        self.notices_window = None
+        self.notice_index = 0
+        self.reviewed_notices = set()
+        self.notice_callbacks = []
+        self.notices_closed = self.g.callback(self.close_notices)
         self.selected = plan["selectedAttemptId"]
 
     def bind(self, widget, signal, action, callbacks=None):
@@ -226,7 +233,62 @@ class Browser:
         self.g.g_signal_connect_data(self.review, b"destroy", self.review_closed, None, None, 0)
         self.g.gtk_widget_show_all(self.review)
 
+    def notice_count_label(self):
+        unread = len(self.plan["queueNotices"]) - len(self.reviewed_notices)
+        return f"Queue notices ({unread} unread)".encode()
+
+    def close_notices(self, *_unused):
+        self.notices_window = None
+        self.notice_callbacks.clear()
+
+    def show_notice(self, step=0, mark=False):
+        entries = self.plan["queueNotices"]
+        self.notice_index = max(0, min(len(entries) - 1, self.notice_index + step))
+        entry = entries[self.notice_index]
+        key = (entry["receiptSha256"], entry["cohortOrdinal"])
+        if mark and key not in self.reviewed_notices:
+            self.reviewed_notices.add(key)
+            self.g.gtk_button_set_label(self.notice_opener, self.notice_count_label())
+        state = "Reviewed" if key in self.reviewed_notices else "Unread"
+        if entry["outcome"] == "evaluationFailed":
+            outcome = f'Evaluation failure reported by receipt · {entry["recordedFailureReason"]}'
+        else:
+            outcome = "Evaluation deferred by queue capacity/backpressure"
+        text = "\n".join([
+            f"Notice {self.notice_index + 1} of {len(entries)} · {state}", outcome,
+            f'Supplied receipt {entry["receiptOrdinal"]} · SHA-256 {entry["receiptSha256"]}',
+            f'Physical cohort {entry["cohortOrdinal"]} ({entry["cohortId"]}) · seal SHA-256 {entry["sealSha256"]}',
+        ])
+        self.g.gtk_label_set_text(self.notice_card, text.encode())
+
+    def open_notices(self):
+        if self.notices_window is not None:
+            self.g.gtk_window_present(self.notices_window)
+            return
+        self.notices_window = self.window(b"EGM | Queue Notices | OFFLINE", 720, 380)
+        box = self.g.gtk_box_new(1, 8)
+        self.g.gtk_container_add(self.notices_window, box)
+        heading = self.g.gtk_label_new(b"Recorded outcomes from supplied historical receipts")
+        self.g.gtk_box_pack_start(box, heading, 0, 0, 0)
+        entries = self.plan["queueNotices"]
+        self.notice_card = self.g.gtk_label_new(b"" if entries else b"No reported failures or capacity deferrals.")
+        self.g.gtk_label_set_selectable(self.notice_card, 1)
+        self.g.gtk_label_set_line_wrap(self.notice_card, 1)
+        self.g.gtk_box_pack_start(box, self.notice_card, 1, 1, 0)
+        if entries:
+            self.show_notice()
+            for label, action in ((b"Previous notice", lambda: self.show_notice(-1)),
+                                  (b"Next notice", lambda: self.show_notice(1)),
+                                  (b"Mark reviewed", lambda: self.show_notice(mark=True))):
+                button = self.g.gtk_button_new_with_label(label)
+                self.g.gtk_box_pack_start(box, button, 0, 0, 0)
+                self.bind(button, b"clicked", action, self.notice_callbacks)
+        self.g.g_signal_connect_data(self.notices_window, b"destroy", self.notices_closed, None, None, 0)
+        self.g.gtk_widget_show_all(self.notices_window)
+
     def close_paper(self):
+        if self.notices_window is not None:
+            self.g.gtk_widget_destroy(self.notices_window)
         if self.review is not None:
             self.g.gtk_widget_destroy(self.review)
         if self.detail is not None:
@@ -258,6 +320,10 @@ class Browser:
             review = self.g.gtk_button_new_with_label(b"Review unresolved sessions")
             self.g.gtk_box_pack_start(box, review, 0, 0, 0)
             self.bind(review, b"clicked", self.open_review)
+        if "queueNotices" in self.plan:
+            self.notice_opener = self.g.gtk_button_new_with_label(self.notice_count_label())
+            self.g.gtk_box_pack_start(box, self.notice_opener, 0, 0, 0)
+            self.bind(self.notice_opener, b"clicked", self.open_notices)
         self.bind(self.paper, b"destroy", self.close_paper)
         self.g.gtk_widget_show_all(self.paper)
         self.select(self.selected)

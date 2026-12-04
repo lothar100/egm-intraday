@@ -392,9 +392,9 @@ def expected_card(e):
             f"Version SHA-256: {e['versionSha256']} · session record {e['sessionOrdinal']}")
 
 
-def review_callbacks(command, plan, env, paths):
+def moved_callbacks(command, env, paths):
     moved = []
-    with subprocess.Popen(command, env=dict(env, EGM_TEST_UNRESOLVED="1"), stdin=subprocess.PIPE,
+    with subprocess.Popen(command, env=env, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
         prefix = b""
         try:
@@ -403,7 +403,7 @@ def review_callbacks(command, plan, env, paths):
                 part = os.read(proc.stdout.fileno(), 65536)
                 assert part, proc.stderr.read()
                 prefix += part
-            assert b"WINDOW:EGM | Unresolved" not in prefix
+            assert b"WINDOW:EGM | Unresolved" not in prefix and b"WINDOW:EGM | Queue Notices" not in prefix
             for path in paths:
                 moved.append((path.rename(path.with_name("moved-" + path.name)), path))
             out, err = proc.communicate(b"\n", timeout=TIMEOUT)
@@ -414,7 +414,11 @@ def review_callbacks(command, plan, env, paths):
                 proc.communicate()
             for new, old in reversed(moved):
                 new.rename(old)
-    transcript = (prefix + out).decode()
+    return (prefix + out).decode()
+
+
+def review_callbacks(command, plan, env, paths):
+    transcript = moved_callbacks(command, dict(env, EGM_TEST_UNRESOLVED="1"), paths)
     assert transcript.endswith("CLOSED\n") and transcript.count("WINDOW:EGM | Unresolved Sessions | OFFLINE\n") == 2
     entries = plan["unresolvedSessions"]
     owned = [e for e in entries if e['journalAttemptId'] is not None]
@@ -635,6 +639,116 @@ def retained_comparison_labels(inputs):
         print("PASS: captured comparison buttons, resolved denominators, unavailable reasons and ordinary labels")
 
 
+def check_notice_window(command, expected, env, paths):
+    count = len(expected)
+    trace = moved_callbacks(command, dict(env, EGM_TEST_QUEUE_NOTICES=str(count)), paths)
+    assert trace.endswith("CLOSED\n") and trace.count("WINDOW:EGM | Queue Notices | OFFLINE\n") == 2
+    assert trace.count("NOTICE:Recorded outcomes from supplied historical receipts\n") == 2
+    assert re.findall(r"^BUTTON:Queue notices \((\d+) unread\)$", trace, re.M) == [str(count)]
+    assert re.findall(r"^COUNT:Queue notices \((\d+) unread\)$", trace, re.M) == [
+        str(n) for n in reversed(range(count))]
+    if not expected:
+        assert trace.count("NOTICE:No reported failures or capacity deferrals.\n") == 2
+        assert "BUTTON:Mark reviewed" not in trace
+        return
+    cards = re.findall(r"^SELECT:Notice (\d+) of (\d+) · (Unread|Reviewed)\n([^\n]+)\n([^\n]+)\n([^\n]+)$",
+                       trace, re.M)
+    # Open, previous at boundary, mark twice, next, reopen, then mark and advance to the end.
+    second = (1, "Unread") if count > 1 else (0, "Reviewed")
+    visits = [(0, "Unread"), (0, "Unread"), (0, "Reviewed"), (0, "Reviewed"), second, second]
+    for i in range(1, count):
+        visits.extend([(i, "Reviewed"), (i + 1, "Unread") if i + 1 < count else (i, "Reviewed")])
+    visits.append((count - 1, "Reviewed"))
+    visits.extend((i, "Reviewed") for i in reversed(range(count - 1)))
+    assert len(cards) == len(visits)
+    for card, (i, state) in zip(cards, visits, strict=True):
+        e = expected[i]
+        message = ("Evaluation failure reported by receipt · executionOrEvidenceFailure"
+                   if e["outcome"] == "evaluationFailed" else "Evaluation deferred by queue capacity/backpressure")
+        assert card == (str(i + 1), str(count), state, message,
+                        f'Supplied receipt {e["receiptOrdinal"]} · SHA-256 {e["receiptSha256"]}',
+                        f'Physical cohort {e["cohortOrdinal"]} ({e["cohortId"]}) · seal SHA-256 {e["sealSha256"]}')
+
+
+def retained_queue_notices(inputs):
+    sys.path.insert(0, str(ROOT / "tests"))
+    import verify_paper_strategy_history as history
+    sys.path.insert(0, str(ROOT / "ops"))
+    import paper_strategy_browser as browser
+    from unittest.mock import patch
+
+    before = history.inventory([inputs])
+    assert len(before) == 38
+    seal = "7861f9ba37e09ff435988944610fe15c996dafbee3862bc8411cef8db55e79a5"
+    head = "717dd1a758a3cc30e2d2d036fbc5fb12689f5750a2f500a31b79aab57498ddf1"
+    packet_pins = [
+        ("success", "64ad6aac11800d7af1ad32432ebb6661c8d5bc6d9eb2997c21f8fbab84bfe954"),
+        ("failure", "608da0a4e5b2e95e31a91ae043c497f0d86573e412cc8584db85ab990fef7ebf"),
+        ("deferred", "03d82f0a610cd1e6c46f5a30b1e8be3fe022d84e8fdbef81a7e201211d826db3"),
+        ("mixed", "3875d851a232113ad85b22ac65b0a17d85b363c6a5949bd7c19f377c48a97c69"),
+    ]
+    expected = [dict(receiptOrdinal=r, receiptSha256=packet_pins[r - 1][1], cohortOrdinal=c,
+                     cohortId="teaching", sealSha256=seal, outcome=status, recordedFailureReason=reason)
+                for r, c, status, reason in [(2, 1, "evaluationFailed", "executionOrEvidenceFailure"),
+                                              (3, 2, "deferredBackpressure", None)]]
+    with TemporaryDirectory() as name:
+        work = Path(name)
+        env = history.gtk_environment(work)
+        journal = shutil.copytree(inputs / "attached", work / "attached")
+        args = [journal, "--seal-sha256", seal, "--current-head-sha256", head]
+        packets = []
+        for case, digest in packet_pins:
+            directory = shutil.copytree(inputs / case, work / case)
+            if case == "failure":
+                (directory / "results").mkdir(exist_ok=True)  # Empty directory omitted by file-only transfers.
+            raw = (directory / "queue-receipt.json").read_bytes()
+            assert sha256(raw).hexdigest() == digest
+            packets.append((directory, json.loads(raw)["plan"]["inputSha256"], digest))
+        paths = [journal, *(p[0] for p in packets)]
+        saved = history.inventory(paths)
+        flags = history.queue_args(packets)
+        with patch.object(browser, "capture_verified_run", wraps=browser.capture_verified_run) as captures:
+            plan = browser.browser_plan(journal, seal, head, None, packets, review_unresolved=True, queue_notices=True)
+            assert [call.args for call in captures.call_args_list] == packets
+        legacy = value(cli(BROWSER, *args, *flags, "--unresolved-sessions"))
+        assert plan == {**legacy, "queueNotices": expected} and "queueNotices" not in legacy
+        reverse = value(cli(BROWSER, *args, "--queue-notices", *history.queue_args(packets[::-1])))
+        assert reverse["queueNotices"] == [dict(e, receiptOrdinal=5 - e["receiptOrdinal"]) for e in expected[::-1]]
+        # A genuine journal with no matching version must still see both teaching-cohort notices.
+        foreign = work / "foreign"
+        foreign_pin = "01df73cc675d0e251dd6b4deb726e8a591cb0d28d13b8615f071bf1284efe67c"
+        genesis = value(cli(LIFECYCLE, "init", foreign, "open", inputs / "inputs/foreign", foreign_pin))
+        other = value(cli(BROWSER, foreign, "--seal-sha256", foreign_pin, "--current-head-sha256",
+                          genesis["headSha256"], *flags, "--queue-notices"))
+        assert other["queueNotices"] == expected
+        for row in other["attempts"]:
+            assert all(o["sealSha256"] != seal for run in row["queueHistory"] for o in run["occurrences"])
+        cmd = [sys.executable, BROWSER, *args, "--queue-notices", "--gtk"]
+        check_notice_window(cmd + flags, expected, env, paths)
+        check_notice_window(cmd + flags, expected, env, paths)  # Fresh process starts unread.
+        check_notice_window(cmd + history.queue_args(packets[1:2]), [dict(expected[0], receiptOrdinal=1)], env, paths)
+        check_notice_window(cmd + history.queue_args(packets[:1]), [], env, paths)
+        assert history.inventory(paths) == saved
+
+        # UI capacity exercise only. These 96 entries are not producer receipts.
+        many = [dict(expected[0], receiptOrdinal=r, receiptSha256=f"{r:064x}", cohortOrdinal=c)
+                for r in range(1, 5) for c in range(1, 25)]
+        view = work / "capacity.json"
+        view.write_text(json.dumps(dict(legacy, queueNotices=many)))
+        code = ("import json,sys; sys.path.insert(0,sys.argv[1]); from paper_strategy_gtk import display; "
+                "sys.exit(display(json.load(open(sys.argv[2]))))")
+        check_notice_window([sys.executable, "-IB", "-c", code, ROOT / "ops", view], many, env, [])
+        # Mutate only the private fourth packet after all successful captures.
+        (packets[3][0] / "results/01/evaluation-ledger.json").write_bytes(b"{}")
+        for mode in ([], ["--gtk"]):
+            for runs, message in (([], "requires at least one"), (packets[:1] * 2, "Repeated queue receipt"),
+                                  (packets, "External ledger digest mismatch")):
+                fail(cli(BROWSER, *args, "--queue-notices", *mode, *history.queue_args(runs), env=env), message)
+    assert before == history.inventory([inputs])
+    print("PASS: four verified packets, two receipt-level notices, unmatched journal, moved-input review, "
+          "empty and fresh-process states, atomic refusals and 96-entry presentation boundary")
+
+
 def verify_unresolved(release, work):
     # Reuse the real sealed four-packet producer used by the queue-history verifier.
     sys.path.insert(0, str(ROOT / "tests"))
@@ -683,6 +797,10 @@ def verify_unresolved(release, work):
                 for p in packets]
     assert outcomes == [["evaluated", "duplicateSeal"], ["evaluationFailed", "duplicateSeal"],
                         ["evaluated", "deferredBackpressure"], ["evaluated", "noEvaluationScheduled"]]
+    notices = value(cli(BROWSER, *command(packets), "--queue-notices", env=env)).pop("queueNotices")
+    assert [(n["receiptOrdinal"], n["receiptSha256"], n["cohortOrdinal"], n["cohortId"], n["outcome"])
+            for n in notices] == [(2, packets[1][2], 1, "teaching", "evaluationFailed"),
+                                  (3, packets[2][2], 2, "teaching", "deferredBackpressure")]
     foreign = history.json_file(packets[2][0] / "captured-seals/01.json")["attempts"][0]
     assert foreign["proposal"]["alias"] == "fixed" and "fixed |" in rows[4]["title"]
     assert rows[1]["versionSha256"] is None and entries[0]["versionSha256"] in rows[1]["detail"]
@@ -738,6 +856,10 @@ def verify_unresolved(release, work):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--retained-queue-notices"]:
+        _, _, directory = sys.argv
+        retained_queue_notices(Path(directory).resolve(strict=True))
+        sys.exit(0)
     if sys.argv[1:2] == ["--retained-dark"]:
         _, _, directory = sys.argv
         with TemporaryDirectory() as tmp:

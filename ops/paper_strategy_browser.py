@@ -96,7 +96,7 @@ def unresolved_in_cohort(receipt_number, receipt_pin, cohort, cohort_number, led
                            remainingUnits=session["remainingUnits"])
 
 
-def add_queue_history(rows, runs, unresolved=None):
+def add_queue_history(rows, runs, unresolved=None, notices=None):
     require(len(runs) <= 4, "Supply at most four queue receipts")
     pins = [pin for _, _, pin in runs]
     require(len(set(pins)) == len(pins), "Repeated queue receipt SHA-256")
@@ -111,6 +111,10 @@ def add_queue_history(rows, runs, unresolved=None):
         for cohort, planned, outcome in zip(cohorts, receipt["plan"]["cohorts"], receipt["outcomes"], strict=True):
             ordinal = planned["ordinal"]
             ledger = ledgers.get(ordinal)
+            if notices is not None and outcome["status"] in ("evaluationFailed", "deferredBackpressure"):
+                notices.append(dict(receiptOrdinal=index, receiptSha256=pin, cohortOrdinal=ordinal,
+                                    cohortId=cohort.identifier, sealSha256=cohort.pin,
+                                    outcome=outcome["status"], recordedFailureReason=outcome["reason"]))
             if unresolved is not None and ledger is not None:
                 unresolved.extend(unresolved_in_cohort(index, pin, cohort, ordinal, ledger, owners))
             for attempt in cohort.seal["attempts"]:
@@ -337,7 +341,9 @@ def explain_costs(entry, verified):
     return "\n".join(lines)
 
 
-def browser_plan(journal, seal, head, selected, runs=(), review_unresolved=False, compare_parent=False, explain=False):
+def browser_plan(journal, seal, head, selected, runs=(), review_unresolved=False, compare_parent=False, explain=False,
+                 queue_notices=False):
+    require(not queue_notices or runs, "--queue-notices requires at least one --queue-run")
     require(not review_unresolved or runs, "Reviewing unresolved sessions requires at least one queue receipt")
     verified = read_current_for_browser(journal, seal, head, include_scorer=explain)
     rows = [{
@@ -366,8 +372,10 @@ def browser_plan(journal, seal, head, selected, runs=(), review_unresolved=False
             row["detail"] = explain_costs(entry, verified) + "\n\n" + row["detail"]
     if review_unresolved:
         plan["unresolvedSessions"] = []
+    if queue_notices:
+        plan["queueNotices"] = []
     if runs:
-        add_queue_history(rows, runs, plan.get("unresolvedSessions"))
+        add_queue_history(rows, runs, plan.get("unresolvedSessions"), plan.get("queueNotices"))
     return plan
 
 
@@ -379,6 +387,8 @@ def main():
     cli.add_argument("--attempt-id", help="Select a full attempt ID from this exact cohort; default is the first row.")
     cli.add_argument("--queue-run", action="append", nargs=3, metavar=("DIR", "MANIFEST_SHA256", "RECEIPT_SHA256"),
                      help="Add a pinned historical queue receipt to Detail, up to four in supplied order.")
+    cli.add_argument("--queue-notices", action="store_true",
+                     help="Review reported failures and capacity deferrals in the supplied historical receipts.")
     cli.add_argument("--unresolved-sessions", action="store_true",
                      help="Review unresolved scored sessions from the supplied queue receipts in physical order.")
     cli.add_argument("--compare-parent", action="store_true",
@@ -392,7 +402,7 @@ def main():
         cli.error("--appearance requires --gtk")
     try:
         plan = browser_plan(a.journal, a.seal_sha256, a.current_head_sha256, a.attempt_id, a.queue_run, a.unresolved_sessions,
-                            compare_parent=a.compare_parent, explain=a.explain_costs)
+                            compare_parent=a.compare_parent, explain=a.explain_costs, queue_notices=a.queue_notices)
     except (OSError, ValueError, TypeError, KeyError, IndexError, RecursionError) as error:
         print(f"Paper strategy browser could not open the journal: {error}", file=sys.stderr)
         return 1
