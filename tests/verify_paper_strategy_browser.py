@@ -87,6 +87,88 @@ def native(work, args, plan, journal, old):
         plan["attempts"][n]["detail"] for n in (0, 4, 7, 0)]
 
 
+def verify_app_dark(work, args):
+    # Audit ctypes' actual library handles as well as the C calls. The three test
+    # sonames can share one ABI double without masking a lookup on the wrong handle.
+    runner = """
+import os, runpy, sys
+from pathlib import Path
+def audit(event, args):
+    if event == "ctypes.dlopen" and args[0]:
+        line = "load " + args[0]
+    elif event == "ctypes.dlsym":
+        line = "lookup " + str(args[0]._name) + " " + args[1]
+    else:
+        return
+    with open(os.environ["EGM_TEST_GTK_TRACE"], "a") as trace:
+        print(line, file=trace)
+sys.addaudithook(audit)
+sys.argv = sys.argv[1:]
+sys.path.insert(0, str(Path(sys.argv[0]).parent))
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+    def libraries(name, *flags):
+        directory = work / name
+        directory.mkdir()
+        shared = directory / "libgtk-3.so.0"
+        subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-shared", "-fPIC", *flags,
+                        ROOT / "tests/fake_strategy_browser_gtk.c", "-o", shared], check=True, timeout=TIMEOUT)
+        for lib in ("libgdk-3.so.0", "libgobject-2.0.so.0"):
+            (directory / lib).symlink_to(shared.name)
+        return directory
+
+    full = libraries("full-dark", "-DTEST_APP_DARK")
+    trace = work / "native.trace"
+    env = dict(os.environ, EGM_TEST_GTK_TRACE=str(trace), XDG_RUNTIME_DIR=str(work), WAYLAND_DISPLAY="test",
+               PYTHONDONTWRITEBYTECODE="1", PATH="")
+    env.pop("WAYLAND_SOCKET", None)
+    requested = ["--gtk", "--appearance", "dark"]
+    symbols = ["gtk_settings_get_default", "g_type_from_name", "g_value_init", "g_value_set_boolean",
+               "g_value_get_boolean", "g_object_set_property", "g_object_get_property", "g_value_unset"]
+
+    def run(flags, lib=full, fault="", evidence=args, **overrides):
+        trace.write_text("")
+        result = subprocess.run([sys.executable, "-IB", "-c", runner, BROWSER, *evidence, *flags],
+                                env=dict(env, LD_LIBRARY_PATH=str(lib), EGM_TEST_GTK_FAULT=fault, **overrides),
+                                input=b"\n", capture_output=True, timeout=TIMEOUT)
+        events = trace.read_text().splitlines()
+        calls = [e for e in events if not e.startswith(("load ", "lookup "))]
+        return result, events, calls
+
+    plain = libraries("no-dark")
+    ordinary, lookups, calls = run(["--gtk"], plain)
+    assert ordinary.returncode == 0 and not ordinary.stderr
+    assert calls == ["wayland", "init", "window", "window", "window"]
+    assert not any(line.split()[-1] in symbols for line in lookups)
+    ok, events, calls = run(requested)
+    assert ok.returncode == 0 and not ok.stderr and ok.stdout == ordinary.stdout
+    setting = ["settings", "type", "value-init", "set-one", "write-property", "clear", "read-property",
+               "get-boolean", "unset"]
+    assert calls == ["wayland", "init", *setting, "window", "window", "window"]
+    for symbol in symbols:
+        library = "libgtk-3.so.0" if symbol.startswith("gtk_") else "libgobject-2.0.so.0"
+        assert events.index(f"lookup {library} {symbol}") < events.index("init")
+
+    for missing in ("SETTINGS", "GETTER"):
+        broken = libraries("missing-" + missing, "-DTEST_APP_DARK", "-DOMIT_DARK_" + missing)
+        result, _, calls = run(requested, broken)
+        assert result.returncode == 3 and not result.stdout and not calls
+    for fault, tail in (("init", []), ("null-settings", setting[:2]), ("wrong-type", setting[:2]),
+                        ("value-init", setting[:3]), ("unchanged-getter", setting), ("false-getter", setting)):
+        result, _, calls = run(requested, fault=fault)
+        assert result.returncode == 3 and result.stderr and calls == ["wayland", "init", *tail]
+    for flags, code, options in ((["--appearance", "dark"], 2, {}),
+                                 (requested, 3, {"WAYLAND_DISPLAY": ""})):
+        result, events, _ = run(flags, **options)
+        assert result.returncode == code and not result.stdout and not events
+
+    bad = shutil.copytree(args[0], work / "damaged-journal")
+    (bad / "0001-evidence.json").write_bytes(b"{}")
+    result, events, _ = run(requested, evidence=[bad, *args[1:]])
+    assert result.returncode == 1 and not result.stdout and not events
+    print("PASS: Dark export preflight, ordered GTK preference readback, reopen, and before-window refusals")
+
+
 def locked_read(journal, args):
     # Observe the exact blocking flock call made by the browser, then let the real kernel release it.
     probe = (
@@ -187,6 +269,8 @@ def verify(release):
         lock.unlink()
         (work / "lock-pristine").rename(lock)
         verify_costs(journal, sp, current)
+        if shutil.which("cc") and sys.platform == "linux" and os.uname().machine == "x86_64":
+            verify_app_dark(work, args)
         native(work, args, after, journal, genesis)
     print("PASS: current pin, canonical cohort and missing-vs-zero evidence, GTK detail lifecycle from one captured read")
 
@@ -654,6 +738,16 @@ def verify_unresolved(release, work):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--retained-dark"]:
+        _, _, directory = sys.argv
+        with TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            journal = shutil.copytree(Path(directory) / "attached", work / "journal")
+            verify_app_dark(work, [journal, "--seal-sha256",
+                                   "7861f9ba37e09ff435988944610fe15c996dafbee3862bc8411cef8db55e79a5",
+                                   "--current-head-sha256",
+                                   "717dd1a758a3cc30e2d2d036fbc5fb12689f5750a2f500a31b79aab57498ddf1"])
+        sys.exit(0)
     if sys.argv[1:2] == ["--retained-comparison-labels"]:
         _, _, inputs = sys.argv
         retained_comparison_labels(Path(inputs).resolve(strict=True))

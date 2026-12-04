@@ -386,7 +386,10 @@ def main():
     cli.add_argument("--explain-costs", action="store_true",
                      help="Show the attached scorer's quoted prices, modeled fills, fees and booked result in Detail.")
     cli.add_argument("--gtk", action="store_true", help="Open native windows in a local Linux Wayland session.")
+    cli.add_argument("--appearance", choices=["dark"], help="Request the GTK dark preference for these windows.")
     a = cli.parse_args()
+    if a.appearance and not a.gtk:
+        cli.error("--appearance requires --gtk")
     try:
         plan = browser_plan(a.journal, a.seal_sha256, a.current_head_sha256, a.attempt_id, a.queue_run, a.unresolved_sessions,
                             compare_parent=a.compare_parent, explain=a.explain_costs)
@@ -395,7 +398,7 @@ def main():
         return 1
     if a.gtk:
         from paper_strategy_gtk import display
-        return display(plan)
+        return display(plan, dark=a.appearance == "dark")
     sys.stdout.buffer.write(wire(plan))
     return 0
 

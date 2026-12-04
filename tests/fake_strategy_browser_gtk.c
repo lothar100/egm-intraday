@@ -1,6 +1,7 @@
 /* Minimal GTK ABI double: verify native entry, keyed selection, and independent window lifetimes. */
 #include <assert.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -11,11 +12,100 @@ static int n, windows, clicked, quit, presents;
 
 static widget *make(void) { assert(n < 150); return &parts[n++]; }
 
-void gdk_set_allowed_backends(const char *backends) { assert(!strcmp(backends, "wayland")); }
-int gtk_init_check(void *argc, void *argv) { assert(!argc && !argv); puts("INIT"); return 1; }
+static void trace(const char *event)
+{
+    const char *path = getenv("EGM_TEST_GTK_TRACE");
+    if (!path) return;
+    FILE *f = fopen(path, "a");
+    assert(f);
+    fprintf(f, "%s\n", event);
+    assert(!fclose(f));
+}
+
+static int fault(const char *name)
+{
+    const char *mode = getenv("EGM_TEST_GTK_FAULT");
+    return mode && !strcmp(mode, name);
+}
+
+#ifdef TEST_APP_DARK
+typedef struct { uintptr_t type; uint64_t data[2]; } value;
+_Static_assert(sizeof(value) == 24 && _Alignof(value) == 8, "expected Linux x64 GValue");
+static int settings, preference;
+static const char property[] = "gtk-application-prefer-dark-theme";
+
+#ifndef OMIT_DARK_SETTINGS
+void *gtk_settings_get_default(void)
+{
+    trace("settings");
+    return fault("null-settings") ? NULL : &settings;
+}
+#endif
+
+uintptr_t g_type_from_name(const char *name)
+{
+    assert(!strcmp(name, "gboolean"));
+    trace("type");
+    return fault("wrong-type") ? 0 : 20;
+}
+value *g_value_init(value *v, uintptr_t type)
+{
+    assert(type == 20 && !v->type && !v->data[0] && !v->data[1]);
+    trace("value-init");
+    if (fault("value-init")) return NULL;
+    v->type = type;
+    return v;
+}
+void g_value_set_boolean(value *v, int flag)
+{
+    assert(v->type == 20 && (flag == 0 || flag == 1));
+    trace(flag ? "set-one" : "clear");
+    v->data[0] = flag;
+}
+void g_object_set_property(void *obj, const char *name, const value *v)
+{
+    assert(obj == &settings && !strcmp(name, property) && v->type == 20 && v->data[0] == 1);
+    trace("write-property");
+    preference = 1;
+}
+#ifndef OMIT_DARK_GETTER
+void g_object_get_property(void *obj, const char *name, value *v)
+{
+    assert(obj == &settings && !strcmp(name, property) && v->type == 20 && !v->data[0]);
+    trace("read-property");
+    if (!fault("unchanged-getter")) v->data[0] = fault("false-getter") ? 0 : preference;
+}
+#endif
+int g_value_get_boolean(const value *v)
+{
+    assert(v->type == 20);
+    trace("get-boolean");
+    return (int)v->data[0];
+}
+void g_value_unset(value *v)
+{
+    assert(v->type == 20);
+    trace("unset");
+    memset(v, 0, sizeof *v);
+}
+#endif
+
+void gdk_set_allowed_backends(const char *backends)
+{
+    assert(!strcmp(backends, "wayland"));
+    trace("wayland");
+}
+int gtk_init_check(void *argc, void *argv)
+{
+    assert(!argc && !argv);
+    trace("init");
+    puts("INIT");
+    return !fault("init");
+}
 void *gtk_window_new(int kind)
 {
     assert(kind == 0);
+    trace("window");
     ++windows;
     return make();
 }

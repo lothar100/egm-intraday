@@ -13,12 +13,21 @@ def wayland_configured():
             not os.environ.get("WAYLAND_SOCKET"))
 
 
-def display(plan):
+# Linux x64 GValue has three aligned eight-byte slots. GObject owns their contents.
+class GValue(c.Structure):
+    _fields_ = [("storage", c.c_uint64 * 3)]
+
+
+def display(plan, *, dark=False):
     if not wayland_configured():
         print("Paper strategy browser needs a local Linux Wayland session for --gtk.", file=sys.stderr)
         return 3
+    if dark and (os.uname().machine != "x86_64" or c.sizeof(c.c_size_t) != 8 or
+                 c.sizeof(c.c_void_p) != 8 or c.sizeof(GValue) != 24 or c.alignment(GValue) != 8):
+        print("App Dark requires the Linux x64 GTK 3 ABI.", file=sys.stderr)
+        return 3
     try:
-        gtk = Gtk()
+        gtk = Gtk(dark=dark)
     except (OSError, AttributeError):
         print("Paper strategy browser needs the GTK 3 native libraries.", file=sys.stderr)
         return 3
@@ -26,12 +35,15 @@ def display(plan):
     if not gtk.gtk_init_check(None, None):
         print("GTK could not open a local Wayland display for the paper strategy browser.", file=sys.stderr)
         return 3
+    if dark and not gtk.request_dark():
+        print("GTK could not verify the app-local dark preference.", file=sys.stderr)
+        return 3
     Browser(gtk, plan).run()
     return 0
 
 
 class Gtk:
-    def __init__(self):
+    def __init__(self, *, dark=False):
         p, i, u, s, v = c.c_void_p, c.c_int, c.c_uint, c.c_char_p, None
         self.callback = c.CFUNCTYPE(None, p, p)
         gtk = c.CDLL("libgtk-3.so.0")
@@ -53,10 +65,41 @@ class Gtk:
             (gtk, "gtk_text_view_set_cursor_visible", v, p, i), (gtk, "gtk_text_view_set_wrap_mode", v, p, i),
             (gtk, "gtk_text_view_get_buffer", p, p), (gtk, "gtk_text_buffer_set_text", v, p, s, i),
         ]
+        if dark:
+            value, gtype = c.POINTER(GValue), c.c_size_t
+            signatures.extend([
+                (gtk, "gtk_settings_get_default", p),
+                (gobj, "g_type_from_name", gtype, s),
+                (gobj, "g_value_init", value, value, gtype),
+                (gobj, "g_value_set_boolean", v, value, i),
+                (gobj, "g_value_get_boolean", i, value),
+                (gobj, "g_object_set_property", v, p, s, value),
+                (gobj, "g_object_get_property", v, p, s, value),
+                (gobj, "g_value_unset", v, value),
+            ])
         for library, name, ret, *args in signatures:
             fun = getattr(library, name)
             fun.restype, fun.argtypes = ret, args
             setattr(self, name, fun)
+
+    def request_dark(self):
+        settings = self.gtk_settings_get_default()  # Borrowed.
+        boolean = self.g_type_from_name(b"gboolean")
+        if not settings or boolean != 20:  # G_TYPE_BOOLEAN
+            return False
+        value = GValue()
+        ptr = c.byref(value)
+        if not self.g_value_init(ptr, boolean):
+            return False
+        try:
+            prop = b"gtk-application-prefer-dark-theme"
+            self.g_value_set_boolean(ptr, 1)
+            self.g_object_set_property(settings, prop, ptr)
+            self.g_value_set_boolean(ptr, 0)
+            self.g_object_get_property(settings, prop, ptr)
+            return self.g_value_get_boolean(ptr) == 1
+        finally:
+            self.g_value_unset(ptr)
 
 
 def attempt_button_label(row):
