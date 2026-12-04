@@ -115,7 +115,7 @@ def load(path, seal_pin):
     require(raw0 == envelope(GENESIS, genesis_cmd, seal_bytes), "Invalid committed genesis")
     sealed = batch.recover(seal_bytes, seal_pin)
     genesis_head = sha(raw0)
-    cmd, proof, head = None, None, genesis_head
+    cmd, proof, report, head = None, None, None, genesis_head
     if ATTACH in present:
         raw1 = bounded(path/ATTACH, ATTACH_LIMIT)
         a = strict_json(raw1)
@@ -128,7 +128,7 @@ def load(path, seal_pin):
         _, proof = batch.verify_captured(seal_bytes, ledger_bytes, report, cmd["ledgerSha256"], seal_pin)
         head = sha(raw1)
     return dict(genesis=genesis_cmd, attached=cmd, proof=proof, head=head, genesisHead=genesis_head,
-                sealed=sealed, sealBytes=seal_bytes)
+                sealed=sealed, sealBytes=seal_bytes, verifiedReportBytes=report)
 
 
 def durable(path):
@@ -212,13 +212,18 @@ def inspect(dest, seal_pin, expected_head):
         return inspection(state, seal_pin, expected_head)
 
 
-def read_current_for_browser(dest, seal_pin, current_head):
+def read_current_for_browser(dest, seal_pin, current_head, *, include_scorer=False):
     require(batch.hexpin(seal_pin) and batch.hexpin(current_head), "Supply independent seal and current head pins")
     dest = directory(dest)
     with lock(dest, shared=True, read_only=True):
         state = load(dest, seal_pin)
         require(state is not None and current_head == state["head"], "Current journal head missing or inconsistent")
-        return inspection(state, seal_pin, current_head)
+        snapshot = inspection(state, seal_pin, current_head)
+        if include_scorer:
+            raw = state["verifiedReportBytes"]
+            snapshot["costScorer"] = (batch.checked_report(state["sealed"]["context"]["case"], raw)
+                                      if raw is not None else None)
+        return snapshot
 
 
 def inspection(state, seal_pin, expected_head):

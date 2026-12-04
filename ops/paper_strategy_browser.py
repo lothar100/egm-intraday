@@ -8,7 +8,7 @@ import sys
 sys.dont_write_bytecode = True
 from paper_evaluation_queue import capture_verified_run
 from strategy_lifecycle import read_current_for_browser
-from strategy_batch import hexpin, identity, money, wire
+from strategy_batch import ROUTER, hexpin, identity, money, wire
 from dot_restart_rehearsal import require
 
 SCOPE = "Historical synthetic paper strategy cohort only. Not active or live; no ranking, promotion or trading controls."
@@ -277,9 +277,69 @@ def comparison_text(comp):
     return "\n".join(lines)
 
 
-def browser_plan(journal, seal, head, selected, runs=(), review_unresolved=False, compare_parent=False):
+def signed_amount(value):
+    return "Unavailable" if value is None else (f"+{value:.2f}" if value > 0 else f"{value:.2f}")
+
+
+def session_cost_lines(session, arm):
+    entry, exit_fill = arm["entry"], arm["exit"]
+    fills = [leg for leg in (entry, exit_fill) if leg is not None]
+    require(len(fills) == session["fills"] and (exit_fill is None or entry is not None), "Inconsistent recorded fills")
+    fees = sum(leg["fee"] for leg in fills)
+    bought = entry["price"] if entry else 0
+    sold = exit_fill["price"] if exit_fill else 0
+    slip = (bought - entry["quotedPrice"] if entry else 0) + (exit_fill["quotedPrice"] - sold if exit_fill else 0)
+    cash = sold - bought - fees
+    held = int(entry is not None) - int(exit_fill is not None)
+    closed = None if held else cash
+    require((money(fees), money(slip), money(cash), held, money(closed)) ==
+            (session["feesPaid"], session["slippagePaid"], session["cashMovement"],
+             session["remainingUnits"], session["resolvedNet"]), "Fill legs disagree with verified session costs")
+    lines = [f'{session["split"]} / {session["sessionId"]} · {arm["arm"]}']
+    for label, side, leg in (("Buy", "ask", entry), ("Sell", "bid", exit_fill)):
+        if leg is not None:
+            lines.append(f'{label} · quote line {leg["line"]} · {side} {leg["quotedPrice"]:.2f} · '
+                         f'modeled fill {leg["price"]:.2f} · fee {leg["fee"]:.2f}')
+    if not fills:
+        lines.append("No fills recorded.")
+    if exit_fill is not None:
+        lines.append(f'Quoted bid minus entry ask {signed_amount(exit_fill["quotedPrice"] - entry["quotedPrice"])}'
+                     f' · modeled fill difference {signed_amount(sold - bought)}')
+    lines.extend([f"Slippage included in fill prices {slip:.2f} · fees paid {fees:.2f}",
+                  f"Booked cash movement {signed_amount(cash)} · units remaining {held} · closed result {signed_amount(closed)}"])
+    return lines
+
+
+def explain_costs(entry, verified):
+    heading = "Recorded execution costs · synthetic quote units"
+    if entry["result"] is None:
+        return f'{heading}\n{LABEL[entry["lifecycle"]]}. No recorded cost result.'
+    attempt = entry["attempt"]
+    recipe = attempt["proposal"]["recipe"]
+    report = verified["costScorer"]
+    require(report is not None and attempt["admission"] == "admitted" and
+            entry["evaluationId"] == identity("egm.evaluation.v1", verified["sealSha256"], attempt["attemptId"],
+                                              attempt["versionSha256"], verified["scorerReportSha256"]),
+            "Cost explanation evaluation provenance mismatch")
+    lines = [heading, f'Attempt {attempt["ordinal"]} · {recipe}', f'Scorer SHA-256: {verified["scorerReportSha256"]}']
+    for row, source in zip(entry["result"]["sessions"], report["sessions"], strict=True):
+        require((row["split"], row["sessionId"]) == (source["split"], source["id"]), "Cost session identity mismatch")
+        if recipe == ROUTER:
+            arm = source["outcome"]
+        else:
+            matches = [control["outcome"] for control in source["controls"] if control["constantArm"] == recipe]
+            require(len(matches) == 1, "Expected one recorded cost control for the sealed recipe")
+            arm = matches[0]
+        expected_arm = source["decision"]["selectedArm"] if recipe == ROUTER else recipe
+        require(row["selectedArm"] == arm["arm"] == expected_arm, "Cost explanation arm mismatch")
+        lines.append("")
+        lines.extend(session_cost_lines(row, arm))
+    return "\n".join(lines)
+
+
+def browser_plan(journal, seal, head, selected, runs=(), review_unresolved=False, compare_parent=False, explain=False):
     require(not review_unresolved or runs, "Reviewing unresolved sessions requires at least one queue receipt")
-    verified = read_current_for_browser(journal, seal, head)
+    verified = read_current_for_browser(journal, seal, head, include_scorer=explain)
     rows = [{
         "attemptId": e["attempt"]["attemptId"], "title": row_title(e),
         "versionSha256": e["attempt"]["versionSha256"], "lifecycle": e["lifecycle"],
@@ -301,6 +361,9 @@ def browser_plan(journal, seal, head, selected, runs=(), review_unresolved=False
             comp = parent_comparison(attempts[index], attempts[:index], verified)
             row["parentComparison"] = comp
             row["detail"] = comparison_text(comp) + "\n\n" + row["detail"]
+    if explain:
+        for row, entry in zip(rows, verified["attempts"], strict=True):
+            row["detail"] = explain_costs(entry, verified) + "\n\n" + row["detail"]
     if review_unresolved:
         plan["unresolvedSessions"] = []
     if runs:
@@ -320,11 +383,13 @@ def main():
                      help="Review unresolved scored sessions from the supplied queue receipts in physical order.")
     cli.add_argument("--compare-parent", action="store_true",
                      help="Compare each admitted child with its recorded parent in this journal's attached ledger.")
+    cli.add_argument("--explain-costs", action="store_true",
+                     help="Show the attached scorer's quoted prices, modeled fills, fees and booked result in Detail.")
     cli.add_argument("--gtk", action="store_true", help="Open native windows in a local Linux Wayland session.")
     a = cli.parse_args()
     try:
         plan = browser_plan(a.journal, a.seal_sha256, a.current_head_sha256, a.attempt_id, a.queue_run, a.unresolved_sessions,
-                            compare_parent=a.compare_parent)
+                            compare_parent=a.compare_parent, explain=a.explain_costs)
     except (OSError, ValueError, TypeError, KeyError, IndexError, RecursionError) as error:
         print(f"Paper strategy browser could not open the journal: {error}", file=sys.stderr)
         return 1

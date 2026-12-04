@@ -1,5 +1,9 @@
 """Verify the frozen cohort through the actual browser CLI and mocked GTK ABI."""
+import base64
+from copy import deepcopy
+from decimal import Decimal
 import fcntl
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -182,8 +186,115 @@ def verify(release):
         fail(cli(BROWSER, *args, env=no_tools), "Too many levels")
         lock.unlink()
         (work / "lock-pristine").rename(lock)
+        verify_costs(journal, sp, current)
         native(work, args, after, journal, genesis)
     print("PASS: current pin, canonical cohort and missing-vs-zero evidence, GTK detail lifecycle from one captured read")
+
+
+def verify_costs(journal, seal, head):
+    """Exercise the public browser with a real attached teaching journal; no producer required."""
+    with TemporaryDirectory() as name:
+        work = Path(name)
+        local = work / "journal"
+        shutil.copytree(journal, local)
+        args = ("--explain-costs", local, "--seal-sha256", seal, "--current-head-sha256")
+        genesis = sha256((local / "0000-genesis.json").read_bytes()).hexdigest()
+        attachment = local / "0001-evidence.json"
+        saved = attachment.read_bytes()
+        assert sha256(saved).hexdigest() == head
+        doc = json.loads(saved)
+        raw = base64.b64decode(doc["scorerReportBase64"], validate=True)
+        scorer_pin = "90c3cc7678df7d30521a384fd55c60937c51df6881ee4db6215637559447282f"
+        assert sha256(raw).hexdigest() == scorer_pin
+        scorer = json.loads(raw, parse_float=Decimal)
+        attempt_rows = json.loads(base64.b64decode(doc["ledgerBase64"]))["attempts"]
+        env = dict(os.environ, PATH="", WAYLAND_DISPLAY="", WAYLAND_SOCKET="")
+        plan = value(cli(BROWSER, *args, head, env=env))
+        default = value(cli(BROWSER, *args[1:], head, env=env))
+        assert plan["scorerReportSha256"] == scorer_pin
+        for i, (row, old, scored) in enumerate(zip(plan["attempts"], default["attempts"], attempt_rows, strict=True), 1):
+            assert dict(row, detail=old["detail"]) == old and row["detail"].endswith("\n\n" + old["detail"])
+            explanation = row["detail"].removesuffix("\n\n" + old["detail"])
+            attempt = scored["attempt"]
+            assert attempt["ordinal"] == i and attempt["attemptId"] == row["attemptId"]
+            if scored["result"] is None:
+                assert "No recorded cost result." in explanation and "Booked cash movement" not in explanation
+                continue
+            assert scored["evaluationId"] in old["detail"] and attempt["versionSha256"] in old["detail"]
+            assert scorer_pin in explanation
+            recipe = attempt["proposal"]["recipe"]
+            sections = explanation.split("\n\n")[1:]
+            for section, session in zip(sections, scorer["sessions"], strict=True):
+                arm = (session["outcome"] if recipe == "two-ready-bids-v1" else
+                       next(c["outcome"] for c in session["controls"] if c["constantArm"] == recipe))
+                assert section.splitlines()[0] == f'{session["split"]} / {session["id"]} · {arm["arm"]}'
+                net = Decimal(0)
+                for key, label, side, sign in (("entry", "Buy", "ask", -1), ("exit", "Sell", "bid", 1)):
+                    leg = arm[key]
+                    if leg is None:
+                        assert f"{label} · quote line " not in section
+                    else:
+                        net += sign * leg["price"] - leg["fee"]
+                        assert (f'{label} · quote line {leg["line"]} · {side} {leg["quotedPrice"]:.2f} · '
+                                f'modeled fill {leg["price"]:.2f} · fee {leg["fee"]:.2f}') in section
+                signed = f"{net:+.2f}" if net else "0.00"
+                remaining = arm["remainingUnits"]
+                assert net == arm["cashMovement"] and section.endswith(
+                    f"Booked cash movement {signed} · units remaining {remaining} · closed result " +
+                    ("Unavailable" if remaining else signed))
+                if session["id"] == "eval-follow":
+                    assert "Quoted bid minus entry ask +0.02 · modeled fill difference 0.00" in section
+                    assert "Slippage included in fill prices 0.02 · fees paid 0.02" in section and net == Decimal("-0.02")
+                if session["id"] == "eval-halt":
+                    assert net == Decimal("-100.10") and remaining == 1 and "+0.06" not in section
+                if session["id"] == "eval-expiry":
+                    assert "No fills recorded." in section and net == 0 and remaining == 0
+
+        # A distinct fee size makes charging zero, one or three fees observable.
+        sys.path.insert(0, str(ROOT / "ops"))
+        from paper_strategy_browser import explain_costs, session_cost_lines
+        from strategy_lifecycle import read_current_for_browser
+        captured = read_current_for_browser(local, seal, head, include_scorer=True)
+        fixed = captured["attempts"][4]
+        def refuses(entry, snapshot, message):
+            try:
+                explain_costs(entry, snapshot)
+            except ValueError as error:
+                assert message in str(error), error
+            else:
+                raise AssertionError(message)
+        refuses(dict(fixed, evaluationId=captured["attempts"][0]["evaluationId"]), captured, "provenance")
+        sessions = captured["costScorer"]["sessions"]
+        swapped = dict(captured["costScorer"], sessions=list(reversed(sessions)))
+        refuses(fixed, dict(captured, costScorer=swapped), "identity")
+        # Same fixed arm and same exit line number; the other session's fill has a different price.
+        wrong = deepcopy(captured)
+        fixed_arms = [next(c["outcome"] for c in s["controls"] if c["constantArm"] == "fixedEntry")
+                      for s in wrong["costScorer"]["sessions"]]
+        fixed_arms[2]["exit"] = fixed_arms[3]["exit"]
+        refuses(fixed, wrong, "disagree")
+        toy = dict(arm="unit-control", entry=dict(line=1, quotedPrice=100, price=100, fee=Decimal("0.60")),
+                   exit=dict(line=2, quotedPrice=101, price=101, fee=Decimal("0.60")))
+        summary = dict(split="test", sessionId="one-unit", fills=2, feesPaid="1.20", slippagePaid="0.00",
+                       cashMovement="-0.20", remainingUnits=0, resolvedNet="-0.20")
+        assert session_cost_lines(summary, toy)[-1].endswith("closed result -0.20")
+
+        for flag in ((), ("--gtk",)):
+            fail(cli(BROWSER, *args, genesis, *flag, env=env), "Current journal head")
+        # Remove a cost from the scorer and rebind the outer head. The fixed scorer pin still governs.
+        damaged = json.loads(raw)
+        del damaged["sessions"][-1]["outcome"]["feesPaid"]
+        doc["scorerReportBase64"] = base64.b64encode(json.dumps(damaged).encode()).decode()
+        attachment.write_bytes((json.dumps(doc, sort_keys=True, separators=(",", ":")) + "\n").encode())
+        rebound = sha256(attachment.read_bytes()).hexdigest()
+        for flag in ((), ("--gtk",)):
+            fail(cli(BROWSER, *args, rebound, *flag, env=env), "Fixed selector report mismatch")
+        attachment.unlink()
+        unattached = value(cli(BROWSER, *args, genesis, env=env))
+        assert all("No recorded cost result." in row["detail"] for row in unattached["attempts"])
+        attachment.write_bytes(saved)
+        native(work, (*args, head), plan, local, genesis)
+    print("PASS: attached fill legs, booked cash and fees, open vs zero, missing costs and stale heads")
 
 
 def expected_card(e):
@@ -487,6 +598,11 @@ def verify_unresolved(release, work):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--retained-costs"]:
+        _, _, path, seal, head = sys.argv
+        assert shutil.which("cc"), "Retained GTK acceptance requires a C compiler"
+        verify_costs(Path(path).resolve(strict=True), seal, head)
+        sys.exit(0)
     release = Path(sys.argv[1]).resolve(strict=True).parent
     verify(release)
     with TemporaryDirectory() as name:
