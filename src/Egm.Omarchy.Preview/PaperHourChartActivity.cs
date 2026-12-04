@@ -139,6 +139,17 @@ internal sealed partial class PaperHourMode
             return true;
         }
 
+        internal bool TryClearSelection(ChartFrameHandle handle,ChartEventKey key)
+        {
+            var view=shown;
+            if (view is null || !ReferenceEquals(view.Handle,handle) ||
+                selection!=key || view.Inspection?.Event.Key!=key)
+                return false;
+            selection=null;
+            shown=view with { Inspection=null };
+            return true;
+        }
+
         private ChartEventInspection Inspect(ChartActivityFrame frame, ChartRailEvent picked)
         {
             var display = Book(ownership.Cuts[frame.Handle.Cut]);

@@ -14,6 +14,7 @@ internal sealed record NativeWindow(string Role, string Title, int Width, int He
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RecordedNativeRule? RecordedNativeRule = null)
 {
     [JsonIgnore] internal CurrentStreamDetail? StreamDetail { get; init; }
+    [JsonIgnore] internal PaperHourMode.FillInspectionRequest? FillInspection { get; init; }
 }
 internal sealed record RecordedNativeRule(string Heading, string Disposition, string Explanation, int? Percent);
 internal sealed record NativeWindowPlan(int SchemaVersion, string Kind, string SelectedRunId, PresentedCursor Cursor,

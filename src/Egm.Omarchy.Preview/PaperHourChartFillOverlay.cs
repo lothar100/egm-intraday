@@ -33,9 +33,14 @@ internal sealed partial class PaperHourMode
             ? $"\nRecorded simulated fills: none visible in this 60-cut window. {Legend}"
             : FormattableString.Invariant($"\nRecorded simulated fills in this 60-cut window: {markers.Count}. {Legend} ")
                 + FormattableString.Invariant($"Last visible {activity.Marks[^1].Key.ActionId}, cut {activity.Marks[^1].Key.Cut}: {activity.Marks[^1].Label}");
-        return frame with { InitialWindows = frame.InitialWindows.Select(w=>w.Role!="explorer" ? w : w with {
-            Body=w.Body+note,
-            RecordedQuotes=markers.Count==0 ? w.RecordedQuotes : w.RecordedQuotes! with { ArchiveMarkers=markers.ToArray() }
+        var request=FillRequestFor(activity);
+        return frame with { InitialWindows = frame.InitialWindows.Select(w=>w.Role switch {
+            "explorer" => w with {
+                Body=w.Body+note, FillInspection=request,
+                RecordedQuotes=markers.Count==0 ? w.RecordedQuotes : w.RecordedQuotes! with { ArchiveMarkers=markers.ToArray() }
+            },
+            "detail" when activity.Inspection is { } inspected => WithFillInspection(w,activity.Handle.Cut,inspected),
+            _ => w
         }).ToArray() };
     }
 }

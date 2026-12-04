@@ -388,6 +388,7 @@ internal static partial class GtkDesktop
                     gtk_widget_queue_draw(chartState.Area);
                 }
                 if (slot.Explorer is { } browser) PaintSymbolControls(browser);
+                PaintFillInspector(slot,spec.FillInspection);
                 if (slot.StrategyRows is { } rowsForStrategy) PaintStrategyRows(rowsForStrategy);
                 if (slot.NoticeMenu is { } popup) PaintNotices(popup);
             }
@@ -420,6 +421,35 @@ internal static partial class GtkDesktop
                 gtk_label_set_text(controls.RecentLabel,$"Recently Traded in this TEST run · last accepted fill {when}");
                 gtk_widget_show(controls.Recent);
             }
+        }
+
+        void PaintFillInspector(NativeSlot slot,PaperHourMode.FillInspectionRequest? request)
+        {
+            if (slot.FillInspectorButton==0) return;
+            slot.FillInspectorRequest=request;
+            if (request is null) gtk_widget_hide(slot.FillInspectorButton);
+            else
+            {
+                gtk_button_set_label(slot.FillInspectorButton,request.Clear ? "Clear fill inspection" : "Inspect latest recorded fill");
+                gtk_widget_show(slot.FillInspectorButton);
+            }
+        }
+
+        void AddFillInspector(NativeSlot owner,nint box,PaperHourMode session)
+        {
+            nint button=gtk_button_new_with_label("Inspect latest recorded fill");
+            if(button==0) throw new InvalidOperationException("Could not create the recorded fill inspector.");
+            owner.FillInspectorButton=button;
+            gtk_widget_set_no_show_all(button,1);
+            gtk_box_pack_start(box,button,0,0,0);
+            Bind(owner,button,"clicked",()=>MenuOperation(()=>
+            {
+                if (!windows.TryGetValue("explorer",out var live) || !ReferenceEquals(live,owner) ||
+                    owner.FillInspectorRequest is not { } request || !session.ApplyFillInspection(request))
+                    return;
+                PaintPlan(session.View(hourPlay,symbols).InitialWindows);
+                if (!request.Clear) Open("detail");
+            }));
         }
 
         void AddSymbolControls(NativeSlot owner,nint box)
@@ -493,7 +523,8 @@ internal static partial class GtkDesktop
             void Use(string key,bool fromRecent=false)=>MenuOperation(()=>
             {
                 if (!IsCurrent() || fromRecent && session.LatestNativeFill(hourPlay)<0) return;
-                if (catalog.Select(key,fromRecent)) PaintPlan(session.View(hourPlay,catalog).InitialWindows,onlyExplorer:true);
+                if (catalog.Select(key,fromRecent))
+                    PaintPlan(session.View(hourPlay,catalog).InitialWindows,onlyExplorer:!session.HasFillInspector);
             });
         }
 
@@ -694,6 +725,9 @@ internal static partial class GtkDesktop
             // EOF or a new frame may land between GTK ticks. Repaint every window from
             // the same current authority update synchronously before reopen or present.
             if (latestOnMenu) RefreshFeed(force: true);
+            // A same-cut reopen must not reuse an operation from the destroyed Chart.
+            if (role=="explorer" && hour is { HasFillInspector:true } && !windows.ContainsKey(role))
+                PaintPlan(hour.View(hourPlay,symbols).InitialWindows);
             Open(role);
         });
 
@@ -812,7 +846,11 @@ internal static partial class GtkDesktop
                 }
             }
             gtk_box_pack_start(box, bar, 0, 1, 0);
-            if (symbols is not null && role=="explorer") AddSymbolControls(slot,box);
+            if (symbols is not null && role=="explorer")
+            {
+                AddSymbolControls(slot,box);
+                if (hour is { HasFillInspector:true } session) AddFillInspector(slot,box,session);
+            }
             if (streamDetail is not null)
             {
                 gtk_label_set_xalign(label, 0);
@@ -940,7 +978,9 @@ internal static partial class GtkDesktop
             }
             Bind(slot, window, "destroy", () =>
             {
-                if (windows.TryGetValue(spec.Role, out var current) && current.Handle == window
+                slot.FillInspectorRequest=null;
+                if (windows.TryGetValue(spec.Role, out var current) && current.Handle == window &&
+                    (slot.FillInspectorButton==0 || ReferenceEquals(current,slot))
 #if EGM_SHADOW_ADVISORY_EVIDENCE
                     && (shadow is null || ReferenceEquals(current, slot))
 #endif
@@ -961,6 +1001,7 @@ internal static partial class GtkDesktop
             });
             gtk_widget_show_all(window);
             if (slot.Explorer is { } browser) PaintSymbolControls(browser);
+            PaintFillInspector(slot,spec.FillInspection);
             if (slot.StrategyRows is { } rowsForStrategy) PaintStrategyRows(rowsForStrategy);
             if (slot.NoticeMenu is { } popup) PaintNotices(popup);
             if (slot.CurrentAdvisories is { } currentRows) PaintCurrentAdvisories(currentRows, spec
@@ -1167,6 +1208,8 @@ internal static partial class GtkDesktop
         internal GtkRecordedQuotes.Draw? Draw { get; set; }
         internal StreamQuoteChart? StreamChart { get; set; }
         internal SymbolControls? Explorer { get; set; }
+        internal nint FillInspectorButton { get; set; }
+        internal PaperHourMode.FillInspectionRequest? FillInspectorRequest { get; set; }
         internal StrategyWidgets[]? StrategyRows { get; set; }
         internal NoticeWidgets? NoticeMenu { get;set; }
     }
