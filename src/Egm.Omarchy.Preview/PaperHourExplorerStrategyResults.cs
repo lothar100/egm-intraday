@@ -43,13 +43,14 @@ internal sealed partial class PaperHourMode
         bool authored=args[0] is GtkAuthoredAdvisory or NativeAuthoredAdvisory;
         bool gtk=args[0] is GtkExplorerResults or GtkAuthoredAdvisory;
         bool audit=!authored && !gtk && args.Length==3 && args[2]=="--decision-timeline";
-        if (gtk ? args.Length!=1 : (args.Length!=2 && !audit) || !SymbolExplorer.Keys.Contains(args[1],StringComparer.Ordinal))
+        bool dark=args is [GtkAuthoredAdvisory, "--appearance", "dark"];
+        if (gtk ? args.Length!=1 && !dark : (args.Length!=2 && !audit) || !SymbolExplorer.Keys.Contains(args[1],StringComparer.Ordinal))
             return 2;
         try
         {
             using var input=Console.OpenStandardInput();
             var (hour,symbols)=authored ? CaptureAuthoredAdvisory(input) : CaptureExplorerStrategyResults(input);
-            if (gtk) return GtkDesktop.RunPaperHour(hour,symbols);
+            if (gtk) return GtkDesktop.RunPaperHour(hour,symbols,dark);
             string key=args[1];
             Require(symbols.Select(key));
             string instrument=symbols.Catalog.Single(x=>x.Key==key).Symbol;

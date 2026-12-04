@@ -42,7 +42,7 @@ internal static partial class GtkDesktop
     internal static NativeAbiProbe Probe(bool includeScrollable = false, bool includeJev = false,
         bool includeRecordedQuotes = false, bool includeRecordedForecastBars = false, bool includePlaybackVisibility = false,
         bool includeStreamViewport = false, bool includeExplorerHistory = false, bool includeSymbolExplorer = false,
-        bool includeStrategies = false, bool includeNotifications = false)
+        bool includeStrategies = false, bool includeNotifications = false, bool includeDarkAppearance = false)
     {
         NativeLibraryCheck[] libs =
         [
@@ -60,8 +60,9 @@ internal static partial class GtkDesktop
                     "gtk_entry_set_max_length", "gtk_entry_set_placeholder_text", "gtk_button_new_with_label", "gtk_button_set_label" } : []),
                 .. (includeStrategies ? new[] { "gtk_button_new_with_label", "gtk_button_set_label", "gtk_label_set_markup" } : []),
                 .. (includeNotifications ? new[] { "gtk_popover_new", "gtk_popover_set_modal", "gtk_popover_popup",
-                    "gtk_popover_popdown", "gtk_widget_grab_focus" } : []) ]),
-            Inspect(GObject, "g_signal_connect_data"),
+                    "gtk_popover_popdown", "gtk_widget_grab_focus" } : []),
+                .. (includeDarkAppearance ? GtkDarkAppearance.GtkExports : []) ]),
+            Inspect(GObject, ["g_signal_connect_data", .. (includeDarkAppearance ? GtkDarkAppearance.ObjectExports : [])]),
             Inspect(Gdk, "gdk_set_allowed_backends"),
             Inspect(GLib, "g_timeout_add", "g_source_remove"),
             .. (includeRecordedQuotes ? new[] { Inspect(GtkRecordedQuotes.Cairo,
@@ -103,8 +104,8 @@ internal static partial class GtkDesktop
         return Run(archive[0].InitialWindows, null, historicalReview: archive);
     }
 
-    internal static int RunPaperHour(PaperHourMode hour, SymbolExplorer? symbols=null) =>
-        Run(hour.View(new HourPlayback(),symbols).InitialWindows, null, hour: hour, symbols: symbols);
+    internal static int RunPaperHour(PaperHourMode hour, SymbolExplorer? symbols=null, bool dark=false) =>
+        Run(hour.View(new HourPlayback(),symbols).InitialWindows, null, hour: hour, symbols: symbols, dark: dark);
 
     internal static int RunStrategies(StrategyTimelineProjection.Gui strategies,bool notifications=false) =>
         Run(strategies.Windows(0,"Playing",null),null,strategies:strategies,
@@ -128,7 +129,7 @@ internal static partial class GtkDesktop
         CurrentExplorerHistory? explorerHistory = null,
         Func<NativeFeedUpdate, NativeWindowPlan>? joint = null, PaperOrderTelemetry? paperTelemetry = null,
         IReadOnlyList<NativeWindowPlan>? historicalReview = null, PaperHourMode? hour = null, SymbolExplorer? symbols = null,
-        StrategyTimelineProjection.Gui? strategies = null,StrategyNotifications? notices = null
+        StrategyTimelineProjection.Gui? strategies = null,StrategyNotifications? notices = null,bool dark = false
 #if EGM_SHADOW_ADVISORY_EVIDENCE
         , NativeShadowDetailSession? shadow = null
 #endif
@@ -167,19 +168,23 @@ internal static partial class GtkDesktop
         if (latestOnMenu && feed is null || (currentAdvisory is not null && explorerHistory is not null) != (joint is not null) ||
             review && (feed is not null || syntheticJev || latestOnMenu || recordedRule is not null))
             throw new InvalidOperationException("A current projection requires an exact verified paper feed and mode.");
-        if (!Probe(scrollable || recordedRule is not null, syntheticJev, chart, recordedBars || changingAdvisory,
-            includePlaybackVisibility: changingAdvisory, includeStreamViewport: changingAdvisory,
-            includeExplorerHistory: changingChart,includeSymbolExplorer:symbols is not null,
-            includeStrategies:strategies is not null,includeNotifications:notices is not null).ExportsAvailable)
+        bool ExportsAvailable() => Probe(scrollable || recordedRule is not null, syntheticJev, chart,
+            recordedBars || changingAdvisory, includePlaybackVisibility: changingAdvisory,
+            includeStreamViewport: changingAdvisory, includeExplorerHistory: changingChart,
+            includeSymbolExplorer: symbols is not null, includeStrategies: strategies is not null,
+            includeNotifications: notices is not null, includeDarkAppearance: dark).ExportsAvailable;
+
+        static bool InitializeWayland()
         {
-            Console.Error.WriteLine("Required GTK 3 native exports unavailable; no display initialized.");
-            return 3;
+            // Set the policy in GDK itself before initialization, independent of libc env propagation.
+            gdk_set_allowed_backends("wayland");
+            return gtk_init_check(0, 0) != 0;
         }
-        // Set the policy in GDK itself before initialization, independent of libc env propagation.
-        gdk_set_allowed_backends("wayland");
-        if (gtk_init_check(0, 0) == 0)
+
+        var failure = GtkDarkAppearance.Prepare(dark, ExportsAvailable, InitializeWayland);
+        if (failure is not null)
         {
-            Console.Error.WriteLine("GTK 3 runtime or local display could not be initialized; no visual acceptance claimed.");
+            Console.Error.WriteLine(failure);
             return 3;
         }
 
@@ -708,7 +713,13 @@ internal static partial class GtkDesktop
             if (!paletteChecked)
             {
                 paletteChecked = true;
-                if (omarchyTheme is { } requested && GtkQuotePalette.EffectiveDark(window) is bool knownDark && requested.Dark != knownDark)
+                if (dark)
+                {
+                    bool? observedDark = GtkQuotePalette.EffectiveDark(window);
+                    omarchyTheme = GtkDarkAppearance.UseStagedColors(omarchyTheme, observedDark);
+                    Console.Error.WriteLine(GtkDarkAppearance.StyleStatus(observedDark));
+                }
+                else if (omarchyTheme is { } requested && GtkQuotePalette.EffectiveDark(window) is bool knownDark && requested.Dark != knownDark)
                     omarchyTheme = null;
             }
             nint label = spec.Scrollable ? 0 : gtk_label_new(streamDetail?.Summary ?? spec.Body); // Plain UTF-8 text, not markup.
