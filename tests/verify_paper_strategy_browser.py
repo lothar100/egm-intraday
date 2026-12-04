@@ -232,12 +232,164 @@ def review_callbacks(command, plan, env, paths):
     assert re.findall(r"BODY<\n(.*?)\n>BODY", transcript, re.S) == [regular, *expected, *expected[-1:], regular]
 
 
+def verify_parent_comparison(journal_args, packets, work, env, has_compiler):
+    import hashlib
+    from copy import deepcopy
+    from paper_strategy_browser import parent_comparison, paired_splits
+    import verify_paper_strategy_history as history
+
+    # The queue already emitted real evidence for this exact teaching seal. Only an
+    # explicit journal attachment makes its scores available to this projection.
+    journal, _, seal, _, genesis = journal_args
+    args = [*journal_args, *history.queue_args(packets), "--unresolved-sessions", "--compare-parent"]
+    detached = value(cli(BROWSER, *args, env=env))["attempts"]
+    assert detached[4]["parentComparison"]["status"] == "noAttachment" and detached[4]["queueHistory"]
+    proof_dir = packets[0][0] / "results/01"
+    ledger_bytes = (proof_dir / "evaluation-ledger.json").read_bytes()
+    ledger = json.loads(ledger_bytes)
+    digest = hashlib.sha256(ledger_bytes).hexdigest()
+    current = value(cli(LIFECYCLE, "attach", journal, "compare-parent", seal, genesis, proof_dir, digest))["headSha256"]
+    args[4] = current
+    child_id = ledger["attempts"][4]["attempt"]["attemptId"]
+    args += ["--attempt-id", child_id]
+    inputs = [journal, *(p[0] for p in packets)]
+    inventory = history.inventory(inputs)
+    plan = value(cli(BROWSER, *args, env=env))
+    rows = plan["attempts"]
+    assert plan["selectedAttemptId"] == child_id
+    comparison = rows[4]["parentComparison"]
+    assert comparison["status"] == "compared" and comparison["ledgerSha256"] == digest
+    assert comparison["scorerReportSha256"] == hashlib.sha256((proof_dir / "selector-report.json").read_bytes()).hexdigest()
+    for role, index in (("child", 4), ("parent", 0)):
+        source = ledger["attempts"][index]
+        attempt = source["attempt"]
+        assert comparison[role] == dict(attemptId=attempt["attemptId"], versionSha256=attempt["versionSha256"],
+                                       recipe=attempt["proposal"]["recipe"], evaluationId=source["evaluationId"])
+        assert all(v in rows[4]["detail"] for v in comparison[role].values())
+    assert [s["split"] for s in comparison["splits"]] == ["dev", "eval"]
+    dev, ev = comparison["splits"]
+    assert (dev["paired"], dev["total"], dev["pairedSubtotal"], dev["completeDifference"]) == (2, 2, "0.00", "0.00")
+    assert (ev["paired"], ev["total"], ev["pairedSubtotal"], ev["completeDifference"]) == (3, 4, "-0.08", None)
+    assert (ev["pairedChildSubtotal"], ev["pairedParentSubtotal"]) == ("-0.10", "-0.02")
+    # Literal oracle, in the frozen scorer's physical order, independent of production arithmetic.
+    expected = [("dev-rise", "0.05", "0.05", "0.00", 0), ("dev-gap", "-0.17", "-0.17", "0.00", 0),
+                ("eval-follow", "-0.02", "-0.02", "0.00", 0), ("eval-chop", "-0.08", "0.00", "-0.08", 0),
+                ("eval-halt", None, None, None, 1), ("eval-expiry", "0.00", "0.00", "0.00", 0)]
+    for s, (key, left, right, delta, units) in zip(dev["sessions"] + ev["sessions"], expected, strict=True):
+        assert s == dict(sessionId=key, childArm="fixedEntry", parentArm="trailingBid",
+                         childRemainingUnits=units, parentRemainingUnits=units, childMatchedNet=left,
+                         parentMatchedNet=right, difference=delta)
+        assert key in rows[4]["detail"]
+    assert "3 of 4 sessions paired" in rows[4]["detail"] and "Complete difference: Unavailable" in rows[4]["detail"]
+    for index, status in [(0, "root"), (1, "rejected"), (3, "rejected"), (5, "skipped"), (7, "rejected")]:
+        comp = rows[index]["parentComparison"]
+        assert comp["status"] == status and comp["splits"] == []
+    assert rows[1]["parentComparison"]["reason"] == "duplicateRecipe"
+    assert rows[7]["parentComparison"]["reason"] == "aliasAlreadySubmitted"
+
+    # Impossible-on-wire cases exercise the joins separately from the authenticated reader.
+    verified = value(cli(LIFECYCLE, "inspect", journal, seal, current))
+    child, parent = verified["attempts"][4], verified["attempts"][0]
+    def refuses(message, function, *arguments):
+        try:
+            function(*arguments)
+        except ValueError as error:
+            assert message in str(error), error
+        else:
+            raise AssertionError(message)
+    refuses("earlier admitted", parent_comparison, child, [], verified)
+    refuses("earlier admitted", parent_comparison, child, [parent, parent], verified)
+    refuses("provenance", parent_comparison, child, [parent], dict(verified, scorerReportSha256="0" * 64))
+    refuses("provenance", parent_comparison, child, [dict(parent, evaluationId=child["evaluationId"])], verified)
+    for role in ("child", "parent"):
+        c, p = (dict(child, result=None), parent) if role == "child" else (child, dict(parent, result=None))
+        comp = parent_comparison(c, [p], verified)
+        assert comp["status"] == "missingResult" and comp["role"] == role and not comp["splits"]
+    left, right = child["result"], parent["result"]
+    for change, reason in (("duplicate", "Duplicate"), ("missing", "identities"), ("wrongSplit", "identities"),
+                           ("reversed", "order")):
+        other = deepcopy(right)
+        sessions = other["sessions"]
+        if change == "duplicate":
+            sessions.append(sessions[0])
+        elif change == "missing":
+            sessions.pop()
+        elif change == "wrongSplit":
+            sessions[0]["split"] = "eval"
+        else:
+            sessions.reverse()
+        refuses(reason, paired_splits, left, other)
+    missing = deepcopy(right)
+    for s in missing["sessions"]:
+        s["matchedNetMinusNoTrade"] = None
+    for split in paired_splits(left, missing):
+        assert split["paired"] == 0 and split["total"] > 0 and split["pairedSubtotal"] is split["completeDifference"] is None
+        assert split["pairedChildSubtotal"] is split["pairedParentSubtotal"] is None
+    # Keep a nonzero child out of its subtotal when only the parent observation is missing.
+    partial = deepcopy(right)
+    partial["sessions"][3]["matchedNetMinusNoTrade"] = None
+    ev = paired_splits(left, partial)[1]
+    assert (ev["paired"], ev["pairedChildSubtotal"], ev["pairedParentSubtotal"], ev["pairedSubtotal"]) == (2, "-0.02", "-0.02", "0.00")
+    # Repeated session IDs across splits are distinct keys; exercise a positive signed result too.
+    l, r = deepcopy(left), deepcopy(right)
+    for result in [l, r]:
+        result["sessions"][0]["sessionId"] = result["sessions"][2]["sessionId"]
+    l["sessions"][0]["matchedNetMinusNoTrade"] = "0.15"
+    assert paired_splits(l, r)[0]["sessions"][0]["difference"] == "0.10"
+
+    for gtk_flag in ([], ["--gtk"]):
+        fail(cli(BROWSER, *args[:4], genesis, *args[5:], *gtk_flag, env=env), "Current journal head")
+        bad = list(args)
+        bad[bad.index(packets[-1][2])] = "0" * 64
+        fail(cli(BROWSER, *bad, *gtk_flag, env=env), "Queue receipt SHA-256 mismatch")
+    damaged_journal = work / "damaged-comparison-journal"
+    shutil.copytree(journal, damaged_journal)
+    file = damaged_journal / "0001-evidence.json"
+    original = file.read_bytes()
+    file.write_bytes(original + b" ")
+    for gtk_flag in ([], ["--gtk"]):
+        fail(cli(BROWSER, damaged_journal, *args[1:], *gtk_flag, env=env), "Invalid committed attachment")
+
+    if has_compiler:
+        compare_callbacks(args, rows, inputs, env)
+    assert history.inventory(inputs) == inventory
+    print("PASS: recorded-parent comparison, six literal paired rows, two denominators, refusal controls and queue isolation")
+
+
+def compare_callbacks(args, rows, inputs, env):
+    moved = []
+    with subprocess.Popen([sys.executable, BROWSER, *args, "--gtk"], env=dict(env, EGM_TEST_COMPARE_PARENT="1"),
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+        prefix = b""
+        try:
+            while b"\nREADY\n" not in prefix:
+                assert select.select([proc.stdout], [], [], TIMEOUT)[0], "Comparison GTK startup timed out"
+                part = os.read(proc.stdout.fileno(), 65536)
+                assert part, proc.stderr.read()
+                prefix += part
+            for path in inputs:
+                moved.append((path.rename(path.with_name("moved-" + path.name)), path))
+            out, err = proc.communicate(b"\n", timeout=TIMEOUT)
+            assert proc.returncode == 0 and not err, err
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate()
+            for new, old in reversed(moved):
+                new.rename(old)
+    transcript = (prefix + out).decode()
+    assert transcript.endswith("CLOSED\n")
+    assert transcript.count("WINDOW:EGM | Strategy Detail | OFFLINE") == 2
+    assert re.findall(r"BODY<\n(.*?)\n>BODY", transcript, re.S) == [rows[i]["detail"] for i in (4, 5, 1, 4, 7, 0)]
+    print("PASS: parent comparison and legacy Detail bytes agree with headless selection after moving journal and four packets")
+
+
 def verify_unresolved(release, work):
     # Reuse the real sealed four-packet producer used by the queue-history verifier.
     sys.path.insert(0, str(ROOT / "tests"))
     import verify_paper_strategy_history as history
     host = Path(shutil.which("dotnet")).resolve(strict=True)
-    _, packets = history.prepare(work, release, host)
+    teaching_args, packets = history.prepare(work, release, host)
     # A different batch ID gives the same versions distinct current journal attempt IDs.
     proposal = history.json_file(FIXTURE)
     proposal["batchId"] = "journal-only"
@@ -329,6 +481,7 @@ def verify_unresolved(release, work):
     else:
         print("SKIP: unresolved-session GTK ABI scenarios require a C compiler.")
     assert history.inventory(paths) == before
+    verify_parent_comparison(teaching_args, packets, work, env, has_compiler)
     print("PASS: four pinned receipts, four ordered unresolved occurrences, two unique current owners, "
           "alias and ambiguity refusal, atomic rejection of damaged fourth receipt")
 

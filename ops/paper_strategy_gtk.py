@@ -171,6 +171,8 @@ class Browser:
         box = self.g.gtk_box_new(1, 8)
         self.g.gtk_container_add(self.paper, box)
         warning = self.plan["scope"] + "\nCurrent head at open: " + self.plan["headSha256"]
+        if "parentComparison" in self.rows[self.selected]:
+            warning += "\nSelect an attempt to compare it with its recorded parent in Strategy Detail."
         heading = self.g.gtk_label_new(warning.encode())
         self.g.gtk_label_set_line_wrap(heading, 1)
         self.g.gtk_label_set_selectable(heading, 1)

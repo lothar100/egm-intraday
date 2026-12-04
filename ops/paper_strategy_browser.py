@@ -1,5 +1,6 @@
 """Browse one verified synthetic paper strategy history. No engine, network or trading controls."""
 import argparse
+from decimal import Decimal
 from pathlib import Path
 import sys
 
@@ -7,7 +8,7 @@ import sys
 sys.dont_write_bytecode = True
 from paper_evaluation_queue import capture_verified_run
 from strategy_lifecycle import read_current_for_browser
-from strategy_batch import wire
+from strategy_batch import hexpin, identity, money, wire
 from dot_restart_rehearsal import require
 
 SCOPE = "Historical synthetic paper strategy cohort only. Not active or live; no ranking, promotion or trading controls."
@@ -172,7 +173,111 @@ def history_detail(history):
     return "\n".join(lines)
 
 
-def browser_plan(journal, seal, head, selected, runs=(), review_unresolved=False):
+def comparison_identity(entry):
+    attempt = entry["attempt"]
+    return dict(attemptId=attempt["attemptId"], versionSha256=attempt["versionSha256"],
+                recipe=attempt["proposal"]["recipe"], evaluationId=entry["evaluationId"])
+
+
+def indexed_sessions(result):
+    sessions = result["sessions"]
+    indexed = {(s["split"], s["sessionId"]): s for s in sessions}
+    require(len(indexed) == len(sessions), "Duplicate comparison session identity")
+    return indexed
+
+
+def paired_splits(child_result, parent_result):
+    children = indexed_sessions(child_result)
+    parents = indexed_sessions(parent_result)
+    require(children.keys() == parents.keys(), "Parent comparison session identities differ")
+    require(list(children) == list(parents), "Parent comparison session order differs")
+    splits = {split["split"]: [] for split in child_result["splits"]}
+    require(list(splits) == [s["split"] for s in parent_result["splits"]] and set(splits) == {"dev", "eval"},
+            "Parent comparison splits differ")
+    for key, child in children.items():
+        parent = parents[key]
+        left, right = child["matchedNetMinusNoTrade"], parent["matchedNetMinusNoTrade"]
+        difference = None if left is None or right is None else money(Decimal(left) - Decimal(right))
+        splits[key[0]].append(dict(sessionId=key[1], childArm=child["selectedArm"], parentArm=parent["selectedArm"],
+                                   childRemainingUnits=child["remainingUnits"], parentRemainingUnits=parent["remainingUnits"],
+                                   childMatchedNet=left, parentMatchedNet=right, difference=difference))
+    summaries = []
+    for split, sessions in splits.items():
+        paired = [s for s in sessions if s["difference"] is not None]
+        def subtotal(field):
+            return money(sum(Decimal(s[field]) for s in paired)) if paired else None
+
+        difference = subtotal("difference")
+        summaries.append(dict(split=split, sessions=sessions, paired=len(paired), total=len(sessions),
+                              pairedChildSubtotal=subtotal("childMatchedNet"), pairedParentSubtotal=subtotal("parentMatchedNet"),
+                              pairedSubtotal=difference, completeDifference=difference if len(paired) == len(sessions) else None))
+    return summaries
+
+
+def parent_comparison(child, earlier, verified):
+    attempt = child["attempt"]
+    version = attempt["parentVersionSha256"]
+    result = dict(child=comparison_identity(child), parent=None, ledgerSha256=verified["attachedLedgerSha256"],
+                  scorerReportSha256=verified["scorerReportSha256"], splits=[])
+    if attempt["admission"] != "admitted":
+        return dict(result, status="rejected", reason=attempt["rejection"])
+    if version is None:
+        return dict(result, status="root")
+    parents = [e for e in earlier if e["attempt"]["admission"] == "admitted" and e["attempt"]["versionSha256"] == version]
+    require(hexpin(version) and len(parents) == 1 and parents[0]["attempt"]["ordinal"] < attempt["ordinal"],
+            "Expected one earlier admitted parent version")
+    parent = parents[0]
+    result["parent"] = comparison_identity(parent)
+    for role, entry in (("child", child), ("parent", parent)):
+        if entry["lifecycle"] == "skippedAsSealed":
+            return dict(result, status="skipped", role=role)
+    if result["ledgerSha256"] is None:
+        return dict(result, status="noAttachment")
+    for role, entry in (("child", child), ("parent", parent)):
+        if entry["result"] is None:
+            return dict(result, status="missingResult", role=role)
+        a = entry["attempt"]
+        # The verified journal binds its ledger to the attachment. Each evaluation also binds
+        # the seal, attempt and version to this exact scorer report.
+        require(hexpin(result["scorerReportSha256"]) and entry["evaluationId"] ==
+                identity("egm.evaluation.v1", verified["sealSha256"], a["attemptId"], a["versionSha256"],
+                         result["scorerReportSha256"]), "Parent comparison evaluation provenance mismatch")
+    return dict(result, status="compared", splits=paired_splits(child["result"], parent["result"]))
+
+
+def comparison_text(comp):
+    lines = ["Compare with recorded parent", "Historical synthetic matched net vs. no trade after fixture costs.",
+             "Differences are child minus parent. Evaluation is descriptive."]
+    for role in ("child", "parent"):
+        side = comp[role]
+        if side is not None:
+            lines.extend([f'{role.title()} recipe: {side["recipe"]}', f'Attempt ID: {side["attemptId"]}',
+                          f'Version SHA-256: {optional(side["versionSha256"])}', f'Evaluation ID: {optional(side["evaluationId"])}'])
+    status = comp["status"]
+    if status == "rejected":
+        lines.append(f'Rejected attempt: {comp["reason"]}. No admitted child version.')
+    elif status == "root":
+        lines.append("Root version. No recorded parent.")
+    elif status == "skipped":
+        lines.append(f'{comp["role"].title()} deliberately skipped as sealed.')
+    elif status == "noAttachment":
+        lines.append("No evaluation ledger attached to this journal head.")
+    elif status == "missingResult":
+        lines.append(f'No recorded {comp["role"]} result in the attached ledger.')
+    else:
+        lines.extend([f'Shared ledger SHA-256: {comp["ledgerSha256"]}', f'Shared scorer SHA-256: {comp["scorerReportSha256"]}'])
+        for split in comp["splits"]:
+            lines.extend(["", f'{split["split"]}: {split["paired"]} of {split["total"]} sessions paired',
+                          f'Paired child subtotal: {optional(split["pairedChildSubtotal"])} | Paired parent subtotal: {optional(split["pairedParentSubtotal"])}',
+                          f'Paired difference subtotal: {optional(split["pairedSubtotal"])} | Complete difference: {optional(split["completeDifference"])}'])
+            for s in split["sessions"]:
+                lines.append(f'{s["sessionId"]}: child {s["childArm"]} {optional(s["childMatchedNet"])} ({s["childRemainingUnits"]} units remaining)'
+                             f' | parent {s["parentArm"]} {optional(s["parentMatchedNet"])} ({s["parentRemainingUnits"]} units remaining)'
+                             f' | difference {optional(s["difference"])}')
+    return "\n".join(lines)
+
+
+def browser_plan(journal, seal, head, selected, runs=(), review_unresolved=False, compare_parent=False):
     require(not review_unresolved or runs, "Reviewing unresolved sessions requires at least one queue receipt")
     verified = read_current_for_browser(journal, seal, head)
     rows = [{
@@ -190,6 +295,12 @@ def browser_plan(journal, seal, head, selected, runs=(), review_unresolved=False
         "scorerReportSha256": verified["scorerReportSha256"],
         "selectedAttemptId": key, "scope": SCOPE, "attempts": rows,
     }
+    if compare_parent:
+        attempts = verified["attempts"]
+        for index, row in enumerate(rows):
+            comp = parent_comparison(attempts[index], attempts[:index], verified)
+            row["parentComparison"] = comp
+            row["detail"] = comparison_text(comp) + "\n\n" + row["detail"]
     if review_unresolved:
         plan["unresolvedSessions"] = []
     if runs:
@@ -207,10 +318,13 @@ def main():
                      help="Add a pinned historical queue receipt to Detail, up to four in supplied order.")
     cli.add_argument("--unresolved-sessions", action="store_true",
                      help="Review unresolved scored sessions from the supplied queue receipts in physical order.")
+    cli.add_argument("--compare-parent", action="store_true",
+                     help="Compare each admitted child with its recorded parent in this journal's attached ledger.")
     cli.add_argument("--gtk", action="store_true", help="Open native windows in a local Linux Wayland session.")
     a = cli.parse_args()
     try:
-        plan = browser_plan(a.journal, a.seal_sha256, a.current_head_sha256, a.attempt_id, a.queue_run, a.unresolved_sessions)
+        plan = browser_plan(a.journal, a.seal_sha256, a.current_head_sha256, a.attempt_id, a.queue_run, a.unresolved_sessions,
+                            compare_parent=a.compare_parent)
     except (OSError, ValueError, TypeError, KeyError, IndexError, RecursionError) as error:
         print(f"Paper strategy browser could not open the journal: {error}", file=sys.stderr)
         return 1

@@ -99,8 +99,30 @@ static void unresolved_review(void)
     puts("CLOSED");
 }
 
+static void parent_comparison(void)
+{
+    assert(windows == 2 && clicked == 10 && !quit);
+    puts("READY");
+    fflush(stdout);
+    assert(getchar() == '\n');
+    click(5);  /* skipped child */
+    click(1);  /* rejected duplicate */
+    gtk_widget_destroy(detail);
+    click(4);  /* reopen the evaluated child after the inputs have moved */
+    click(7);  /* rejected alias with the same name */
+    click(0);  /* root */
+    assert(windows == 3 && presents == 4 && !quit);
+    gtk_widget_destroy(paper);
+    assert(quit == 1 && detail->dead);
+    puts("CLOSED");
+}
+
 void gtk_main(void)
 {
+    if (getenv("EGM_TEST_COMPARE_PARENT")) {
+        parent_comparison();
+        return;
+    }
     if (getenv("EGM_TEST_UNRESOLVED")) {
         unresolved_review();
         return;
