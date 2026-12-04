@@ -28,7 +28,10 @@ internal sealed partial class PaperHourMode
         string[] OutcomeIds,AdvisoryCase[] Cases);
 
     private PaperHourMode(HourReport hour,ReadOnlySpan<byte> owners,ReadOnlySpan<byte> advisory) : this(hour,owners)
-        => authoredAdvisories=DecodeAdvisories(advisory);
+    {
+        authoredAdvisories=DecodeAdvisories(advisory);
+        fillOverlay=new(this,strategyResults!);
+    }
 
     private static (PaperHourMode Hour,SymbolExplorer Symbols) CaptureAuthoredAdvisory(Stream input)
     {

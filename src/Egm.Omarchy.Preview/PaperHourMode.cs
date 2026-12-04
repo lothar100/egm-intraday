@@ -228,7 +228,7 @@ internal sealed partial class PaperHourMode
             RecordedQuotes:explorer is null || explorer.Selected==SymbolExplorer.TestKey ? Plot(n):null);
         if (explorer is not null) chartWindow=explorer.Project(chartWindow,play,origin,run);
         chartWindow=chartWindow with { Body=chartWindow.Body+QuoteReadout(chartWindow.RecordedQuotes,n) };
-        return new(1,"omarchySyntheticPaperHour",run,cursor,false,
+        var frame=new NativeWindowPlan(1,"omarchySyntheticPaperHour",run,cursor,false,
         [
             chartWindow,
             new("paper","EGM | Paper | OFFLINE",680,330,ledger+StrategyScoreboard(n)+(explorer is not null && strategyResults is not null ? ExplorerResultsScope : "")),
@@ -237,6 +237,7 @@ internal sealed partial class PaperHourMode
             new("liveDisabled","EGM | Live unavailable | OFFLINE",480,210,
                 $"{status}\n\nLive view unavailable. Only this local synthetic recording is playing.")
         ]);
+        return fillOverlay is null ? frame : WithRecordedFillMarkers(frame,explorer);
     }
 
     private static string QuoteReadout(RecordedQuotePlot? plot,int cut)

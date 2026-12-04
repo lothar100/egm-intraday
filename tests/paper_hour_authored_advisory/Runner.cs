@@ -14,7 +14,7 @@ string[] keys=["paper:test","stock:aapl","stock:msft","crypto:btc-usd","crypto:e
 const string oldLine="Authored forecast, not live Jev or the cause of a paper decision.";
 const string newLine="Authored TEST outcome distribution (fictional).";
 long step=5*Stopwatch.Frequency;
-int comparisons=0,forecasts=0,decodeCalls=0,withheldWithoutFallback=0,eligibleIndependentVectors=0;
+int comparisons=0,forecasts=0,decodeCalls=0,withheldWithoutFallback=0,eligibleIndependentVectors=0,rendererMarkAppearances=0;
 int[] withheld=[54,61,71,108,124,192,209];
 int[] eligible=[29,38,47];
 JsonDocument Parse(string body) { decodeCalls++; return JsonDocument.Parse(body); }
@@ -33,8 +33,26 @@ byte[] Comparable(Preview preview,object plan,string section)
     var detail=node["initialWindows"]!.AsArray().Single(x=>x!["role"]!.GetValue<string>()=="detail")!.AsObject();
     detail["body"]=Slot(detail["body"]!.GetValue<string>(),section);
     detail.Remove("recordedForecast");
+    var chart=node["initialWindows"]!.AsArray().Single(x=>x!["role"]!.GetValue<string>()=="explorer")!.AsObject();
+    string body=chart["body"]!.GetValue<string>();
+    const string fillLine="\nRecorded simulated fills";
+    int i=body.IndexOf(fillLine,StringComparison.Ordinal);
+    if(i>=0)
+    {
+        Need(section==newLine && body.AsSpan(i+1).IndexOf('\n')==-1 &&
+             i==body.LastIndexOf(fillLine,StringComparison.Ordinal),"only authorized chart legend suffix");
+        chart["body"]=body[..i];
+    }
+    (chart["recordedQuotes"] as JsonObject)?.Remove("archiveMarkers");
     return JsonSerializer.SerializeToUtf8Bytes(node,preview.Options);
 }
+Array? RenderMarks(object plan)
+{
+    var plot=Preview.Get(Preview.Window(plan,"explorer"),"RecordedQuotes");
+    return plot is null ? null : (Array?)Preview.Get(plot,"ArchiveMarkers");
+}
+int[] MarkIndices(object plan)=>(RenderMarks(plan)?.Cast<object>() ?? Enumerable.Empty<object>())
+    .SelectMany(m=>Preview.Value<int[]>(m,"ActionIndices")).ToArray();
 void EqualViews(int cut,string status,string key)
 {
     Need(baseline.Select(key) && candidate.Select(key),"selection");
@@ -45,6 +63,15 @@ void EqualViews(int cut,string status,string key)
     foreach(string name in new[]{"Summary","TechnicalBody"})
         Need(Slot(Preview.Value<string>(at,name),oldLine)==Slot(Preview.Value<string>(bt,name),newLine),"Detail continuity");
     Need(baseline.Latest()==candidate.Latest(),"native fill recency parity");
+    var marks=RenderMarks(b);
+    string body=Preview.Value<string>(Preview.Window(b,"explorer"),"Body");
+    Need(RenderMarks(a) is null,"unadorned baseline");
+    if (key=="paper:test")
+    {
+        Need(body.Contains("\nRecorded simulated fills",StringComparison.Ordinal),"actual rendered TEST legend");
+        rendererMarkAppearances+=marks?.Length ?? 0;
+    }
+    else Need(marks is null && !body.Contains("\nRecorded simulated fills",StringComparison.Ordinal),"no companion marker payload");
     if (Preview.Forecast(b) is { } f && Preview.Value<Array>(f,"Rows").Length>0) forecasts++;
     if (withheld.Contains(cut) || eligible.Contains(cut))
     {
@@ -95,6 +122,19 @@ Clock("Tick",902*step-1,false);
 Clock("Tick",902*step,true);
 Need(Preview.Forecast(candidate.View(30,"Playing")) is null,"next cut does not borrow vector");
 
+for(int i=31;i<=61;i++) Clock("Tick",(872+i)*step,true);
+Need(candidate.Select("paper:test") && MarkIndices(candidate.View(61,"Playing")).SequenceEqual([4,6]),"actual render payload contains two native fills");
+Clock("Pause",expected:true);
+Clock("Tick",1000*step,false);
+var pausedPlan=candidate.View(61,"Paused");
+var pausedMarks=candidate.Json(RenderMarks(pausedPlan));
+candidate.RefuseDecorated(pausedPlan);
+Need(candidate.Select("stock:msft") && RenderMarks(candidate.View(61,"Paused")) is null,"paused switch clears TEST marks on companion");
+Need(candidate.Select("paper:test") && pausedMarks.AsSpan().SequenceEqual(candidate.Json(RenderMarks(candidate.View(61,"Paused")))),
+     "switching back at unchanged cut restores only genuine marks");
+Clock("Restart",1200*step);
+Need(RenderMarks(candidate.View(0,"Playing")) is null && candidate.Latest()<0,"restart cannot display any future fill");
+Need(rendererMarkAppearances==660,"all actual renderer payload appearances");
 var future=candidate.Case(61); var valid=candidate.Case(38);
 var noCapture=Preview.Clone(future); Preview.Put(noCapture,"Capture",null);
 var replacedFuture=candidate.Alter(future,"{invalid"+new string('x',2010),306001);
@@ -133,7 +173,8 @@ foreach(var v in mutated)
 }
 Console.WriteLine(JsonSerializer.Serialize(new { comparisons,forecasts,coreVariants=mutated.Select(x=>x.Name).ToArray(),
     withheldWithoutFallback,eligibleIndependentVectors,invisibleVariants=3,invisibleBodyDecodes=0,exactAsOfVisibleLate=true,pauseSymbolInvariant=true,restartNoLookahead=true,
-    withinCutNeverBorrowsEarlier=true,authorityParity=true,backend="same ordinary authored implementation and injected test-only inner parse counter" }));
+    withinCutNeverBorrowsEarlier=true,authorityParity=true,rendererMarkAppearances,actualPayloadPauseSwitchBack=true,
+    restartClearsFutureMarks=true,rejectsRevalidateDecoratedPlot=true,backend="same ordinary authored implementation and injected test-only inner parse counter" }));
 
 sealed class Preview
 {
@@ -153,6 +194,15 @@ sealed class Preview
         var captured=type.GetMethod(authored?"CaptureAuthoredAdvisory":"CaptureExplorerStrategyResults",S)!.Invoke(null,[input])!;
         hour=captured.GetType().GetField("Item1")!.GetValue(captured)!;
         symbols=captured.GetType().GetField("Item2")!.GetValue(captured)!;
+    }
+    internal void RefuseDecorated(object decorated)
+    {
+        var activity=Value<object>(hour,"fillOverlay");
+        var current=Get(activity,"Current");
+        try { Call(activity,"Show",decorated,symbols,false); }
+        catch(TargetInvocationException e) when(e.InnerException is InvalidDataException &&
+             ReferenceEquals(current,Get(activity,"Current"))) { return; }
+        throw new InvalidDataException("an already decorated frame must refuse without changing the installed activity");
     }
     internal bool Select(string key)=>(bool)Call(symbols,"Select",key,false)!;
     internal int Latest()=>(int)Call(hour,"LatestNativeFill",clock)!;

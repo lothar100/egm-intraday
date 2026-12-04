@@ -67,9 +67,14 @@ internal sealed partial class PaperHourMode
                 if (authored)
                 {
                     var detail=view.InitialWindows.Single(w=>w.Role=="detail");
-                    global::Preview.Emit(new { cut=play.Index,status=play.Status,key,instrument,quoteAvailable,
-                        chart=chart.Body,paper=paper.Body,detail=detail.StreamDetail,forecast=detail.RecordedForecast,
-                        nativeRule=detail.RecordedNativeRule },output);
+                    if (key==SymbolExplorer.TestKey)
+                        global::Preview.Emit(new { cut=play.Index,status=play.Status,key,instrument,quoteAvailable,
+                            chart=chart.Body,paper=paper.Body,detail=detail.StreamDetail,forecast=detail.RecordedForecast,
+                            nativeRule=detail.RecordedNativeRule,markers=plot?.ArchiveMarkers ?? [] },output);
+                    else
+                        global::Preview.Emit(new { cut=play.Index,status=play.Status,key,instrument,quoteAvailable,
+                            chart=chart.Body,paper=paper.Body,detail=detail.StreamDetail,forecast=detail.RecordedForecast,
+                            nativeRule=detail.RecordedNativeRule },output);
                 }
                 else if (audit)
                 {

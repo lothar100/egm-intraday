@@ -27,14 +27,23 @@ combined Detail plan. `--gtk-paper-hour-authored-advisory` takes no
 extra arguments and uses the existing Linux Wayland playback. The
 legacy combined, timeline, and older roles remain unchanged.
 
+In this same profile, the TEST chart alone shows diamonds for
+verified recorded simulated fills in the visible 60-cut window.
+A buy marks the exact Ask, a sell marks the Bid. The legend names
+the last visible fill and its owner. A missing current quote does
+not create a new marker or clear a still-visible earlier fill.
+Fictional companion charts keep their prior output and never show
+TEST trades. This is the existing renderer, not a separate mode.
+
 Run the focused tests against isolated ordinary Release builds:
 
 ```
-python -I -B tests/paper_hour_authored_advisory/verify.py NATIVE_DLL BASELINE_PREVIEW_DLL CANDIDATE_PREVIEW_DLL NEW_OUTPUT_DIR
+python -I -B tests/paper_hour_authored_advisory/verify.py NATIVE_DLL PRE_ADVISORY_DLL CANDIDATE_PREVIEW_DLL NEW_OUTPUT_DIR PRIOR_AUTHORED_DLL
 ```
 
-The baseline is the published combined Hour with decision timeline
-before the authored advisory addition. Tests cover 3,605 actual views
+The first baseline is the published combined Hour with decision
+timeline before the authored advisory addition. The second is the
+published authored advisory view without recorded fill markers. Tests cover 3,605 actual views
 against the native cuts and an independent fixture interpretation,
 the legacy no-fallback comparison, negative and EOF gates, and managed
 pause/restart and future-data tests. The Windows GTK refusal is not

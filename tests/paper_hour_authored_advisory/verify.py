@@ -12,6 +12,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[2]
 OLD=runpy.run_path(str(ROOT/"tests/paper_hour_explorer_strategy_results/verify.py"))
 PAIR=runpy.run_path(str(ROOT/"tests/paper_hour_strategy_results/verify.py"))
+FILL_ORACLE=runpy.run_path(str(Path(__file__).with_name("chart_fills.py")))["FillOracle"]
 need,sha=PAIR["need"],PAIR["sha"]
 KEYS=OLD["KEYS"]
 NATIVE="--native-paper-hour-authored-advisory"
@@ -140,8 +141,9 @@ def replace_line(text,mark):
 
 
 def main():
-    need(len(sys.argv)==5,"NATIVE_DLL BASELINE_PREVIEW_DLL CANDIDATE_PREVIEW_DLL FRESH_OUTPUT_DIR")
+    need(len(sys.argv)==6,"NATIVE_DLL PRE_ADVISORY_DLL CANDIDATE_PREVIEW_DLL FRESH_OUTPUT_DIR PRIOR_AUTHORED_DLL")
     native,base,candidate=(Path(p).resolve(strict=True) for p in sys.argv[1:4])
+    prior_authored=Path(sys.argv[5]).resolve(strict=True)
     out=Path(sys.argv[4]).resolve()
     need(out!=ROOT and ROOT not in out.parents,"evidence outside source")
     out.mkdir()
@@ -176,6 +178,7 @@ def main():
                    (first,second,third,fourth,triple,whole),strict=True):save(n,b)
     h,o,e=map(json.loads,(first,second,third))
     expected=oracle(h,o,e,json.loads(fourth))
+    overlay=FILL_ORACLE(json.loads(first,parse_float=Decimal),json.loads(second,parse_float=Decimal),PAIR["PLAN"],need)
     counts=Counter()
     output={}
     baselinecmd=OLD["NATIVE"]
@@ -186,11 +189,21 @@ def main():
         current=valid(child([candidate,baselinecmd,key,"--decision-timeline"],triple),"legacy path still exact")
         need(prev==current,("old fixture and forecast output preserved",key))
         prod=valid(child([candidate,NATIVE,key],whole),("authored entry",key))
+        prior=valid(child([prior_authored,NATIVE,key],whole),("published prior authored profile",key))
+        if key!=KEYS[0]:
+            need(prod==prior,("companion output remains entirely byte-identical",key))
         fname=key.replace(":","-")
+        save(f"prior-authored-{fname}.jsonl",prior)
         save(f"actual-{fname}.jsonl",prod)
         save(f"baseline-{fname}.jsonl",prev)
-        output[key]=dict(actualBytes=len(prod),actualSha256=sha(prod),legacyBytes=len(prev),legacySha256=sha(prev))
-        for i,(before,now) in enumerate(zip(rows(prev),rows(prod),strict=True)):
+        output[key]=dict(actualBytes=len(prod),actualSha256=sha(prod),legacyBytes=len(prev),legacySha256=sha(prev),
+            priorAuthoredBytes=len(prior),priorAuthoredSha256=sha(prior))
+        for i,(before,now,old_authored) in enumerate(zip(rows(prev),rows(prod),rows(prior),strict=True)):
+            marks=now.pop("markers",None)
+            overlay.check(i,key,old_authored["chart"],now["chart"],marks)
+            need(before["chart"]==old_authored["chart"],("original chart scope",i,key))
+            now["chart"]=old_authored["chart"]
+            need(now==old_authored,("no prior authored field changed outside approved overlay",i,key))
             f=now.pop("forecast"); rule=now.pop("nativeRule")
             a,b=before.pop("detail"),now.pop("detail")
             need(before==now and now["cut"]==i and now["key"]==key,"identical chart/Paper/clock and selection")
@@ -266,9 +279,12 @@ def main():
                                     limit=100),"whole-plan and core witness"))
     need(evidence["comparisons"]==3605 and evidence["forecasts"]==15 and evidence["invisibleBodyDecodes"]==0 and
          evidence["pauseSymbolInvariant"] and evidence["restartNoLookahead"] and
-         evidence["withheldWithoutFallback"]==35 and evidence["eligibleIndependentVectors"]==15,"managed witness acceptance")
+         evidence["withheldWithoutFallback"]==35 and evidence["eligibleIndependentVectors"]==15 and
+         evidence["rendererMarkAppearances"]==660 and evidence["actualPayloadPauseSwitchBack"] and
+         evidence["restartClearsFutureMarks"] and evidence["rejectsRevalidateDecoratedPlot"],"managed witness acceptance")
     need(counts["eligible"]==15 and sum(counts.values())==3605,"all cuts and keys")
-    proof=dict(rows=3605,outputs=output,dispositions=counts,fourthPin=PIN,joinedPin=JOINED,joinedBytes=len(whole),mutations=neg,
+    proof=dict(rows=3605,outputs=output,dispositions=counts,chartOverlay=overlay.receipt(),
+               fourthPin=PIN,joinedPin=JOINED,joinedBytes=len(whole),mutations=neg,
                fixtureProducerRepeated=True,physicalEofModes=2,managedWitness=evidence,visualGtkAccepted=False,liveProviderAccess=False)
     save("proof.json",(json.dumps(proof,indent=2)+"\n").encode("ascii"))
     print(json.dumps(proof))
