@@ -186,5 +186,155 @@ def verify(release):
     print("PASS: current pin, canonical cohort and missing-vs-zero evidence, GTK detail lifecycle from one captured read")
 
 
+def expected_card(e):
+    owner = e['journalAttemptId'] or {'unmatched': 'No exact-version attempt',
+                                      'ambiguous': 'Multiple exact-version attempts'}[e['ownerStatus']]
+    return (f"Unresolved · {e['split']} / {e['sessionId']} · {e['remainingUnits']} units remaining\n"
+            f"Receipt {e['receiptOrdinal']} · SHA-256 {e['receiptSha256']}\n"
+            f"Cohort {e['cohortOrdinal']} ({e['cohortId']}) · seal SHA-256 {e['sealSha256']}\n"
+            f"Receipt attempt {e['receiptAttemptOrdinal']} · ID {e['receiptAttemptId']}\n"
+            f"Current journal attempt ID: {owner}\n"
+            f"Version SHA-256: {e['versionSha256']} · session record {e['sessionOrdinal']}")
+
+
+def review_callbacks(command, plan, env, paths):
+    moved = []
+    with subprocess.Popen(command, env=dict(env, EGM_TEST_UNRESOLVED="1"), stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+        prefix = b""
+        try:
+            while b"\nREADY\n" not in prefix:
+                assert select.select([proc.stdout], [], [], TIMEOUT)[0], "GTK double stalled at startup"
+                part = os.read(proc.stdout.fileno(), 65536)
+                assert part, proc.stderr.read()
+                prefix += part
+            assert b"WINDOW:EGM | Unresolved" not in prefix
+            for path in paths:
+                moved.append((path.rename(path.with_name("moved-" + path.name)), path))
+            out, err = proc.communicate(b"\n", timeout=TIMEOUT)
+            assert proc.returncode == 0 and not err, (proc.returncode, err)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate()
+            for new, old in reversed(moved):
+                new.rename(old)
+    transcript = (prefix + out).decode()
+    assert transcript.endswith("CLOSED\n") and transcript.count("WINDOW:EGM | Unresolved Sessions | OFFLINE\n") == 2
+    entries = plan["unresolvedSessions"]
+    owned = [e for e in entries if e['journalAttemptId'] is not None]
+    cards = [expected_card(e) for e in entries] or ["No unresolved scored sessions in the supplied receipts."]
+    assert re.findall(r"CARD<\n(.*?)\n>CARD", transcript, re.S) == cards * 2
+    assert transcript.count("BUTTON:Open owning Strategy Detail\n") == 2 * len(owned)
+    rows = {row["attemptId"]: row for row in plan["attempts"]}
+    regular = rows[plan["selectedAttemptId"]]["detail"]
+    expected = [expected_card(e) + "\n\n" + rows[e["journalAttemptId"]]["detail"] for e in owned]
+    assert re.findall(r"BODY<\n(.*?)\n>BODY", transcript, re.S) == [regular, *expected, *expected[-1:], regular]
+
+
+def verify_unresolved(release, work):
+    # Reuse the real sealed four-packet producer used by the queue-history verifier.
+    sys.path.insert(0, str(ROOT / "tests"))
+    import verify_paper_strategy_history as history
+    host = Path(shutil.which("dotnet")).resolve(strict=True)
+    _, packets = history.prepare(work, release, host)
+    # A different batch ID gives the same versions distinct current journal attempt IDs.
+    proposal = history.json_file(FIXTURE)
+    proposal["batchId"] = "journal-only"
+    source, seal, journal = work / "alternate.json", work / "alternate-seal", work / "alternate-journal"
+    source.write_text(json.dumps(proposal))
+    pin = value(cli(BATCH, "seal", source, "frozen", release, seal))["sealSha256"]
+    head = value(cli(LIFECYCLE, "init", journal, "review", seal, pin))["headSha256"]
+    args = [journal, "--seal-sha256", pin, "--current-head-sha256", head]
+    has_compiler = shutil.which("cc") is not None
+    env = history.gtk_environment(work) if has_compiler else dict(os.environ, PATH="")
+
+    def command(selected):
+        return [*args, *history.queue_args(selected), "--unresolved-sessions"]
+
+    paths = [journal, *(p[0] for p in packets)]
+    before = history.inventory(paths)
+    plan = value(cli(BROWSER, *command(packets), env=env))
+    legacy = value(cli(BROWSER, *args, *history.queue_args(packets), env=env))
+    assert plan == {**legacy, "unresolvedSessions": plan["unresolvedSessions"]} and "unresolvedSessions" not in legacy
+    rows, entries = plan["attempts"], plan["unresolvedSessions"]
+    # These are physical positions in independent captured seal and ledger files.
+    positions = [(1, 1, 1, 5, 0), (1, 1, 5, 5, 4), (3, 1, 1, 5, None), (4, 1, 1, 5, None)]
+    assert len(entries) == len(positions)
+    for e, (r, c, a, s, owner) in zip(entries, positions, strict=True):
+        directory, _, digest = packets[r - 1]
+        cohort = history.json_file(directory / "queue-receipt.json")["plan"]["cohorts"][c - 1]
+        attempt = history.json_file(directory / f"captured-seals/{c:02d}.json")["attempts"][a - 1]
+        scored = history.json_file(directory / f"results/{c:02d}/evaluation-ledger.json")["attempts"][a - 1]["result"]
+        assert any(x["matchedNetMinusNoTrade"] == "0.00" for x in scored["sessions"])
+        session = scored["sessions"][s - 1]
+        assert session["matchedNetMinusNoTrade"] is None and session["sessionId"] == "eval-halt"
+        current = None if owner is None else rows[owner]["attemptId"]
+        assert current != attempt["attemptId"]
+        assert e == dict(receiptOrdinal=r, receiptSha256=digest, cohortOrdinal=c, cohortId=cohort["id"],
+                         sealSha256=cohort["sealSha256"], receiptAttemptOrdinal=a, receiptAttemptId=attempt["attemptId"],
+                         versionSha256=attempt["versionSha256"], journalAttemptId=current,
+                         ownerStatus="unmatched" if owner is None else "unique", sessionOrdinal=s,
+                         split=session["split"], sessionId=session["sessionId"], remainingUnits=session["remainingUnits"])
+    outcomes = [[x["status"] for x in history.json_file(p[0] / "queue-receipt.json")["outcomes"]]
+                for p in packets]
+    assert outcomes == [["evaluated", "duplicateSeal"], ["evaluationFailed", "duplicateSeal"],
+                        ["evaluated", "deferredBackpressure"], ["evaluated", "noEvaluationScheduled"]]
+    foreign = history.json_file(packets[2][0] / "captured-seals/01.json")["attempts"][0]
+    assert foreign["proposal"]["alias"] == "fixed" and "fixed |" in rows[4]["title"]
+    assert rows[1]["versionSha256"] is None and entries[0]["versionSha256"] in rows[1]["detail"]
+    reversed_view = value(cli(BROWSER, *command(packets[::-1]), env=env))["unresolvedSessions"]
+    assert reversed_view == [dict(e, receiptOrdinal=5 - r) for r in (4, 3, 2, 1) for e in entries if e["receiptOrdinal"] == r]
+    fourth = work / "damaged-fourth"
+    shutil.copytree(packets[-1][0], fourth)
+    ledger = fourth / "results/01/evaluation-ledger.json"
+    ledger.write_bytes(ledger.read_bytes() + b" ")
+    for flag in ([], ["--gtk"]):
+        fail(cli(BROWSER, *command([]), *flag, env=env), "at least one queue receipt")
+        bad = packets[:-1] + [(packets[-1][0], packets[-1][1], "0" * 64)]
+        fail(cli(BROWSER, *command(bad), *flag, env=env), "Queue receipt SHA-256 mismatch")
+        damaged = packets[:-1] + [(fourth, *packets[-1][1:])]
+        fail(cli(BROWSER, *command(damaged), *flag, env=env), "External ledger digest mismatch")
+        for key in ("fixed", entries[0]["receiptAttemptId"]):
+            fail(cli(BROWSER, *command(packets), "--attempt-id", key, *flag, env=env), "full attempt ID")
+
+    def gtk(selected, expected):
+        review_callbacks([sys.executable, BROWSER, *command(selected), "--gtk"], expected, env,
+                         [journal, *(p[0] for p in selected)])
+
+    only_failure = packets[1:2]
+    empty = value(cli(BROWSER, *command(only_failure), env=env))
+    assert empty["unresolvedSessions"] == []
+    # Ambiguous exact ownership cannot be produced by a valid sealed journal. Exercise the defensive
+    # projection with two owner rows, and an unrelated version bearing the foreign receipt attempt ID.
+    sys.path.insert(0, str(ROOT / "ops"))
+    from paper_strategy_browser import add_queue_history
+    uncertain = value(cli(BROWSER, *args, env=env))["attempts"]
+    uncertain[1]["versionSha256"] = entries[0]["versionSha256"]
+    uncertain[7]["attemptId"] = entries[-1]["receiptAttemptId"]
+    pending = []
+    add_queue_history(uncertain, packets, pending)
+    assert [e["ownerStatus"] for e in pending] == ["ambiguous", "unique", "unmatched", "unmatched"]
+    assert [e["journalAttemptId"] for e in pending] == [None, rows[4]["attemptId"], None, None]
+    defensive = dict(plan, attempts=uncertain, unresolvedSessions=pending)
+    captured = work / "defensive.json"
+    captured.write_text(json.dumps(defensive))
+    runner = ("import json,sys; sys.path.insert(0,sys.argv[1]); from paper_strategy_gtk import display; "
+              "sys.exit(display(json.load(open(sys.argv[2]))))")
+    if has_compiler:
+        gtk(packets, plan)
+        gtk(only_failure, empty)
+        review_callbacks([sys.executable, "-IB", "-c", runner, ROOT / "ops", captured], defensive, env, paths)
+        print("PASS: populated, empty and ambiguous GTK views, Detail selection and reopen after moving inputs")
+    else:
+        print("SKIP: unresolved-session GTK ABI scenarios require a C compiler.")
+    assert history.inventory(paths) == before
+    print("PASS: four pinned receipts, four ordered unresolved occurrences, two unique current owners, "
+          "alias and ambiguity refusal, atomic rejection of damaged fourth receipt")
+
+
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]).resolve(strict=True).parent)
+    release = Path(sys.argv[1]).resolve(strict=True).parent
+    verify(release)
+    with TemporaryDirectory() as name:
+        verify_unresolved(release, Path(name))

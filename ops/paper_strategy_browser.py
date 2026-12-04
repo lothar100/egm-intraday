@@ -73,19 +73,45 @@ def result_lines(result):
     return text
 
 
-def add_queue_history(rows, runs):
+def unresolved_in_cohort(receipt_number, receipt_pin, cohort, cohort_number, ledger, owners):
+    for scored in ledger["attempts"]:
+        result = scored["result"]
+        if result is None:
+            continue
+        attempt = scored["attempt"]
+        version = attempt["versionSha256"]
+        current = owners.get(version, [])
+        owner_id = current[0] if len(current) == 1 else None
+        status = "ambiguous" if current else "unmatched"
+        if owner_id is not None:
+            status = "unique"
+        for position, session in enumerate(result["sessions"], 1):
+            if session["matchedNetMinusNoTrade"] is None:
+                yield dict(receiptOrdinal=receipt_number, receiptSha256=receipt_pin,
+                           cohortOrdinal=cohort_number, cohortId=cohort.identifier, sealSha256=cohort.pin,
+                           receiptAttemptOrdinal=attempt["ordinal"], receiptAttemptId=attempt["attemptId"],
+                           versionSha256=version, journalAttemptId=owner_id, ownerStatus=status,
+                           sessionOrdinal=position, split=session["split"], sessionId=session["sessionId"],
+                           remainingUnits=session["remainingUnits"])
+
+
+def add_queue_history(rows, runs, unresolved=None):
     require(len(runs) <= 4, "Supply at most four queue receipts")
     pins = [pin for _, _, pin in runs]
     require(len(set(pins)) == len(pins), "Repeated queue receipt SHA-256")
-    versions = {row["versionSha256"] for row in rows if row["versionSha256"] is not None}
+    owners = {}
     for row in rows:
+        if row["versionSha256"] is not None:
+            owners.setdefault(row["versionSha256"], []).append(row["attemptId"])
         row["queueHistory"] = []
     for index, (directory, input_pin, pin) in enumerate(runs, 1):
         receipt, cohorts, ledgers = capture_verified_run(Path(directory), input_pin, pin)
-        matches = {version: [] for version in versions}
+        matches = {version: [] for version in owners}
         for cohort, planned, outcome in zip(cohorts, receipt["plan"]["cohorts"], receipt["outcomes"], strict=True):
             ordinal = planned["ordinal"]
             ledger = ledgers.get(ordinal)
+            if unresolved is not None and ledger is not None:
+                unresolved.extend(unresolved_in_cohort(index, pin, cohort, ordinal, ledger, owners))
             for attempt in cohort.seal["attempts"]:
                 version = attempt["versionSha256"]
                 if version not in matches:
@@ -146,7 +172,8 @@ def history_detail(history):
     return "\n".join(lines)
 
 
-def browser_plan(journal, seal, head, selected, runs=()):
+def browser_plan(journal, seal, head, selected, runs=(), review_unresolved=False):
+    require(not review_unresolved or runs, "Reviewing unresolved sessions requires at least one queue receipt")
     verified = read_current_for_browser(journal, seal, head)
     rows = [{
         "attemptId": e["attempt"]["attemptId"], "title": row_title(e),
@@ -155,9 +182,7 @@ def browser_plan(journal, seal, head, selected, runs=()):
     } for e in verified["attempts"]]
     key = rows[0]["attemptId"] if selected is None else selected
     require(any(r["attemptId"] == key for r in rows), "Expected a full attempt ID in the verified cohort")
-    if runs:
-        add_queue_history(rows, runs)
-    return {
+    plan = {
         "schemaVersion": 1, "kind": "syntheticPaperStrategyBrowser", "syntheticOnly": True,
         "active": False, "promotionAllowed": False, "tradingControlsAvailable": False,
         "sealSha256": verified["sealSha256"], "headSha256": verified["headSha256"],
@@ -165,6 +190,11 @@ def browser_plan(journal, seal, head, selected, runs=()):
         "scorerReportSha256": verified["scorerReportSha256"],
         "selectedAttemptId": key, "scope": SCOPE, "attempts": rows,
     }
+    if review_unresolved:
+        plan["unresolvedSessions"] = []
+    if runs:
+        add_queue_history(rows, runs, plan.get("unresolvedSessions"))
+    return plan
 
 
 def main():
@@ -175,10 +205,12 @@ def main():
     cli.add_argument("--attempt-id", help="Select a full attempt ID from this exact cohort; default is the first row.")
     cli.add_argument("--queue-run", action="append", nargs=3, metavar=("DIR", "MANIFEST_SHA256", "RECEIPT_SHA256"),
                      help="Add a pinned historical queue receipt to Detail, up to four in supplied order.")
+    cli.add_argument("--unresolved-sessions", action="store_true",
+                     help="Review unresolved scored sessions from the supplied queue receipts in physical order.")
     cli.add_argument("--gtk", action="store_true", help="Open native windows in a local Linux Wayland session.")
     a = cli.parse_args()
     try:
-        plan = browser_plan(a.journal, a.seal_sha256, a.current_head_sha256, a.attempt_id, a.queue_run)
+        plan = browser_plan(a.journal, a.seal_sha256, a.current_head_sha256, a.attempt_id, a.queue_run, a.unresolved_sessions)
     except (OSError, ValueError, TypeError, KeyError, IndexError, RecursionError) as error:
         print(f"Paper strategy browser could not open the journal: {error}", file=sys.stderr)
         return 1

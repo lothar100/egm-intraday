@@ -59,6 +59,21 @@ class Gtk:
             setattr(self, name, fun)
 
 
+def session_evidence(entry):
+    owner = entry["journalAttemptId"]
+    if owner is None:
+        owner = ("Multiple exact-version attempts" if entry["ownerStatus"] == "ambiguous"
+                 else "No exact-version attempt")
+    return "\n".join([
+        f'Unresolved · {entry["split"]} / {entry["sessionId"]} · {entry["remainingUnits"]} units remaining',
+        f'Receipt {entry["receiptOrdinal"]} · SHA-256 {entry["receiptSha256"]}',
+        f'Cohort {entry["cohortOrdinal"]} ({entry["cohortId"]}) · seal SHA-256 {entry["sealSha256"]}',
+        f'Receipt attempt {entry["receiptAttemptOrdinal"]} · ID {entry["receiptAttemptId"]}',
+        f'Current journal attempt ID: {owner}',
+        f'Version SHA-256: {entry["versionSha256"]} · session record {entry["sessionOrdinal"]}',
+    ])
+
+
 class Browser:
     def __init__(self, gtk, plan):
         self.g = gtk
@@ -68,11 +83,15 @@ class Browser:
         # Keep C trampolines alive throughout gtk_main. Reopened Details share one destroy callback.
         self.callbacks = []
         self.detail_closed = self.g.callback(self.close_detail)
+        self.review = None
+        self.review_callbacks = []
+        self.review_closed = self.g.callback(self.close_review)
         self.selected = plan["selectedAttemptId"]
 
-    def bind(self, widget, signal, action):
+    def bind(self, widget, signal, action, callbacks=None):
         fn = self.g.callback(lambda *_: action())
-        self.callbacks.append(fn)
+        keep = self.callbacks if callbacks is None else callbacks
+        keep.append(fn)
         self.g.g_signal_connect_data(widget, signal, fn, None, None, 0)
 
     def window(self, title, width, height):
@@ -82,7 +101,7 @@ class Browser:
         self.g.gtk_container_set_border_width(w, 10)
         return w
 
-    def select(self, key):
+    def select(self, key, occurrence=None):
         self.selected = key
         row = self.rows[key]
         self.g.gtk_label_set_text(self.selection, f'Selected: {row["title"]}'.encode())
@@ -98,7 +117,10 @@ class Browser:
             self.g.gtk_container_add(self.detail, scroller)
             self.buffer = self.g.gtk_text_view_get_buffer(view)
             self.g.g_signal_connect_data(self.detail, b"destroy", self.detail_closed, None, None, 0)
-        self.g.gtk_text_buffer_set_text(self.buffer, row["detail"].encode(), -1)
+        body = row["detail"]
+        if occurrence is not None:
+            body = session_evidence(occurrence) + "\n\n" + body
+        self.g.gtk_text_buffer_set_text(self.buffer, body.encode(), -1)
         if new:
             self.g.gtk_widget_show_all(self.detail)
         else:
@@ -107,7 +129,39 @@ class Browser:
     def close_detail(self, *_unused):
         self.detail = self.buffer = None
 
+    def close_review(self, *_unused):
+        self.review = None
+        self.review_callbacks.clear()
+
+    def open_review(self):
+        if self.review is not None:
+            self.g.gtk_window_present(self.review)
+            return
+        self.review = self.window(b"EGM | Unresolved Sessions | OFFLINE", 720, 520)
+        scroller = self.g.gtk_scrolled_window_new(None, None)
+        items = self.g.gtk_box_new(1, 8)
+        self.g.gtk_container_add(scroller, items)
+        self.g.gtk_container_add(self.review, scroller)
+        entries = self.plan["unresolvedSessions"]
+        if not entries:
+            label = self.g.gtk_label_new(b"No unresolved scored sessions in the supplied receipts.")
+            self.g.gtk_box_pack_start(items, label, 0, 0, 0)
+        for entry in entries:
+            label = self.g.gtk_label_new(session_evidence(entry).encode())
+            self.g.gtk_label_set_line_wrap(label, 1)
+            self.g.gtk_label_set_selectable(label, 1)
+            self.g.gtk_box_pack_start(items, label, 0, 0, 0)
+            if entry["journalAttemptId"] is not None:
+                button = self.g.gtk_button_new_with_label(b"Open owning Strategy Detail")
+                self.g.gtk_box_pack_start(items, button, 0, 0, 0)
+                self.bind(button, b"clicked", lambda e=entry: self.select(e["journalAttemptId"], e),
+                          self.review_callbacks)
+        self.g.g_signal_connect_data(self.review, b"destroy", self.review_closed, None, None, 0)
+        self.g.gtk_widget_show_all(self.review)
+
     def close_paper(self):
+        if self.review is not None:
+            self.g.gtk_widget_destroy(self.review)
         if self.detail is not None:
             self.g.gtk_widget_destroy(self.detail)
         self.g.gtk_main_quit()
@@ -131,6 +185,10 @@ class Browser:
             button = self.g.gtk_button_new_with_label(row["title"].encode())
             self.g.gtk_box_pack_start(items, button, 0, 0, 0)
             self.bind(button, b"clicked", lambda k=key: self.select(k))
+        if "unresolvedSessions" in self.plan:
+            review = self.g.gtk_button_new_with_label(b"Review unresolved sessions")
+            self.g.gtk_box_pack_start(box, review, 0, 0, 0)
+            self.bind(review, b"clicked", self.open_review)
         self.bind(self.paper, b"destroy", self.close_paper)
         self.g.gtk_widget_show_all(self.paper)
         self.select(self.selected)
