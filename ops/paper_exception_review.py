@@ -421,12 +421,77 @@ def text_view(model):
     return "\n".join(lines)
 
 
+def compare_arms(gate, selected_name, gate_pin, quote_pin):
+    arms = {arm["name"]: arm for arm in gate["arms"]}
+    selected, reference = arms[selected_name], arms["match-early"]
+
+    def context(arm):
+        return dict(name=arm["name"], observations=arm["comparisons"],
+                    terminalNative=transition(arm["terminal"]), nativeApplyRows=arm["nativeActions"],
+                    recordedFillRows=arm["nativeFills"])
+
+    def outcome(row):
+        return {k: row[k] for k in ("disposition", "reason", "nativeOrdinal", "unitCap", "fill")}
+
+    slots = []
+    keys = ("sealedOrdinal", "id", "orderId", "type", "physicalLine")
+    for left, right, planned in zip(selected["actions"], reference["actions"], ACTIONS, strict=True):
+        require(all(left[k] == right[k] for k in keys))
+        slots.append(dict(**{k: left[k] for k in keys}, plannedSide=planned[4], plannedUnits=planned[5],
+                          selected=outcome(left), reference=outcome(right),
+                          dispositionDiffers=left["disposition"] != right["disposition"],
+                          fillDiffers=left["fill"] != right["fill"]))
+    return dict(schemaVersion=1, kind="paperExceptionArmComparison", historicalOnly=True, readOnly=True,
+                binding="sameDeclaredQuoteTapeAndMarketScopeOnly", orderRunIdentityVerified=False,
+                gateReportSha256=gate_pin, quoteReceiptSha256=quote_pin, quoteTapeSha256=gate["quoteSha256"],
+                selected=context(selected), reference=context(reference), slots=slots)
+
+
+def comparison_text(view):
+    selected, reference = view["selected"], view["reference"]
+    slots = view["slots"]
+    different = [s["id"] for s in slots if s["dispositionDiffers"] or s["fillDiffers"]]
+    lines = [f"Historical paper exceptions | {selected['name']} compared with {reference['name']}",
+             f"Dispatch or fill differed at {len(different)} of {len(slots)} sealed slots: {', '.join(different)}.",
+             "The recorded arms share a quote tape and market scope. A common order run or event-time match is unverified."]
+
+    def describe(row):
+        apply = row["nativeOrdinal"]
+        where = "no native Apply" if apply is None else f"Apply {apply}"
+        status = {"notDispatched": "not dispatched"}.get(row["disposition"], row["disposition"])
+        reason = f" ({row['reason']})" if row["reason"] else ""
+        fill = row["fill"]
+        result = f"{fill['side']} fill {fill['units']} at {price(fill['price'])}" if fill else "no fill"
+        return f"{status}{reason}, {where}, {result}"
+
+    lines.extend(["", f"Sealed slot | {selected['name']} | {reference['name']}"])
+    for slot in slots:
+        planned = f" (planned {slot['plannedSide']} {slot['plannedUnits']})" if slot["plannedSide"] else ""
+        lines.append(f"{slot['sealedOrdinal']:>2}. L{slot['physicalLine']} {slot['id']} / {slot['orderId']} "
+                     f"{slot['type']}{planned} | {describe(slot['selected'])} | {describe(slot['reference'])}")
+    for arm in (selected, reference):
+        lines.extend(["", f"{arm['name']} | {arm['nativeApplyRows']} native Apply rows, "
+                          f"{arm['recordedFillRows']} recorded fills"])
+        for obs in arm["observations"]:
+            placement = "after F1, before L4" if obs["placement"] == "afterActionsBeforeNextPhysicalQuote" else "before C4"
+            account = obs["accountCurrent"]
+            recorded = "account observation unavailable"
+            if account is not None:
+                orders = ", ".join(f"{w['id']} {w['side']}, {w['leaves']} leaves" for w in account["workingOrders"])
+                recorded = f"account held {account['heldUnits']}, {orders or 'no working order'}"
+            lines.append(f"L{obs['lastPhysicalQuoteLine']} {placement} (fixture tick {obs['cutTick']}) | "
+                         f"{obs['comparison']} | {recorded} | entry control {obs['nativeAfter']['entryControl']}")
+        lines.append(f"Historical native terminal | {summary(arm['terminalNative'])}")
+    lines.append("The last recorded account comparison preceded C4. Current account state is unavailable.")
+    return "\n".join(lines)
+
+
 USAGE = """Usage: paper_exception_review.py --gate FILE --gate-sha256 PIN
-       --quotes FILE --quote-sha256 PIN --arm ARM [--action ID | --line N] [--json]
+       --quotes FILE --quote-sha256 PIN --arm ARM [--action ID | --line N | --compare-match-early] [--json]
 
 ARM: match-early, other-id-early, other-side-early, other-leaves-early,
      other-held-early, unknown-early.
-With no selector, print the historical exception inbox.
+With no selector, print the historical exception inbox. Compare any other arm with match-early.
 This reader needs exactly two independently pinned local captures. It does not run an engine.
 """
 ARGUMENT_ISSUE = "Invalid paper exception review arguments. Use --help."
@@ -436,7 +501,7 @@ def parsed(args):
     # Deliberately static: no terminal size, locale, command discovery,
     # response file or path expansion while interpreting these flags.
     required = {"--gate","--gate-sha256","--quotes","--quote-sha256","--arm"}
-    options = required | {"--action","--line","--json"}
+    options = required | {"--action","--line","--compare-match-early","--json"}
     values = {}
     if len(args) > 13:
         raise ValueError(ARGUMENT_ISSUE)
@@ -446,7 +511,7 @@ def parsed(args):
         pos += 1
         if key not in options or key in values:
             raise ValueError(ARGUMENT_ISSUE)
-        if key == "--json":
+        if key in ("--json","--compare-match-early"):
             values[key] = True
         else:
             if pos >= len(args) or not args[pos] or args[pos].startswith("--"):
@@ -455,6 +520,7 @@ def parsed(args):
             pos += 1
     action, line = values.get("--action"), values.get("--line")
     if (not required <= values.keys() or values["--arm"] not in ARMS or
+            "--compare-match-early" in values and (action or line or values["--arm"] == "match-early") or
             action is not None and (line is not None or action not in {row[1] for row in ACTIONS}) or
             line is not None and line not in {str(n) for n in range(1,len(QUOTES)+1)}):
         raise ValueError(ARGUMENT_ISSUE)
@@ -475,9 +541,14 @@ def main():
         before = capture(Path(args["--gate"]),gp,LIMITS[0])
         market = capture(Path(args["--quotes"]),qp,LIMITS[1])
         gate,quotes = validated(decode(before),decode(market))
-        line = args.get("--line")
-        view = reviewed(gate,quotes,args["--arm"],gp,qp,args.get("--action"),int(line) if line else None)
-        output = json.dumps(view,ensure_ascii=True,separators=(",",":"),default=price) if "--json" in args else text_view(view)
+        if "--compare-match-early" in args:
+            view = compare_arms(gate,args["--arm"],gp,qp)
+            render = comparison_text
+        else:
+            line = args.get("--line")
+            view = reviewed(gate,quotes,args["--arm"],gp,qp,args.get("--action"),int(line) if line else None)
+            render = text_view
+        output = json.dumps(view,ensure_ascii=True,separators=(",",":"),default=price) if "--json" in args else render(view)
         print(output)
         return 0
     except (OSError,ValueError,KeyError,TypeError,AttributeError,IndexError,RecursionError,OverflowError):

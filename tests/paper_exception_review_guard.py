@@ -31,6 +31,55 @@ def inventory(path):
                                   sha(p.read_bytes()) if p.is_file() else None) for p in path.rglob("*")}
 
 
+def comparison_checks(invoke, raw_gate, scenario):
+    arms = json.loads(raw_gate, parse_float=str)["arms"]
+    legacy = hashlib.sha256()
+    comparisons = hashlib.sha256()
+    selectors = [[]] + [["--action", row["id"]] for row in scenario] + [["--line", str(n)] for n in range(1, 24)]
+    for arm in arms:
+        name = arm["name"]
+        for selector in selectors:
+            for form in ([], ["--json"]):
+                legacy.update(hashlib.sha256(invoke(name, *selector, *form)).digest())
+        if name == "match-early":
+            continue
+        text = invoke(name, "--compare-match-early")
+        raw = invoke(name, "--compare-match-early", "--json")
+        for data in (text, raw):
+            comparisons.update(hashlib.sha256(data).digest())
+        view = json.loads(raw)
+        assert view["historicalOnly"] and view["readOnly"] and not view["orderRunIdentityVerified"]
+        assert (view["gateReportSha256"], view["quoteReceiptSha256"]) == (GATE, QUOTE)
+        assert view["binding"] == "sameDeclaredQuoteTapeAndMarketScopeOnly"
+        slots = view["slots"]
+        assert [s["id"] for s in slots if s["dispositionDiffers"]] == ["C4", "C7", "A7"]
+        assert not any(s["fillDiffers"] for s in slots)
+        for role, captured in (("selected", arm), ("reference", arms[0])):
+            ctx = view[role]
+            assert ctx["name"] == captured["name"] and ctx["observations"] == captured["comparisons"]
+            early, late = ctx["observations"]
+            assert (early["lastPhysicalQuoteLine"], early["placement"]) == (3, "afterActionsBeforeNextPhysicalQuote")
+            assert (late["lastPhysicalQuoteLine"], late["placement"]) == (13, "beforeActionsAtQuote")
+            mode = "open" if role == "reference" else "paused"
+            assert late["comparison"] == "matched" and late["nativeAfter"]["entryControl"] == mode
+            assert ctx["terminalNative"] == dict(captured["terminal"], reservedBuyUnits=0)
+            assert ctx["nativeApplyRows"] == (11 if role == "reference" else 8) and ctx["recordedFillRows"] == 3
+            for i, (s, planned, actual) in enumerate(zip(slots, scenario, captured["actions"], strict=True), 1):
+                assert (s["sealedOrdinal"], s["id"], s["orderId"], s["type"], s["physicalLine"]) == (
+                    i, planned["id"], planned["orderId"], planned["type"], planned["line"])
+                assert (s["plannedUnits"], s["plannedSide"]) == (planned.get("units"), planned.get("side"))
+                assert s[role] == {k: actual[k] for k in ("disposition", "reason", "nativeOrdinal", "unitCap", "fill")}
+            assert [s["id"] for s in slots if s[role]["fill"] is not None] == ["F1", "F2", "F4"]
+        assert b"Dispatch or fill differed at 3 of 11 sealed slots: C4, C7, A7." in text
+        assert b"C4 / Z submit (planned buy 1) | not dispatched (fixtureEntryFrozen), no native Apply, no fill | accepted, Apply 7, no fill" in text
+        assert b"C5 / S submit (planned sell 3) | accepted, Apply 7, no fill | accepted, Apply 10, no fill" in text
+        assert b"F4 / S fill | accepted, Apply 8, sell fill 3 at 100.09 | accepted, Apply 11, sell fill 3 at 100.09" in text
+    # Each digest covers the ordered binary SHA-256 values of whole CLI outputs, including the final LF.
+    # Legacy reference: published c26d7d420d8e62a3acf46138b4e6741b9ed880a5, every arm, selector and format.
+    assert legacy.hexdigest() == "7079da9a144aa2531f0108f99cbdc5a473991324dd78e58ff3b282a5cabb21ea"
+    assert comparisons.hexdigest() == "088bc919a8d66f1631fb64bc3e3ff3337e936faf7eec57bd0660e05fe36df3c0"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("gate",type=Path)
@@ -123,6 +172,8 @@ def main():
             assert b"reason for absence is not recorded" in text and b"high-water 12" in text
         late_positions = invoke(arm,"--line","19")
         assert b"drawable Bid 100.1 / Ask 100.12" in late_positions and b"No captured action or account comparison" in late_positions
+    comparison_checks(invoke,raw_g,scenario)
+    print("PASS five paired arms, 55 sealed slot comparisons, ten complete new outputs and 420 parent outputs",flush=True)
     (out/"C4-example.txt").write_bytes(invoke("unknown-early","--action","C4"))
     (out/"line-4-example.txt").write_bytes(invoke("other-id-early","--line","4"))
     print("PASS six actual captured arms, exact account/quote/action placements, expected operator drill-down and no fabricated prices or final account",flush=True)
@@ -166,6 +217,7 @@ sys.addaudithook(audit)
 assert mod.main()==0 and sorted(count)==sorted(allowed)
 ''')
     invoke("other-held-early","--line","3",entry=spy,flags=("-EB",))
+    invoke("unknown-early","--compare-match-early",entry=spy,flags=("-EB",))
     assert inventory(isolated)==sources
     print("PASS direct unflagged fresh-tree inventory and two explicit capture guard, empty PATH, no child/TTY/network",flush=True)
 
@@ -180,6 +232,17 @@ assert mod.main()==0 and sorted(count)==sorted(allowed)
         g.write_bytes(raw_g if gbytes is None else gbytes)
         q.write_bytes(raw_q if qbytes is None else qbytes)
         invoke("match-early","--action","C4",gfile=g,qfile=q,gpin=sha(g.read_bytes()),qpin=sha(q.read_bytes()),code=2)
+
+        invoke("other-side-early","--compare-match-early","--json",gfile=g,qfile=q,
+               gpin=sha(g.read_bytes()),qpin=sha(q.read_bytes()),code=2)
+
+    for n in range(23):
+        damaged(f"quote-line-{n+1}", change_quote=lambda q: q["rows"][n].update(sequence=999))
+    for extra in (("--action","C4"), ("--line","13"), ("--compare-match-early",)):
+        invoke("unknown-early","--compare-match-early",*extra,code=2,invalid=True)
+    invoke("match-early","--compare-match-early",code=2,invalid=True)
+    invoke("unknown-early","--compare-match-early",gpin="0"*64,code=2)
+    invoke("unknown-early","--compare-match-early",qpin="0"*64,code=2)
 
     def moved_fill(g):
         for arm in g["arms"]:

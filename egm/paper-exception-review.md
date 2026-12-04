@@ -79,3 +79,11 @@ checks that direct invocation does not write or spawn, and rejects
 re-pinned contradictions including a price edited consistently in both
 inputs. This is an opt-in historical read-only feature. It does not
 change existing evidence producers, the ordered suite, or an app package.
+
+## Compare two recorded arms
+
+Use the same two pinned files and add `--arm unknown-early --compare-match-early` in place of the arm and action selectors above. The left column shows the selected arm and the right column shows `match-early`. Each row identifies one sealed scenario action. Add `--json` for the two recorded outcomes, observation placements and terminal native states. Any of the five alternate arms can be selected.
+
+Three slots differ for `unknown-early`. In `match-early`, C4 submitted the planned one-unit buy, C7 requested cancellation, and A7 confirmed it. In `unknown-early`, C4 never reached native Apply and the two cancellation steps were never dispatched. Neither arm recorded a fill for C4. Both recorded fills F1, F2 and F4. The later sell submission C5 and fill F4 have different native Apply ordinals because three earlier slots were skipped.
+
+Read the two observation sections separately. The selected arm lacks an early account observation. Its late comparison matched before C4 while its entry control remained paused. The terminal rows describe the simulator at completion. Neither arm supplies a later account observation.
