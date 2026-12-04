@@ -253,7 +253,8 @@ def run(raw, plan, cohorts, release, executable, dest):
                 completion=terminal(plan, verdicts)["completion"])
 
 
-def verify(dest, input_pin, receipt_pin):
+def capture_verified_run(dest, input_pin, receipt_pin):
+    """Return the verified receipt, physical cohorts and reconstructed ledgers from one capture."""
     require(batch.hexpin(receipt_pin), "Record an independent receipt pin")
     with directory(dest) as fd:
         require_members(fd, {MANIFEST, SOURCE, RESULTS, RECEIPT})
@@ -265,7 +266,7 @@ def verify(dest, input_pin, receipt_pin):
         saved = strict_json(record)
         outcomes = saved["outcomes"]
         require(type(outcomes) is list and len(outcomes) == len(cohorts), "Incomplete outcomes")
-        expected, verified = [], set()
+        expected, ledgers = [], {}
         for i, (slot, row, co) in enumerate(zip(outcomes, plan["cohorts"], cohorts, strict=True), 1):
             batch.keys(slot, "ordinal status ledgerSha256 reason")
             if row["wave"] is None:
@@ -279,13 +280,18 @@ def verify(dest, input_pin, receipt_pin):
                 bounded_ledger = read_at(fd, f"{base}/{batch.LEDGER}", batch.LEDGER_LIMIT)
                 report = read_at(fd, f"{base}/{batch.REPORT}", batch.REPORT_PINS[co.seal["context"]["case"]][0])
                 require(read_at(fd, f"{base}/{batch.SEAL}", batch.SEAL_LIMIT) == co.raw, "Cohort output seal differs")
-                batch.verify_captured(co.raw, bounded_ledger, report, slot["ledgerSha256"], co.pin)
-                verified.add(key(i))
+                _, ledgers[i] = batch.verify_captured(co.raw, bounded_ledger, report, slot["ledgerSha256"], co.pin)
                 expected.append(outcome("evaluated", slot["ledgerSha256"]))
-        require_members_at(fd, RESULTS, verified)
-        require(record == batch.wire(terminal(plan, expected)), "Receipt does not match verified plan and outcomes")
+        require_members_at(fd, RESULTS, {key(i) for i in ledgers})
+        receipt = terminal(plan, expected)
+        require(record == batch.wire(receipt), "Receipt does not match verified plan and outcomes")
+    return receipt, cohorts, ledgers
+
+
+def verify(dest, input_pin, receipt_pin):
+    receipt, _, ledgers = capture_verified_run(dest, input_pin, receipt_pin)
     return dict(kind="syntheticPaperEvaluationVerified", receiptSha256=receipt_pin,
-                completion=terminal(plan, expected)["completion"], verifiedCohortLedgers=len(verified))
+                completion=receipt["completion"], verifiedCohortLedgers=len(ledgers))
 
 
 def main():

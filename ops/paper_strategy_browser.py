@@ -5,6 +5,7 @@ import sys
 
 # Opening the browser must not emit a new bytecode cache beside the trusted source.
 sys.dont_write_bytecode = True
+from paper_evaluation_queue import capture_verified_run
 from strategy_lifecycle import read_current_for_browser
 from strategy_batch import wire
 from dot_restart_rehearsal import require
@@ -47,9 +48,14 @@ def detail(entry):
         text.append("No evaluation result for this attempt.")
         return "\n".join(text)
 
-    text += ["Synthetic matched net difference vs. no trade, after the fixture's costs.",
+    text.extend(result_lines(entry["result"]))
+    return "\n".join(text)
+
+
+def result_lines(result):
+    text = ["Synthetic matched net difference vs. no trade, after the fixture's costs.",
              "Eval is descriptive, not a blinded holdout. Resolved counts are matched observations, not wins.", ""]
-    for split in entry["result"]["splits"]:
+    for split in result["splits"]:
         unresolved = ", ".join(split["unresolvedSessionIds"]) or "None"
         text += [
             f'{split["split"]}: {split["bothResolved"]} of {split["sessions"]} matched sessions resolved',
@@ -58,16 +64,89 @@ def detail(entry):
             f'Unresolved sessions: {unresolved}', "",
         ]
     text.append("Session details:")
-    for session in entry["result"]["sessions"]:
+    for session in result["sessions"]:
         exposure = session["remainingUnits"]
         net = optional(session["matchedNetMinusNoTrade"])
         status = "unresolved" if session["matchedNetMinusNoTrade"] is None else "resolved"
         text.append(f'{session["split"]} / {session["sessionId"]}: {session["selectedArm"]} | '
                     f'{status} | difference {net} | {exposure} units remaining')
-    return "\n".join(text)
+    return text
 
 
-def browser_plan(journal, seal, head, selected):
+def add_queue_history(rows, runs):
+    require(len(runs) <= 4, "Supply at most four queue receipts")
+    pins = [pin for _, _, pin in runs]
+    require(len(set(pins)) == len(pins), "Repeated queue receipt SHA-256")
+    versions = {row["versionSha256"] for row in rows if row["versionSha256"] is not None}
+    for row in rows:
+        row["queueHistory"] = []
+    for index, (directory, input_pin, pin) in enumerate(runs, 1):
+        receipt, cohorts, ledgers = capture_verified_run(Path(directory), input_pin, pin)
+        matches = {version: [] for version in versions}
+        for cohort, planned, outcome in zip(cohorts, receipt["plan"]["cohorts"], receipt["outcomes"], strict=True):
+            ordinal = planned["ordinal"]
+            ledger = ledgers.get(ordinal)
+            for attempt in cohort.seal["attempts"]:
+                version = attempt["versionSha256"]
+                if version not in matches:
+                    continue
+                attempt_number = attempt["ordinal"]
+                scored = ledger["attempts"][attempt_number - 1] if ledger else None
+                matches[version].append(dict(
+                    cohortOrdinal=ordinal, cohortId=cohort.identifier, sealSha256=cohort.pin,
+                    cohortAdmission=planned["admission"], cohortOutcome=outcome["status"],
+                    recordedFailureReason=outcome["reason"], attemptOrdinal=attempt_number,
+                    attemptId=attempt["attemptId"], disposition=attempt["proposal"]["disposition"],
+                    cohortLedgerSha256=outcome["ledgerSha256"],
+                    cohortScorerReportSha256=ledger["selectorReportSha256"] if ledger else None,
+                    evaluationId=scored["evaluationId"] if scored else None,
+                    result=scored["result"] if scored else None))
+        for row in rows:
+            version = row["versionSha256"]
+            occurrences = matches.get(version, [])
+            row["queueHistory"].append(dict(
+                suppliedOrdinal=index, inputSha256=input_pin, receiptSha256=pin, completion=receipt["completion"],
+                matchStatus="noVersion" if version is None else ("matched" if occurrences else "noMatch"),
+                occurrences=occurrences))
+    for row in rows:
+        row["detail"] += "\n\n" + history_detail(row["queueHistory"])
+
+
+QUEUE_LABEL = {
+    "completed": "completed", "completedWithFailures": "completed with reported failures",
+    "admitted": "admitted", "evaluated": "evaluated", "evaluationFailed": "evaluation failure reported",
+    "duplicateSeal": "duplicate cohort seal", "noEvaluationScheduled": "no evaluation scheduled",
+    "exceedsVersionCapacity": "exceeded version capacity", "overlappingAdmittedVersion": "overlapping admitted version",
+    "deferredBackpressure": "deferred by queue capacity",
+}
+
+
+def history_detail(history):
+    lines = ["Historical evaluation receipts (in supplied order)"]
+    for run in history:
+        lines.extend(["", f'Receipt {run["suppliedOrdinal"]} · {run["receiptSha256"]}',
+                      f'Manifest SHA-256: {run["inputSha256"]}', f'Queue completion: {QUEUE_LABEL[run["completion"]]}'])
+        if run["matchStatus"] == "noVersion":
+            lines.append("This journal attempt has no admitted version.")
+        elif run["matchStatus"] == "noMatch":
+            lines.append("No occurrence of this version in this receipt.")
+        for hit in run["occurrences"]:
+            lines.extend([f'Cohort {hit["cohortOrdinal"]} ({hit["cohortId"]}), attempt {hit["attemptOrdinal"]}',
+                          f'Seal SHA-256: {hit["sealSha256"]}', f'Attempt ID: {hit["attemptId"]}',
+                          f'Cohort admission: {QUEUE_LABEL[hit["cohortAdmission"]]} | Outcome: {QUEUE_LABEL[hit["cohortOutcome"]]}',
+                          f'Sealed disposition: {hit["disposition"]}'])
+            if hit["recordedFailureReason"]:
+                lines.append(f'Failure reported by this queue receipt: {hit["recordedFailureReason"]}.')
+            if hit["result"] is None:
+                lines.append("No evaluation result for this occurrence.")
+            else:
+                lines.extend([f'Evaluation ID: {hit["evaluationId"]}', f'Ledger SHA-256: {hit["cohortLedgerSha256"]}',
+                              f'Scorer report SHA-256: {hit["cohortScorerReportSha256"]}'])
+                lines.extend(result_lines(hit["result"]))
+    return "\n".join(lines)
+
+
+def browser_plan(journal, seal, head, selected, runs=()):
     verified = read_current_for_browser(journal, seal, head)
     rows = [{
         "attemptId": e["attempt"]["attemptId"], "title": row_title(e),
@@ -76,6 +155,8 @@ def browser_plan(journal, seal, head, selected):
     } for e in verified["attempts"]]
     key = rows[0]["attemptId"] if selected is None else selected
     require(any(r["attemptId"] == key for r in rows), "Expected a full attempt ID in the verified cohort")
+    if runs:
+        add_queue_history(rows, runs)
     return {
         "schemaVersion": 1, "kind": "syntheticPaperStrategyBrowser", "syntheticOnly": True,
         "active": False, "promotionAllowed": False, "tradingControlsAvailable": False,
@@ -92,10 +173,12 @@ def main():
     cli.add_argument("--seal-sha256", required=True)
     cli.add_argument("--current-head-sha256", required=True)
     cli.add_argument("--attempt-id", help="Select a full attempt ID from this exact cohort; default is the first row.")
+    cli.add_argument("--queue-run", action="append", nargs=3, metavar=("DIR", "MANIFEST_SHA256", "RECEIPT_SHA256"),
+                     help="Add a pinned historical queue receipt to Detail, up to four in supplied order.")
     cli.add_argument("--gtk", action="store_true", help="Open native windows in a local Linux Wayland session.")
     a = cli.parse_args()
     try:
-        plan = browser_plan(a.journal, a.seal_sha256, a.current_head_sha256, a.attempt_id)
+        plan = browser_plan(a.journal, a.seal_sha256, a.current_head_sha256, a.attempt_id, a.queue_run)
     except (OSError, ValueError, TypeError, KeyError, IndexError, RecursionError) as error:
         print(f"Paper strategy browser could not open the journal: {error}", file=sys.stderr)
         return 1
