@@ -1,15 +1,17 @@
 """Browse one verified synthetic paper strategy history. No engine, network or trading controls."""
 import argparse
 from decimal import Decimal
+import os
 from pathlib import Path
+import secrets
 import sys
 
 # Opening the browser must not emit a new bytecode cache beside the trusted source.
 sys.dont_write_bytecode = True
-from paper_evaluation_queue import capture_verified_run
+from paper_evaluation_queue import PART, capture_verified_run, directory, read_at
 from strategy_lifecycle import read_current_for_browser
-from strategy_batch import ROUTER, hexpin, identity, money, wire
-from dot_restart_rehearsal import require
+from strategy_batch import ROUTER, hexpin, identity, keys, money, wire
+from dot_restart_rehearsal import require, sha, strict_json
 
 SCOPE = "Historical synthetic paper strategy cohort only. Not active or live; no ranking, promotion or trading controls."
 LABEL = {
@@ -379,11 +381,105 @@ def browser_plan(journal, seal, head, selected, runs=(), review_unresolved=False
     return plan
 
 
+REVIEW_LIMIT = 8192
+
+
+def review_manifest(target, journal, seal, head, runs):
+    def sibling(path):
+        path = Path(path).absolute()
+        require(path.parent == target.parent.absolute(), "Saved inputs must be siblings of the review file")
+        return path.name
+
+    return {
+        "schemaVersion": 1, "kind": "syntheticPaperStrategyReview",
+        "journal": {"directory": sibling(journal), "sealSha256": seal, "headSha256": head},
+        "queueRuns": [{"directory": sibling(path), "manifestSha256": manifest, "receiptSha256": receipt}
+                      for path, manifest, receipt in runs],
+    }
+
+
+def review_inputs(parent, manifest):
+    keys(manifest, "schemaVersion kind journal queueRuns")
+    require(type(manifest["schemaVersion"]) is int and manifest["schemaVersion"] == 1
+            and manifest["kind"] == "syntheticPaperStrategyReview", "Unsupported saved review")
+    journal = manifest["journal"]
+    keys(journal, "directory sealSha256 headSha256")
+    require(hexpin(journal["sealSha256"]) and hexpin(journal["headSha256"]), "Invalid saved journal pins")
+    require(type(manifest["queueRuns"]) is list and len(manifest["queueRuns"]) <= 4,
+            "Expected at most four saved queue runs")
+    seen = set()
+
+    def source(name):
+        require(type(name) is str and PART.fullmatch(name), "Invalid saved sibling name")
+        path = parent / name
+        with directory(path) as fd:
+            st = os.fstat(fd)
+        inode = (st.st_dev, st.st_ino)
+        require(inode not in seen, "Saved sources must be distinct directories")
+        seen.add(inode)
+        return path
+
+    path = source(journal["directory"])
+    runs = []
+    for row in manifest["queueRuns"]:
+        keys(row, "directory manifestSha256 receiptSha256")
+        require(hexpin(row["manifestSha256"]) and hexpin(row["receiptSha256"]), "Invalid saved queue pins")
+        runs.append((source(row["directory"]), row["manifestSha256"], row["receiptSha256"]))
+    return path, journal["sealSha256"], journal["headSha256"], runs
+
+
+def publish_review(parent_fd, name, data):
+    # Hard-link the complete synced file with create-only semantics, even for racing saves.
+    temp = ".paper-review-" + secrets.token_hex(16)
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=parent_fd)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temp, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd, follow_symlinks=False)
+    finally:
+        os.unlink(temp, dir_fd=parent_fd)
+
+
+def save_review(target, journal, seal, head, runs):
+    require(PART.fullmatch(target.name), "Invalid review filename")
+    with directory(target.parent) as fd:
+        manifest = review_manifest(target, journal, seal, head, runs)
+        path, seal, head, runs = review_inputs(target.parent, manifest)
+        browser_plan(path, seal, head, None, runs)
+        data = wire(manifest)
+        publish_review(fd, target.name, data)
+    return sha(data)
+
+
+def open_review(target, pin):
+    require(PART.fullmatch(target.name), "Invalid review filename")
+    require(hexpin(pin), "Invalid review SHA-256")
+    with directory(target.parent) as fd:
+        raw = read_at(fd, target.name, REVIEW_LIMIT)
+    require(sha(raw) == pin, "Review SHA-256 mismatch")
+    return review_inputs(target.parent, strict_json(raw))
+
+
 def main():
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("journal", type=Path)
-    cli.add_argument("--seal-sha256", required=True)
-    cli.add_argument("--current-head-sha256", required=True)
+    cli = argparse.ArgumentParser(description=__doc__, epilog=(
+        "For example, add --save-review review.json to a verified direct invocation. Later, use "
+        "--open-review review.json --review-sha256 PIN. Keep the digest separately. The file records "
+        "input names and pins. Each source is checked on reopen, and the journal can advance after capture."
+    ))
+    modes = cli.add_mutually_exclusive_group()
+    modes.add_argument("--save-review", type=Path, metavar="FILE",
+                       help="Verify direct sibling inputs, create FILE once, and print its SHA-256 to retain separately.")
+    modes.add_argument("--open-review", type=Path, metavar="FILE",
+                       help="Reopen with --review-sha256 PIN and verify all sibling inputs again before display.")
+    cli.add_argument("--review-sha256", metavar="PIN", help="Independently retained SHA-256 of FILE for --open-review.")
+    cli.add_argument("journal", type=Path, nargs="?")
+    cli.add_argument("--seal-sha256")
+    # Preserve the previously unambiguous direct-mode abbreviation after adding --save-review.
+    cli.add_argument("--s", dest="seal_sha256", help=argparse.SUPPRESS)
+    cli.add_argument("--current-head-sha256")
     cli.add_argument("--attempt-id", help="Select a full attempt ID from this exact cohort; default is the first row.")
     cli.add_argument("--queue-run", action="append", nargs=3, metavar=("DIR", "MANIFEST_SHA256", "RECEIPT_SHA256"),
                      help="Add a pinned historical queue receipt to Detail, up to four in supplied order.")
@@ -400,8 +496,23 @@ def main():
     a = cli.parse_args()
     if a.appearance and not a.gtk:
         cli.error("--appearance requires --gtk")
+    if a.open_review:
+        if a.review_sha256 is None or any(x is not None for x in
+                                          (a.journal, a.seal_sha256, a.current_head_sha256, a.queue_run)):
+            cli.error("--open-review requires --review-sha256 and excludes direct evidence arguments")
+    elif a.review_sha256 is not None or None in (a.journal, a.seal_sha256, a.current_head_sha256):
+        cli.error("direct input requires journal, --seal-sha256 and --current-head-sha256; --review-sha256 requires --open-review")
+    if a.save_review and (a.gtk or a.attempt_id is not None or a.unresolved_sessions or
+                          a.compare_parent or a.explain_costs or a.queue_notices):
+        cli.error("--save-review accepts evidence arguments only")
+    journal, seal, head, runs = a.journal, a.seal_sha256, a.current_head_sha256, a.queue_run or []
     try:
-        plan = browser_plan(a.journal, a.seal_sha256, a.current_head_sha256, a.attempt_id, a.queue_run, a.unresolved_sessions,
+        if a.save_review:
+            print(save_review(a.save_review, journal, seal, head, runs))
+            return 0
+        if a.open_review:
+            journal, seal, head, runs = open_review(a.open_review, a.review_sha256)
+        plan = browser_plan(journal, seal, head, a.attempt_id, runs, a.unresolved_sessions,
                             compare_parent=a.compare_parent, explain=a.explain_costs, queue_notices=a.queue_notices)
     except (OSError, ValueError, TypeError, KeyError, IndexError, RecursionError) as error:
         print(f"Paper strategy browser could not open the journal: {error}", file=sys.stderr)

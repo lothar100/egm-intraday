@@ -855,7 +855,175 @@ def verify_unresolved(release, work):
           "alias and ambiguity refusal, atomic rejection of damaged fourth receipt")
 
 
+def retained_saved_review(inputs):
+    sys.path.insert(0, str(ROOT / "tests"))
+    import verify_paper_strategy_history as history
+
+    before = history.inventory([inputs])
+    digest = sha256()
+    for filename in sorted(before):
+        path = Path(filename)
+        digest.update(path.relative_to(inputs).as_posix().encode() + b"\0" + sha256(path.read_bytes()).digest())
+    assert len(before) == 38 and digest.hexdigest() == "37aa6698bad9b57868e0f70a534ecb3ac5c19d70305194ed7a07fe40d9f0c5f3"
+    seal = "7861f9ba37e09ff435988944610fe15c996dafbee3862bc8411cef8db55e79a5"
+    head = "717dd1a758a3cc30e2d2d036fbc5fb12689f5750a2f500a31b79aab57498ddf1"
+    genesis = "c5a7fdcc10bc2d3f6b21268e7dca61bde36b43a69bf2e2d3d7a0e0c07fc0c65e"
+
+    with TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        env = history.gtk_environment(work)
+        root = shutil.copytree(inputs, work / "review")
+        (root / "failure/results").mkdir(exist_ok=True)  # File-only kit omits empty directories.
+        source_names = ["attached", "journal", "success", "failure", "deferred", "mixed"]
+        sources_before = history.inventory([root / n for n in source_names])
+        direct = [root / "attached", "--seal-sha256", seal, "--current-head-sha256", head]
+        packets = []
+        expected_runs = []
+        for name in source_names[2:]:
+            raw = (root / name / "queue-receipt.json").read_bytes()
+            manifest_pin = json.loads(raw)["plan"]["inputSha256"]
+            receipt_pin = sha256(raw).hexdigest()
+            packets.append((root / name, manifest_pin, receipt_pin))
+            expected_runs.append(dict(directory=name, manifestSha256=manifest_pin, receiptSha256=receipt_pin))
+        flags = history.queue_args(packets)
+        display = ["--queue-notices", "--compare-parent", "--explain-costs", "--unresolved-sessions"]
+        # Captured from the unmodified 35fd7b98 CLI using the identical retained source bytes.
+        for opts, parent_sha in [
+            ([], "721a0457dac9ef2d72778c213a855a5f11c0d6106734eca95954624db630ee30"),
+            (flags, "ab862337b9c7cd0a55ba34df0f8364cb0662388d2e5bf212b3631473317a81fd"),
+            (flags + display, "83b03c1fd92e41a2fd3d29d6baa308144ad8222fc788638825c0b5985b438a86"),
+        ]:
+            direct_result = cli(BROWSER, *direct, *opts)
+            assert direct_result.returncode == 0 and not direct_result.stderr
+            assert sha256(direct_result.stdout).hexdigest() == parent_sha
+
+        a = root / "review.json"
+        result = cli(BROWSER, *direct, *flags, "--save-review", a)
+        raw_a = a.read_bytes()
+        pin_a = sha256(raw_a).hexdigest()
+        assert (result.returncode, result.stderr, result.stdout) == (0, b"", pin_a.encode() + b"\n")
+        assert a.stat().st_mode & 0o777 == 0o600
+        manifest = json.loads(raw_a)
+        assert manifest == dict(schemaVersion=1, kind="syntheticPaperStrategyReview",
+                                journal=dict(directory="attached", sealSha256=seal, headSha256=head),
+                                queueRuns=expected_runs)
+        def reopen(pin, *opts):
+            return cli(BROWSER, "--open-review", a, "--review-sha256", pin, *opts, env=env)
+
+        def parity(pin, expected, *opts):
+            run = reopen(pin, *opts)
+            assert (run.returncode, run.stderr, run.stdout) == (0, b"", expected)
+
+        parity(pin_a, direct_result.stdout, *display)
+        abbreviated = cli(BROWSER, direct[0], "--s", *direct[2:], *flags, *display)
+        assert (abbreviated.returncode, abbreviated.stderr, abbreviated.stdout) == (0, b"", direct_result.stdout)
+        omitted = cli(BROWSER, "--open-review", a, "--gtk", env=env)
+        assert omitted.returncode == 2 and not omitted.stdout and b"--review-sha256" in omitted.stderr
+        refused_target = root / "refused.json"
+        for option in ("--gtk", "--queue-notices"):
+            refused = cli(BROWSER, *direct, *flags, "--save-review", refused_target, option, env=env)
+            assert refused.returncode == 2 and not refused.stdout and not refused_target.exists()
+        occupied = cli(BROWSER, *direct, *flags, "--save-review", a)
+        fail(occupied, "File exists")
+        assert a.read_bytes() == raw_a
+        race = root / "racing.json"
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(2) as pool:
+            writers = [pool.submit(cli, BROWSER, *direct, *flags, "--save-review", race) for _ in range(2)]
+            winner, loser = sorted((w.result() for w in writers), key=lambda run: run.returncode)
+        assert (winner.returncode, winner.stderr, winner.stdout) == (0, b"", result.stdout)
+        fail(loser, "File exists")
+        assert race.read_bytes() == raw_a and not list(root.glob(".paper-review-*"))
+        b = root / "genesis.json"
+        other = [root / "journal", "--seal-sha256", seal, "--current-head-sha256", genesis]
+        result = cli(BROWSER, *other, "--save-review", b)
+        raw_b = b.read_bytes()
+        pin_b = sha256(raw_b).hexdigest()
+        assert pin_b != pin_a and (result.returncode, result.stderr, result.stdout) == (0, b"", pin_b.encode() + b"\n")
+        baseline_b = cli(BROWSER, *other)
+        assert baseline_b.returncode == 0 and not baseline_b.stderr
+        a.write_bytes(raw_b)
+        fail(reopen(pin_a, "--gtk"), "Review SHA-256 mismatch")
+        parity(pin_b, baseline_b.stdout)
+        # A real successor record makes the saved genesis head stale.
+        evidence = root / "journal/0001-evidence.json"
+        shutil.copy2(root / "attached/0001-evidence.json", evidence)
+        fail(reopen(pin_b, "--gtk"), "Current journal head")
+        evidence.unlink()
+        a.write_bytes(raw_a)
+        for extra in ([root / "attached"], ["--seal-sha256", seal], ["--current-head-sha256", head],
+                      flags[:4], ["--save-review", b]):
+            conflict = reopen(pin_a, *extra, "--gtk")
+            assert conflict.returncode == 2 and not conflict.stdout and b"error:" in conflict.stderr
+        for edit, message in [
+            ({"kind": "command"}, "Unsupported saved review"),
+            ({"schemaVersion": True}, "Unsupported saved review"),
+            ({"command": "ignored"}, "Unexpected fields"),
+            ({"journal": {**manifest["journal"], "directory": "../attached"}}, "Invalid saved sibling name"),
+            ({"journal": {**manifest["journal"], "directory": str(root / "attached")}}, "Invalid saved sibling name"),
+            ({"journal": {**manifest["journal"], "directory": "a" * 129}}, "Invalid saved sibling name"),
+            ({"queueRuns": expected_runs * 2}, "at most four"),
+            ({"queueRuns": expected_runs[:1] * 2}, "distinct directories"),
+            ({"queueRuns": [{**expected_runs[0], "directory": "attached"}]}, "distinct directories"),
+            ({"queueRuns": [expected_runs[0], {**expected_runs[1], "receiptSha256": packets[0][2]}]},
+             "Repeated queue receipt"),
+            ({"queueRuns": [{**expected_runs[0], "directory": "failure"}]}, "mismatch"),
+        ]:
+            altered = json.dumps({**manifest, **edit}).encode()
+            a.write_bytes(altered)
+            fail(reopen(sha256(altered).hexdigest(), "--gtk"), message)
+        for raw, reason in ((b'{"kind":"x",' + raw_a[1:], "Duplicate JSON field"),
+                            (raw_a + b" " * 8192, "over its byte limit")):
+            a.write_bytes(raw)
+            fail(reopen(sha256(raw).hexdigest(), "--gtk"), reason)
+        a.unlink()
+        a.symlink_to(b)
+        fail(reopen(pin_b, "--gtk"), "symbolic links")
+        refused = cli(BROWSER, *direct, "--save-review", a)
+        fail(refused, "File exists")
+        assert a.is_symlink() and b.read_bytes() == raw_b
+        a.unlink()
+        a.write_bytes(raw_a)
+        link = root / "alias"
+        link.symlink_to("success", target_is_directory=True)
+        linked = {**manifest, "queueRuns": [{**expected_runs[0], "directory": "alias"}]}
+        a.write_text(json.dumps(linked))
+        fail(reopen(sha256(a.read_bytes()).hexdigest(), "--gtk"), "directory")
+        a.write_bytes(raw_a)
+        link.unlink()
+        nofile = work / "outside.json"
+        fail(cli(BROWSER, *direct, "--save-review", nofile), "siblings")
+        assert not nofile.exists()
+        assert history.inventory([root / n for n in source_names]) == sources_before
+
+        # Move everything as a unit, then remove even that location during actual GTK callbacks.
+        root = root.rename(work / "relocated")
+        a = root / a.name
+        parity(pin_a, direct_result.stdout, *display)
+        expected = json.loads(direct_result.stdout)["queueNotices"]
+        assert [(n["receiptOrdinal"], n["cohortOrdinal"]) for n in expected] == [(2, 1), (3, 2)]
+        check_notice_window([sys.executable, BROWSER, "--open-review", a, "--review-sha256", pin_a,
+                             "--queue-notices", "--gtk"], expected, env, [root])
+
+        ledger = root / "mixed/results/01/evaluation-ledger.json"
+        ledger.write_bytes(b"{}")
+        fail(reopen(pin_a, "--gtk"), "External ledger digest mismatch")
+        bad = root / "bad.json"
+        new_packets = [(root / path.name, m, r) for path, m, r in packets]
+        inventory = set(root.iterdir())
+        fail(cli(BROWSER, root / "attached", *direct[1:], *history.queue_args(new_packets), "--save-review", bad),
+             "External ledger digest mismatch")
+        assert not bad.exists() and set(root.iterdir()) == inventory
+    assert history.inventory([inputs]) == before
+    print("PASS: pinned save/reopen, A/B substitution, direct/relocated byte parity, captured GTK callbacks, "
+          "create-only save and malformed or stale input refusals")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--retained-saved-review"]:
+        _, _, directory = sys.argv
+        retained_saved_review(Path(directory).resolve(strict=True))
+        sys.exit(0)
     if sys.argv[1:2] == ["--retained-queue-notices"]:
         _, _, directory = sys.argv
         retained_queue_notices(Path(directory).resolve(strict=True))
