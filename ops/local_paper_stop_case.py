@@ -331,7 +331,7 @@ def decode_members(raw_rows, expected_terminal):
                 terminalEnvelopeSha256=final_sha, matchedIndependentPin=expected_terminal is not None)
 
 
-def read_case(target, expected_terminal=None):
+def read_case(target, expected_terminal=None, *, expected_reservation=None):
     target = position(target)
     with directory(target.parent) as parent:
         private_parent(parent)
@@ -343,6 +343,9 @@ def read_case(target, expected_terminal=None):
             rows = {phase: capture(fd, phase, names[NAMES[phase][0]]) for phase in phases}
             view = decode_members(rows, expected_terminal)
             check(inventory(fd) == names and private_case(fd, parent, target.name) == anchor)
+            if expected_reservation is not None:
+                check(pin(expected_reservation, 64) and sha(rows["reservation"]) == expected_reservation)
+                view["matchedReservationSha256"] = expected_reservation
             return view
         finally:
             os.close(fd)

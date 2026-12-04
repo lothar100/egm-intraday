@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 import json
 import os
@@ -12,6 +13,8 @@ import signal
 import stat
 import subprocess
 import sys
+from tempfile import TemporaryDirectory, TemporaryFile
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"ops"))
@@ -114,6 +117,130 @@ def snapshot_directory(path):
             for item in path.iterdir()}
 
 
+def reservation_pin_guard():
+    """Run the recorder up to its first Popen. Never run a native child."""
+    import local_paper_stop_case as cases
+
+    class Cut(Exception):
+        pass
+
+    def recorder(target, *, cut="launch", record_case=True, acknowledge=True):
+        arguments = [str(OPERATOR), "unused-build", "a"*64, "/unused/dotnet", "b"*64, "c"*64]
+        if record_case:
+            arguments.extend(["--record", str(target)])
+        if acknowledge:
+            arguments.append("--print-reservation-sha")
+        publish = cases.publish
+        boundary = None
+
+        def stop_at(name):
+            nonlocal boundary
+            assert name == cut
+            # Read the underlying file at the boundary, before Python flushes at exit.
+            boundary = os.pread(stdout.fileno(), 8192, 0)
+            raise Cut
+
+        def published(fd, phase, raw):
+            publish(fd, phase, raw)
+            if cut == "published":
+                assert phase == "reservation"
+                stop_at("published")
+
+        def launch(*args, **kwargs):
+            stop_at("launch")
+
+        # Stand in only for external preflight prerequisites and cut at Popen.
+        # The real recorder, private writer, staging and reader all run.
+        with TemporaryFile("w+") as stdout, TemporaryFile("w+") as stderr, \
+                redirect_stdout(stdout), redirect_stderr(stderr), patch.object(sys, "argv", arguments), \
+                patch.object(control, "foreground_terminal", return_value=1), \
+                patch.object(control, "ready_runtime"), patch.object(control, "inputs", return_value={}), \
+                patch.object(cases, "publish", published), patch.object(subprocess, "Popen", launch):
+            try:
+                result = control.main()
+            except Cut:
+                return boundary
+            except SystemExit as error:
+                result = error.code
+            assert result == 2 and boundary is None
+            stdout.seek(0)
+            stderr.seek(0)
+            assert stderr.read() and not stdout.read()
+            return None
+
+    def inspect(target, *args, refused=False):
+        result = subprocess.run([sys.executable, "-EB", str(INSPECTOR), str(target), *args],
+                                capture_output=True, check=False, timeout=5)
+        if refused:
+            assert result.returncode == 2 and not result.stdout and b"outcome unavailable" in result.stderr
+        else:
+            assert result.returncode == 0 and not result.stderr
+        return result.stdout
+
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        a, b = root/"A", root/"B"
+        option = "--expected-reservation-sha"
+        pins = []
+        for target in (a, b):
+            output = recorder(target)
+            assert [item.name for item in target.iterdir()] == ["reservation.json"]
+            obj = record(target, "reservation")
+            digest = sha((target/"reservation.json").read_bytes())
+            prefix = f"Local Stop Case {obj['caseId']} reserved. This does not establish child start.\n"
+            assert output == (prefix + f"Local Stop Case reservation envelope SHA-256: {digest}\n").encode()
+            before = snapshot_directory(target)
+            plain = inspect(target)
+            message = f"Reservation bytes match the supplied SHA-256: {digest}.\n".encode()
+            pinned = inspect(target, option, digest)
+            assert pinned.count(message) == 1 and pinned.replace(message, b"") == plain
+            assert b"No recorded conclusion" in plain and b"No saved opening exposure" in plain
+            assert snapshot_directory(target) == before
+            pins.append(digest)
+        assert pins[0] != pins[1]
+        inspect(a, option, pins[1], refused=True)
+        inspect(b, option, pins[0], refused=True)
+        inspect(a, option, pins[0], "--expected-terminal-sha", pins[0], refused=True)
+        assert recorder(a) is None  # Occupied target: no reservation acknowledgment.
+        assert recorder(a, record_case=False) is None  # Explicit flag requires --record.
+
+        silent = root/"silent"
+        assert recorder(silent, cut="published") == b""
+        assert (silent/"reservation.json").is_file()
+        default = root/"default"
+        expected = recorder(default, acknowledge=False)
+        case_id = record(default, "reservation")["caseId"]
+        assert expected == f"Local Stop Case {case_id} reserved. This does not establish child start.\n".encode()
+        assert recorder(default, record_case=False, acknowledge=False) == b""
+
+        case_id = record(a, "reservation")["caseId"]
+        edit(a, "reservation", lambda value: value["body"].update(buildInventorySha256="d"*64))
+        assert record(a, "reservation")["caseId"] == case_id
+        inspect(a, option, pins[0], refused=True)
+        inspect(a, option, sha((a/"reservation.json").read_bytes()))
+
+        # Known empty-write terminal for digest-domain checks only. This reader
+        # fixture uses the real envelope writer and makes no native policy claim.
+        with cases.reserve(root/"closed", "a"*64, "b"*64, "c"*64) as saved:
+            start = saved.previous
+            end = saved.no_send()
+        closed = root/"closed"
+        assert end == sha((closed/"terminal.json").read_bytes()) != start
+        plain_end = inspect(closed, "--expected-terminal-sha", end)
+        both = inspect(closed, option, start, "--expected-terminal-sha", end)
+        assert b"Matches supplied independent terminal pin" in both
+        assert both.replace(f"Reservation bytes match the supplied SHA-256: {start}.\n".encode(), b"") == plain_end
+        inspect(closed, option, end, "--expected-terminal-sha", start, refused=True)
+        inspect(closed, option, start, "--expected-terminal-sha", start, refused=True)
+        edit(closed, "terminal", lambda value: value["body"].update(ownedChildReaped=False))
+        inspect(closed, option, start, "--expected-terminal-sha", sha((closed/"terminal.json").read_bytes()),
+                refused=True)
+        (b/"opening.json").write_bytes(b"{}\n")
+        (b/"opening.json").chmod(0o600)
+        inspect(b, option, pins[1], refused=True)
+    print("PASS reservation acknowledgment before Popen, pre-ack cut, default output, independent pins and refusals")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
@@ -148,11 +275,13 @@ os.open = read_only
 raise SystemExit(inspect.main())
 ''')
 
-    def inspect(case, pin=None, *, code=0, spy_process=False):
+    def inspect(case, pin=None, *, reservation=None, code=0, spy_process=False):
         env = {"PATH": str(out/"empty-path"), "HOME": str(out), "LANG": "C", "LC_ALL": "C"}
         cmd = [sys.executable, "-EB", str(spy if spy_process else INSPECTOR), str(case)]
         if pin is not None:
             cmd += ["--expected-terminal-sha", pin]
+        if reservation is not None:
+            cmd += ["--expected-reservation-sha", reservation]
         result = subprocess.run(cmd, cwd=out, env=env, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=4)
         assert result.returncode == code, (case, result)
@@ -162,20 +291,25 @@ raise SystemExit(inspect.main())
         assert not result.stderr and b"synthetic paper only" in result.stdout
         return result.stdout
 
-    def open_pty(case, hook=None):
+    def open_pty(case, hook=None, *, acknowledge=False):
+        options = ["--print-reservation-sha"] if acknowledge else []
         if hook is None:
-            return Console([str(OPERATOR), *cli_args, "--record", str(case)])
-        return Console([str(script), hook, str(out/(case.name+"-trace")), *cli_args, "--record", str(case)])
+            return Console([str(OPERATOR), *cli_args, "--record", str(case), *options])
+        return Console([str(script), hook, str(out/(case.name+"-trace")), *cli_args, "--record", str(case), *options])
 
     cases = {}
     for mode in ("pause", "drain"):
         case = out/mode
         cases[mode] = case
-        with open_pty(case) as c:
+        with open_pty(case, acknowledge=True) as c:
             challenge = choose(c, mode)
             result = c.wait(0)
         final = sha((case/"terminal.json").read_bytes())
         assert re.search(rb"Local Stop Case terminal envelope SHA-256: ([a-f0-9]{64})", result)[1].decode() == final
+        start = sha((case/"reservation.json").read_bytes())
+        assert result.count(f"reservation envelope SHA-256: {start}".encode()) == 1
+        assert f"Reservation bytes match the supplied SHA-256: {start}.".encode() in inspect(
+            case, final, reservation=start, spy_process=True)
         compare_independent(case, mode, oracle)
         untouched = snapshot_directory(case)
         assert all(stat.S_IMODE(item[0]) == 0o600 and challenge not in item[2] for item in untouched.values())
@@ -414,6 +548,9 @@ raise SystemExit(c.main())
             assert b"terminal envelope SHA-256" not in killed
             assert b"Drain applied" not in killed
         seen = inspect(case, spy_process=True)
+        start = sha((case/"reservation.json").read_bytes())
+        pinned = inspect(case, reservation=start, spy_process=True)
+        assert pinned.replace(f"Reservation bytes match the supplied SHA-256: {start}.\n".encode(), b"") == seen
         if mode == "after-publication":
             assert os.path.samefile(case/"terminal.json", case/".terminal.pending")
             assert b"recorded synthetic Drain applied" in seen
@@ -518,4 +655,7 @@ raise SystemExit(c.main())
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--reservation-pin"]:
+        reservation_pin_guard()
+    else:
+        main()

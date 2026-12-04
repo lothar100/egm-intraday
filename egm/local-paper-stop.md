@@ -40,6 +40,12 @@ be writable by others; neither the parent path nor the case may be a symlink.
 Nothing opens an existing case for execution. Keep the case until you have
 reviewed the result and do not start another case to recover it.
 
+With `--record NEW_CASE_DIR --print-reservation-sha`, the recorder also prints
+and flushes the committed reservation envelope's SHA-256 before starting the
+child. Retain it separately to identify this case's starting bytes after an
+interruption. Publication can succeed just before the recorder stops, leaving
+a reservation on disk whose digest never reached the console.
+
 The reservation is committed before starting the native child but does not
 say a child started. The recorded revision-2 preview is saved before the
 prompt. Only after the fresh TTY confirmation is there an intent to send
@@ -53,6 +59,12 @@ Later, without a terminal session, build, SDK, or runtime, read it:
 python3 -EB ops/inspect_local_stop_case.py CASE_DIR
 python3 -EB ops/inspect_local_stop_case.py CASE_DIR --expected-terminal-sha SAVED_SHA
 ```
+
+To check that starting reservation, add `--expected-reservation-sha SAVED_START_SHA`
+to either inspector invocation. The reader validates all committed phases. If
+both pins are supplied, both must match. A matching reservation pin identifies
+only the original reservation bytes. Child start, dispatch, fills, and later
+exposure each require their own evidence.
 
 If you need to compare independent provenance, keep the **terminal envelope**
 SHA-256 from the original console separately. It is the digest of the entire

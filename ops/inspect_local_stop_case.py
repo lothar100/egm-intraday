@@ -53,6 +53,8 @@ def describe(view):
         lines.append("No saved opening exposure; current exposure is unknown.")
     if view["terminalEnvelopeSha256"] is not None:
         lines.append(f"Terminal envelope SHA-256: {view['terminalEnvelopeSha256']}")
+    if "matchedReservationSha256" in view:
+        lines.append(f"Reservation bytes match the supplied SHA-256: {view['matchedReservationSha256']}.")
     if view["matchedIndependentPin"]:
         lines.append("Matches supplied independent terminal pin; this does not authenticate the original observer.")
     else:
@@ -65,9 +67,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("case", type=Path)
     parser.add_argument("--expected-terminal-sha")
+    parser.add_argument("--expected-reservation-sha", help="Verify the independently retained reservation digest.")
     args = parser.parse_args()
     try:
-        print(describe(read_case(args.case, args.expected_terminal_sha)))
+        print(describe(read_case(args.case, args.expected_terminal_sha,
+                                 expected_reservation=args.expected_reservation_sha)))
         return 0
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError):
         print("Local Stop Case outcome unavailable. No verified saved view; do not retry a possible command.",

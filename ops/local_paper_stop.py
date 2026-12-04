@@ -322,7 +322,7 @@ def saved_case(pin_value):
     print(f"Local Stop Case terminal envelope SHA-256: {pin_value}", flush=True)
 
 
-def operate(build, build_pin, host, host_pin, runtime_pin, record=None):
+def operate(build, build_pin, host, host_pin, runtime_pin, record=None, *, print_reservation_sha=False):
     progress = StopProgress()
     case = None
     reserving = False
@@ -340,6 +340,8 @@ def operate(build, build_pin, host, host_pin, runtime_pin, record=None):
             reserving = False
             if case:
                 print(f"Local Stop Case {case.id} reserved. This does not establish child start.", flush=True)
+                if print_reservation_sha:
+                    print(f"Local Stop Case reservation envelope SHA-256: {case.previous}", flush=True)
             try:
                 with TemporaryDirectory(prefix=".egm-local-stop-") as workspace:
                     final, native_line = run_child(Path(workspace), materials, host, runtime, terminal_device,
@@ -380,9 +382,14 @@ def main():
     p.add_argument("runtime_pin")
     p.add_argument("--record", type=Path, metavar="NEW_CASE_DIR",
                    help="Save one private local synthetic stop case; never overwrite or resume.")
+    p.add_argument("--print-reservation-sha", action="store_true",
+                   help="Print the committed reservation digest before child launch (requires --record).")
     args=p.parse_args()
+    if args.print_reservation_sha and args.record is None:
+        p.error("--print-reservation-sha requires --record")
     os.umask(0o077)
-    return operate(args.build,args.build_pin,args.dotnet,args.host_pin,args.runtime_pin,args.record)
+    return operate(args.build,args.build_pin,args.dotnet,args.host_pin,args.runtime_pin,args.record,
+                   print_reservation_sha=args.print_reservation_sha)
 
 
 if __name__=="__main__":
