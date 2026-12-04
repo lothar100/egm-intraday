@@ -315,6 +315,31 @@ def pull_parity(directory, report):
         changed = directory / f"below-pin-{i}.json"
         changed.write_bytes(compact(data))
         assert run(dll, "--quote-binding", preview, changed, message).startswith(b"PASS quote binding:")
+    # Rebind the inner digests so each contradiction reaches its causal check.
+    for fault in ("different-predecessor", "same-quote-wrong-opener", "wrong-reservation", "wrong-rejected-order"):
+        data = json.loads(report.read_bytes())
+        first, opening, blocked = data["candidates"]
+        reason = "recorded blocking order"
+        if fault == "different-predecessor":
+            before = blocked["prior"]
+            before["snapshot"]["state"]["workingOrderId"] = "paper-other"
+            before["snapshotSha256"] = sha(compact(before["snapshot"]))
+            blocked["input"]["priorSnapshotSha256"] = before["snapshotSha256"]
+            reason = "one consecutive native chain"
+        elif fault == "same-quote-wrong-opener":
+            order = first["paperRule"]["orderId"]
+            opening["input"]["action"]["orderId"] = opening["paperRule"]["orderId"] = order
+        elif fault == "wrong-reservation":
+            opening["paperRule"]["reservedBuyAfter"] -= 1
+        else:
+            order = opening["paperRule"]["orderId"]
+            blocked["input"]["action"]["orderId"] = blocked["paperRule"]["orderId"] = order
+        for row in (opening, blocked):
+            row["inputSha256"] = sha(compact(row["input"]))
+        changed = directory / (fault+".json")
+        changed.write_bytes(compact(data))
+        assert run(dll, "--quote-binding", preview, changed, reason).startswith(b"PASS quote binding:")
+    print("PASS: four contradictory blocking-order associations refused beneath the public artifact pin.")
     print("PASS: verified Release parity host sees native published action only; rebound, stale, conflict and terminal agree.")
     print("PASS: actual detail binding rejects recomputed contradictory candidates below the outer file pin.")
 

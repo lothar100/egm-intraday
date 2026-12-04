@@ -110,11 +110,10 @@ def checked_quote_detail(preview, report, defaults):
     return detail["frames"]
 
 
-def fake_environment(compiler, folder, missing_visibility=False):
+def fake_environment(compiler, folder, *flags):
     folder.mkdir()
     src = Path(__file__).resolve().with_name("fake_same_run_playback_gtk.c")
     name = "libgtk-3.so.0"
-    flags = ["-DOMIT_PLAYBACK_VISIBILITY"] if missing_visibility else []
     subprocess.run([compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", "-shared", "-fPIC",
                     *flags, str(src), "-o", str(folder/name)], check=True, capture_output=True, timeout=30)
     for other in ("libgdk-3.so.0", "libgobject-2.0.so.0", "libglib-2.0.so.0"):
@@ -153,12 +152,21 @@ def compare_trace(raw, stages, *, removed=False, early=False):
                     assert (bar_on, show_text, Decimal(fraction), text) == ("0", "0", 0, "")
                 else:
                     assert (bar_on, show_text, Decimal(fraction), text) == ("1", "1", r["percent"]/100, f"{r['percent']}%")
+    explanation = ("Blocking order paper-y. At revision 2, the simulator accepted within-cap: "
+                   "4 synthetic buy units reserved, 0 held. At revision 3, paper-y still occupied the slot. "
+                   "The simulator rejected paper-z before evaluating its unit cap. Neither submission filled.")
+    clicks = [line for line in t.splitlines() if line.startswith("click:")]
+    expected = ["click:1:0:<>"]
+    if not early:
+        expected += ["click:2:0:<>", f"click:3:1:<{explanation}>", f"click:3:1:<{explanation}>"]
+    expected.append("click:4:0:<>" if early else f"click:4:1:<{explanation}>")
+    assert clicks == expected
     if early:
-        assert "close-before-tick\ntimer-remove:23\nquit\nstale-tick:0:2:2\nmain-return:0:1\n" in t
+        assert f"close-before-tick\ntimer-remove:23\nquit\nstale-tick:0:2:2\n{expected[-1]}\nmain-return:0:1\n" in t
         assert "tick:1:" not in t and "tick:2:" not in t
     else:
         assert "tick:1:1\nphase:2\n" in t and "tick:2:0\nphase:3\n" in t
-        assert "stale-tick:0:4:4\nclose-after-timer\nquit\nmain-return:0:0\n" in t
+        assert f"stale-tick:0:4:4\nclose-after-timer\nquit\n{expected[-1]}\nmain-return:0:0\n" in t
         assert "timer-remove:" not in t and t.count("End of recording · 3/3") == 1
 
 
@@ -208,8 +216,9 @@ def main():
             for bad in variants:
                 tampered.write_bytes(bad)
                 run(preview, NATIVE, tampered, env=env, code=1, error=b"exact canonical")  # no native stdout
-            hidden = fake_environment(compiler, folder / "missing-show-hide", missing_visibility=True)
-            run(preview, NATIVE, source, env=hidden, code=3, error=b"no display initialized")
+            for flag in ("OMIT_PLAYBACK_VISIBILITY", "OMIT_BLOCKING_ORDER_BUTTON"):
+                missing = fake_environment(compiler, folder / flag, "-D"+flag)
+                run(preview, NATIVE, source, env=missing, code=3, error=b"no display initialized")
             print("PASS: actual fake GTK timer displays exactly the validated 3 pairs; resets absence, handles close/stale tick, no window for invalid evidence.")
     print("PASS: exact ordered historical playback, same-run links, pinned-only artifact, both independent bar materials.")
 

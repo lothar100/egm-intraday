@@ -54,3 +54,11 @@ share one native quote, but their request identities, prior native frames
 and authored forecast cuts stay separate. This does not re-evaluate a
 freshness threshold, identify a third provider clock, measure provider
 latency, or change either bar. The default playback is unchanged.
+
+At the last playback step, select **Show blocking order** to inspect the
+earlier simulated submission in the same window. At revision 2, the
+simulator accepted `within-cap` and reserved 4 buy units for `paper-y`,
+with 0 held. At revision 3 that order still occupied the slot, so the
+simulator rejected `paper-z` before evaluating its unit cap. Neither
+submission filled. Opening the explanation leaves playback stopped and
+keeps the final submission’s authored bars on screen.

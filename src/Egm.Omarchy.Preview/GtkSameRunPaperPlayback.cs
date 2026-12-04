@@ -11,7 +11,8 @@ internal static partial class GtkDesktop
             Console.Error.WriteLine("Native GTK needs a local Linux Wayland display; no GTK initialization was attempted.");
             return 3;
         }
-        if (!Probe(includeRecordedForecastBars: true, includePlaybackVisibility: true).ExportsAvailable)
+        if (!Probe(includeRecordedForecastBars: true, includePlaybackVisibility: true).ExportsAvailable ||
+            Inspect(Gtk, "gtk_button_new_with_label") is not { Loadable: true, MissingExports.Length: 0 })
         {
             Console.Error.WriteLine("Required GTK 3 playback exports unavailable; no display initialized.");
             return 3;
@@ -34,6 +35,11 @@ internal static partial class GtkDesktop
         var forecast = Enumerable.Range(0, 3).Select(_ => (Caption: Label(optional: true), Bar: Bar())).ToArray();
         nint ruleCaption = Label();
         nint ruleBar = Bar();
+
+        nint blocker = Required(gtk_button_new_with_label("Show blocking order"));
+        gtk_widget_set_no_show_all(blocker, 1);
+        gtk_box_pack_start(box, blocker, 0, 1, 0);
+        nint explanation = Label(optional: true);
 
         int index = 0;
         bool closed = false;
@@ -59,6 +65,12 @@ internal static partial class GtkDesktop
         };
 
         var slot = new NativeSlot(window, body, []);
+        Bind(slot, blocker, "clicked", () =>
+        {
+            if (closed || source != 0 || plan.Frames[index].BlockingOrderDetail is not { } detail) return;
+            gtk_label_set_text(explanation, detail);
+            gtk_widget_show(explanation);
+        });
         Bind(slot, window, "destroy", () =>
         {
             closed = true;
@@ -102,6 +114,7 @@ internal static partial class GtkDesktop
                 gtk_widget_hide(widget.Bar);
             }
             gtk_widget_hide(ruleBar);
+            if (frame.BlockingOrderDetail is not null) gtk_widget_show(blocker);
             gtk_label_set_text(body, frame.Body);
             for (int i = 0; i < forecast.Length; i++)
             {

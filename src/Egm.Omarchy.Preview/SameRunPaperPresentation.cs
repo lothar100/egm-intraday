@@ -13,7 +13,10 @@ internal sealed record SameRunPaperPlan(int SchemaVersion, string Kind, bool Syn
 internal sealed record SameRunPaperPlaybackFrame(int Step, bool EndOfRecording, string ActionId,
     int PriorRevision, string PriorSnapshotSha256, int AfterRevision, string AfterSnapshotSha256,
     string ForecastInputSha256, string ForecastEvidenceStatus, string? ForecastAbstainReason,
-    string Body, ImmutableArray<RecordedForecastRow> ForecastBars, RecordedNativeRule NativeRule);
+    string Body, ImmutableArray<RecordedForecastRow> ForecastBars, RecordedNativeRule NativeRule)
+{
+    internal string? BlockingOrderDetail { get; init; }
+}
 internal sealed record SameRunPaperPlaybackPlan(int SchemaVersion, string Kind, bool SyntheticOnly, bool ControlsAvailable,
     string ReportSha256, string RunId, string Epoch, int DisplayIntervalMs, ImmutableArray<SameRunPaperPlaybackFrame> Frames);
 
@@ -141,6 +144,7 @@ internal static class SameRunPaperPresentation
         var frames = ImmutableArray.CreateBuilder<SameRunPaperPlaybackFrame>(count);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         SnapshotFrame? previous = null;
+        PaperProjection? openingPrior = null;
         QuoteClockWitness? sharedQuote = null;
         foreach (var row in candidates.EnumerateArray())
         {
@@ -151,6 +155,7 @@ internal static class SameRunPaperPresentation
                 after.Snapshot.Revision != index + 1 || (previous is not null && previous != before))
                 throw new InvalidDataException("The recorded candidate frames are not one consecutive native chain.");
             previous = after;
+            if (index == 1) openingPrior = before.Snapshot.State;
             bool end = index == count - 1;
             var window = plan.InitialWindows[0];
             var evidence = window.RecordedForecast!;
@@ -166,11 +171,43 @@ internal static class SameRunPaperPresentation
             }
             frames.Add(new(index + 1, end, id, before.Snapshot.Revision, before.SnapshotSha256,
                 after.Snapshot.Revision, after.SnapshotSha256, plan.ForecastInputSha256, evidence.EvidenceStatus,
-                evidence.AbstainReason, title + "\n\n" + body, [.. evidence.Rows], window.RecordedNativeRule!));
+                evidence.AbstainReason, title + "\n\n" + body, [.. evidence.Rows], window.RecordedNativeRule!)
+            {
+                BlockingOrderDetail = end ? BlockingOrder(candidates[index - 1], row, openingPrior!, before, after) : null
+            });
         }
         // The report's separate terminal frame is not an extra candidate or cursor in this player.
         return new(1, "omarchySameRunSyntheticPaperPlaybackPlan", true, false, ReportSha, Text(root, "runId"),
             Text(root, "epoch"), 1500, frames.MoveToImmutable());
+    }
+
+    // BuildPlayback has verified the opening after-frame equals the rejected
+    // candidate's entire prior frame, including run, epoch, revision and digest.
+    private static string BlockingOrder(JsonElement opening, JsonElement rejected, PaperProjection openingPrior,
+        SnapshotFrame occupied, SnapshotFrame final)
+    {
+        var prior = occupied.Snapshot.State;
+        var current = final.Snapshot.State;
+        var accepted = opening.GetProperty("paperRule").Deserialize<PaperUnitCapRow>(SnapshotCodec.Json);
+        var blocked = rejected.GetProperty("paperRule").Deserialize<PaperUnitCapRow>(SnapshotCodec.Json);
+        var submit = opening.GetProperty("input").GetProperty("action");
+        if (accepted is not { Outcome: "accepted", Reason: null, Filled: false, Evaluation.Passed: true } ||
+            blocked is not { Outcome: "rejected", Reason: "workingOrderExists", Evaluation: null, Filled: false } ||
+            Text(submit, "type") != "submit" || Text(submit, "side") != "buy" ||
+            Text(rejected.GetProperty("input").GetProperty("action"), "type") != "submit" ||
+            openingPrior.WorkingOrderId is not null || openingPrior.ContingentBuyUnits != 0 ||
+            openingPrior.HeldUnits != prior.HeldUnits || prior.WorkingOrderId != accepted.OrderId ||
+            accepted.OrderId == blocked.OrderId || accepted.RequestedUnits <= 0 ||
+            prior.ContingentBuyUnits != accepted.RequestedUnits ||
+            prior.LastAction is not { Type: "submit" } || current.LastAction is not { Type: "submit" } ||
+            current.WorkingOrderId != prior.WorkingOrderId || current.HeldUnits != prior.HeldUnits ||
+            current.ContingentBuyUnits != prior.ContingentBuyUnits ||
+            accepted.ReservedBuyAfter != prior.ContingentBuyUnits || accepted.HeldAfter != prior.HeldUnits ||
+            blocked.ReservedBuyAfter != current.ContingentBuyUnits || blocked.HeldAfter != current.HeldUnits)
+            throw new InvalidDataException("The recorded blocking order does not match the accepted submission and occupied slot.");
+
+        return FormattableString.Invariant($"Blocking order {accepted.OrderId}. At revision {occupied.Snapshot.Revision}, the simulator accepted {accepted.ActionId}: {prior.ContingentBuyUnits} synthetic buy units reserved, {prior.HeldUnits} held.") +
+            FormattableString.Invariant($" At revision {final.Snapshot.Revision}, {accepted.OrderId} still occupied the slot. The simulator rejected {blocked.OrderId} before evaluating its unit cap. Neither submission filled.");
     }
 
     private sealed record QuoteClockWitness(long Line, long Sequence, string Source, string Instrument,

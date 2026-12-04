@@ -17,9 +17,9 @@ struct widget {
 };
 static struct widget widgets[40];
 static uintptr_t count;
-static void *label[5], *bar[4], *win;
+static void *label[6], *bar[4], *win, *blocker;
 static size_t label_count, bar_count;
-static signal_cb close_fn;
+static signal_cb close_fn, click_fn;
 static timer_cb tick_fn;
 static unsigned int main_level, timer_installs, removals;
 
@@ -55,6 +55,13 @@ void *gtk_window_new(int type) { (void)type; puts("window"); return win = make(W
 void gtk_window_set_title(void *w, const char *s) { (void)w; printf("title:%s\n", s); }
 void gtk_window_set_default_size(void *w, int a, int b) { (void)w; (void)a; (void)b; }
 void gtk_window_present(void *w) { (void)w; puts("UNEXPECTED present"); }
+#ifndef OMIT_BLOCKING_ORDER_BUTTON
+void *gtk_button_new_with_label(const char *txt)
+{
+    if (blocker || strcmp(txt, "Show blocking order") != 0) abort();
+    return blocker = make(W_OTHER);
+}
+#endif
 void *gtk_box_new(int o, int s) { (void)o; (void)s; return make(W_OTHER); }
 void gtk_box_pack_start(void *b, void *c, int a, int f, unsigned p)
 { (void)b; (void)c; (void)a; (void)f; (void)p; }
@@ -90,6 +97,10 @@ void gtk_progress_bar_set_show_text(void *w, int b) { item(w)->show_text = b; }
 unsigned long g_signal_connect_data(void *w, const char *s, signal_cb cb, void *data, closure_cb destroy, int flags)
 {
     (void)data; (void)destroy; (void)flags;
+    if (w == blocker && !strcmp(s, "clicked") && !click_fn) {
+        click_fn = cb;
+        return 2;
+    }
     if (w != win || strcmp(s, "destroy") != 0 || close_fn) {
         puts("UNEXPECTED signal");
         return 0;
@@ -116,7 +127,7 @@ int g_source_remove(unsigned int id)
 }
 static void snapshot(unsigned phase)
 {
-    if (label_count != 5 || bar_count != 4 || !main_level) abort();
+    if (label_count != 6 || bar_count != 4 || !main_level) abort();
     printf("phase:%u\n", phase);
     printf("body<%s>\n", item(label[0])->text);
     for (size_t i = 0; i < 4; ++i) {
@@ -126,12 +137,25 @@ static void snapshot(unsigned phase)
     }
     puts("phase-end");
 }
+static void click(unsigned phase, int should_show)
+{
+    struct widget before[40];
+    memcpy(before, widgets, sizeof widgets);
+    click_fn(blocker, NULL);
+    for (uintptr_t i = 1; i <= count; ++i)
+        if ((!should_show || i != (uintptr_t)label[5]) &&
+            memcmp(&widgets[i], &before[i], sizeof widgets[i]) != 0) abort();
+    if (should_show && !item(label[5])->visible) abort();
+    printf("click:%u:%d:<%s>\n", phase, item(blocker)->visible, item(label[5])->text);
+}
 void gtk_main(void)
 {
     main_level = 1;
     puts("main");
-    if (!close_fn || !tick_fn || timer_installs != 1) abort();
+    if (!click_fn || !close_fn || !tick_fn || timer_installs != 1) abort();
     snapshot(1);
+    if (item(label[5])->visible) abort();
+    click(1, 0);
     const char *unlink_report = getenv("EGM_RECORD_PLAYBACK_UNLINK_ARTIFACT");
     if (unlink_report) {
         if (unlink(unlink_report) != 0) abort();
@@ -145,10 +169,14 @@ void gtk_main(void)
         printf("tick:1:%d\n", more);
         if (more != 1) abort();
         snapshot(2);
+        click(2, 0);
         more = tick_fn(NULL);
         printf("tick:2:%d\n", more);
         if (more != 0) abort();
         snapshot(3);
+        if (item(label[5])->visible) abort();
+        click(3, 1);
+        click(3, 1);
     }
     unsigned before = item(label[0])->writes;
     int stale = tick_fn(NULL); /* model a spurious late invocation, not GTK's guaranteed schedule */
@@ -157,5 +185,7 @@ void gtk_main(void)
         puts("close-after-timer");
         close_fn(win, NULL);
     }
+    click(4, 0);
+    if (timer_installs != 1) abort();
     printf("main-return:%u:%u\n", main_level, removals);
 }
