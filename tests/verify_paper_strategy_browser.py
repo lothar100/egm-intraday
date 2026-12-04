@@ -467,7 +467,7 @@ def verify_parent_comparison(journal_args, packets, work, env, has_compiler):
     print("PASS: recorded-parent comparison, six literal paired rows, two denominators, refusal controls and queue isolation")
 
 
-def compare_callbacks(args, rows, inputs, env):
+def compare_callbacks(args, rows, inputs, env, *, attached=True):
     moved = []
     with subprocess.Popen([sys.executable, BROWSER, *args, "--gtk"], env=dict(env, EGM_TEST_COMPARE_PARENT="1"),
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
@@ -491,8 +491,64 @@ def compare_callbacks(args, rows, inputs, env):
     transcript = (prefix + out).decode()
     assert transcript.endswith("CLOSED\n")
     assert transcript.count("WINDOW:EGM | Strategy Detail | OFFLINE") == 2
-    assert re.findall(r"BODY<\n(.*?)\n>BODY", transcript, re.S) == [rows[i]["detail"] for i in (4, 5, 1, 4, 7, 0)]
+    bodies = re.findall(r"BODY<\n(.*?)\n>BODY", transcript, re.S)
+    assert bodies == [rows[i]["detail"] for i in (4, 5, 1, 4, 7, 0)]
+    child = "Sessions resolved on both sides: Dev 2/2 · Eval 3/4 (pinned roster)" if attached else "No evaluation ledger attached"
+    assert re.findall(r"^BUTTON:(.+)$", transcript, re.M) == [
+        "1. route | Root · no parent", "2. renamed | Rejected · duplicateRecipe",
+        "3. unsupported | Rejected · unsupportedRecipe", "4. orphan | Rejected · parentNotAdmitted",
+        f"5. fixed | {child}", "6. withdrawn | Child skipped as sealed", "7. extra | Rejected · admissionCap",
+        "8. fixed | Rejected · aliasAlreadySubmitted", "9. late | Rejected · attemptBudget", "Review unresolved sessions"]
+    assert rows[4]["attemptId"] != rows[7]["attemptId"]
+    assert rows[4]["attemptId"] in bodies[3] and rows[7]["attemptId"] in bodies[4]
     print("PASS: parent comparison and legacy Detail bytes agree with headless selection after moving journal and four packets")
+
+
+def retained_comparison_labels(inputs):
+    sys.path.insert(0, str(ROOT / "tests"))
+    import verify_paper_strategy_history as history
+    sys.path.insert(0, str(ROOT / "ops"))
+    from paper_strategy_gtk import attempt_button_label
+
+    seal = "7861f9ba37e09ff435988944610fe15c996dafbee3862bc8411cef8db55e79a5"
+    genesis = "c5a7fdcc10bc2d3f6b21268e7dca61bde36b43a69bf2e2d3d7a0e0c07fc0c65e"
+    head = "717dd1a758a3cc30e2d2d036fbc5fb12689f5750a2f500a31b79aab57498ddf1"
+    with TemporaryDirectory() as name:
+        work = Path(name)
+        env = history.gtk_environment(work)
+        packets = []
+        for case in ("success", "failure", "deferred", "mixed"):
+            directory = shutil.copytree(inputs / case, work / case)
+            if case == "failure":
+                # File-only kits omit the empty results directory of the zero-result packet.
+                (directory / "results").mkdir(exist_ok=True)
+            packets.append((directory, history.sha((directory / "queue-input.json").read_bytes()),
+                            history.sha((directory / "queue-receipt.json").read_bytes())))
+        for state, pin in (("journal", genesis), ("attached", head)):
+            journal = shutil.copytree(inputs / state, work / state)
+            args = [journal, "--seal-sha256", seal, "--current-head-sha256", pin]
+            args += [*history.queue_args(packets), "--unresolved-sessions", "--compare-parent"]
+            rows = value(cli(BROWSER, *args, env=env))["attempts"]
+            args.extend(["--attempt-id", rows[4]["attemptId"]])
+            compare_callbacks(args, rows, [journal, *(p[0] for p in packets)], env, attached=state == "attached")
+
+        # The retained scorer's frozen rows include a genuine zero; the open halt remains in the roster.
+        split = rows[4]["parentComparison"]["splits"][1]
+        assert [(s["sessionId"], s["childMatchedNet"], s["parentMatchedNet"]) for s in split["sessions"]] == [
+            ("eval-follow", "-0.02", "-0.02"), ("eval-chop", "-0.08", "0.00"),
+            ("eval-halt", None, None), ("eval-expiry", "0.00", "0.00")]
+        varied = dict(rows[4], parentComparison=dict(status="compared", splits=[
+            dict(split="dev", paired=0, total=2), dict(split="eval", paired=4, total=4)]))
+        assert attempt_button_label(varied) == "5. fixed | Sessions resolved on both sides: Dev 0/2 · Eval 4/4 (pinned roster)"
+        # These role-specific states do not occur on the attached teaching journal.
+        for role in ("child", "parent"):
+            for status, expected in (("missingResult", f"No recorded {role} result"),
+                                     ("skipped", f"{role.title()} skipped as sealed")):
+                row = dict(rows[4], parentComparison=dict(status=status, role=role))
+                assert attempt_button_label(row) == "5. fixed | " + expected
+        plain = [journal, "--seal-sha256", seal, "--current-head-sha256", head]
+        native(work, plain, value(cli(BROWSER, *plain)), journal, genesis)
+        print("PASS: captured comparison buttons, resolved denominators, unavailable reasons and ordinary labels")
 
 
 def verify_unresolved(release, work):
@@ -598,6 +654,10 @@ def verify_unresolved(release, work):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--retained-comparison-labels"]:
+        _, _, inputs = sys.argv
+        retained_comparison_labels(Path(inputs).resolve(strict=True))
+        sys.exit(0)
     if sys.argv[1:2] == ["--retained-costs"]:
         _, _, path, seal, head = sys.argv
         assert shutil.which("cc"), "Retained GTK acceptance requires a C compiler"

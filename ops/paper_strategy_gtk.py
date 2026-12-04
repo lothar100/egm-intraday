@@ -59,6 +59,30 @@ class Gtk:
             setattr(self, name, fun)
 
 
+def attempt_button_label(row):
+    comparison = row.get("parentComparison")
+    if comparison is None:
+        return row["title"]
+    name = row["title"].partition(" | ")[0]
+    status = comparison["status"]
+    if status == "compared":
+        counts = [f'{split["split"].title()} {split["paired"]}/{split["total"]}' for split in comparison["splits"]]
+        label = f"Sessions resolved on both sides: {' · '.join(counts)} (pinned roster)"
+    elif status == "root":
+        label = "Root · no parent"
+    elif status == "rejected":
+        label = f'Rejected · {comparison["reason"]}'
+    elif status == "skipped":
+        label = f'{comparison["role"].title()} skipped as sealed'
+    elif status == "noAttachment":
+        label = "No evaluation ledger attached"
+    elif status == "missingResult":
+        label = f'No recorded {comparison["role"]} result'
+    else:
+        raise ValueError("Unknown parent comparison status")
+    return f"{name} | {label}"
+
+
 def session_evidence(entry):
     owner = entry["journalAttemptId"]
     if owner is None:
@@ -184,7 +208,7 @@ class Browser:
         self.g.gtk_container_add(scroller, items)
         self.g.gtk_box_pack_start(box, scroller, 1, 1, 0)
         for key, row in self.rows.items():
-            button = self.g.gtk_button_new_with_label(row["title"].encode())
+            button = self.g.gtk_button_new_with_label(attempt_button_label(row).encode())
             self.g.gtk_box_pack_start(items, button, 0, 0, 0)
             self.bind(button, b"clicked", lambda k=key: self.select(k))
         if "unresolvedSessions" in self.plan:
