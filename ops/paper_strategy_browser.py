@@ -1,6 +1,7 @@
 """Browse one verified synthetic paper strategy history. No engine, network or trading controls."""
 import argparse
 from decimal import Decimal
+from functools import partial
 import os
 from pathlib import Path
 import secrets
@@ -344,10 +345,10 @@ def explain_costs(entry, verified):
 
 
 def browser_plan(journal, seal, head, selected, runs=(), review_unresolved=False, compare_parent=False, explain=False,
-                 queue_notices=False):
+                 queue_notices=False, *, try_shared=False):
     require(not queue_notices or runs, "--queue-notices requires at least one --queue-run")
     require(not review_unresolved or runs, "Reviewing unresolved sessions requires at least one queue receipt")
-    verified = read_current_for_browser(journal, seal, head, include_scorer=explain)
+    verified = read_current_for_browser(journal, seal, head, include_scorer=explain, try_shared=try_shared)
     rows = [{
         "attemptId": e["attempt"]["attemptId"], "title": row_title(e),
         "versionSha256": e["attempt"]["versionSha256"], "lifecycle": e["lifecycle"],
@@ -463,6 +464,15 @@ def open_review(target, pin):
     return review_inputs(target.parent, strict_json(raw))
 
 
+def switch_saved_review(parent, options, name, pin):
+    require(PART.fullmatch(name), "Invalid sibling filename")
+    journal, seal, head, runs = open_review(parent / name, pin)
+    return browser_plan(journal, seal, head, None, runs, try_shared=True,
+                        review_unresolved=bool(runs) and options["review_unresolved"],
+                        queue_notices=bool(runs) and options["queue_notices"],
+                        compare_parent=options["compare_parent"], explain=options["explain"])
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__, epilog=(
         "For example, add --save-review review.json to a verified direct invocation. Later, use "
@@ -505,6 +515,8 @@ def main():
     if a.save_review and (a.gtk or a.attempt_id is not None or a.unresolved_sessions or
                           a.compare_parent or a.explain_costs or a.queue_notices):
         cli.error("--save-review accepts evidence arguments only")
+    options = dict(review_unresolved=a.unresolved_sessions, queue_notices=a.queue_notices,
+                   compare_parent=a.compare_parent, explain=a.explain_costs)
     journal, seal, head, runs = a.journal, a.seal_sha256, a.current_head_sha256, a.queue_run or []
     try:
         if a.save_review:
@@ -512,14 +524,14 @@ def main():
             return 0
         if a.open_review:
             journal, seal, head, runs = open_review(a.open_review, a.review_sha256)
-        plan = browser_plan(journal, seal, head, a.attempt_id, runs, a.unresolved_sessions,
-                            compare_parent=a.compare_parent, explain=a.explain_costs, queue_notices=a.queue_notices)
+        plan = browser_plan(journal, seal, head, a.attempt_id, runs, **options)
     except (OSError, ValueError, TypeError, KeyError, IndexError, RecursionError) as error:
         print(f"Paper strategy browser could not open the journal: {error}", file=sys.stderr)
         return 1
     if a.gtk:
         from paper_strategy_gtk import display
-        return display(plan, dark=a.appearance == "dark")
+        switch = partial(switch_saved_review, a.open_review.parent, options) if a.open_review else None
+        return display(plan, dark=a.appearance == "dark", switch=switch)
     sys.stdout.buffer.write(wire(plan))
     return 0
 

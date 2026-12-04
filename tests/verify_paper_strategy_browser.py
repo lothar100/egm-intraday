@@ -855,7 +855,162 @@ def verify_unresolved(release, work):
           "alias and ambiguity refusal, atomic rejection of damaged fourth receipt")
 
 
-def retained_saved_review(inputs):
+def verify_switch_lock_errors(journal):
+    import errno
+    from unittest.mock import patch
+    sys.path.insert(0, str(ROOT / "ops"))
+    import strategy_lifecycle as lifecycle
+
+    for number in (errno.EAGAIN, errno.EACCES, errno.EIO):
+        with patch.object(fcntl, "flock", side_effect=OSError(number, "injected lock error")) as syscall:
+            try:
+                with lifecycle.lock(journal, shared=True, read_only=True, try_shared=True):
+                    raise AssertionError("failed lock admitted capture")
+            except lifecycle.JournalBusy:
+                assert number == errno.EAGAIN
+            except OSError as error:
+                assert number != errno.EAGAIN and error.errno == number
+            syscall.assert_called_once()
+            fd, operation = syscall.call_args.args
+            assert operation == fcntl.LOCK_SH | fcntl.LOCK_NB
+            try:
+                os.fstat(fd)
+            except OSError as error:
+                assert error.errno == errno.EBADF
+            else:
+                raise AssertionError("failed capture leaked its lock fd")
+
+
+def switch_review_callbacks(root, a, pin_a, b, pin_b, direct, packets, a_plan, b_plan):
+    import time
+    work = root.parent
+    abi = work / "switch-abi"
+    abi.mkdir()
+    so = abi / "libgtk-3.so.0"
+    subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-DTEST_APP_DARK", "-fPIC",
+                    "-shared", "-o", so, ROOT / "tests/fake_strategy_browser_gtk.c"], check=True, timeout=TIMEOUT)
+    for lib in ("libgdk-3.so.0", "libgobject-2.0.so.0"):
+        (abi / lib).symlink_to(so.name)
+    trace = work / "switch.trace"
+    env = dict(os.environ, LD_LIBRARY_PATH=str(abi), WAYLAND_DISPLAY="fake-wayland", XDG_RUNTIME_DIR=str(work),
+               EGM_TEST_SWITCH="1", EGM_TEST_GTK_TRACE=str(trace), PATH="")
+    env.pop("WAYLAND_SOCKET", None)
+    initial = ["--open-review", a, "--review-sha256", pin_a]
+    verify_switch_lock_errors(root / "journal")
+    # Observe the original read-only blocking syscall for direct and initial saved captures.
+    assert locked_read(root / "attached", direct) == cli(BROWSER, *direct).stdout
+    assert locked_read(root / "attached", initial) == cli(BROWSER, *initial).stdout
+    command = [sys.executable, "-B", BROWSER, *initial, "--gtk", "--appearance", "dark", "--queue-notices"]
+    rows_a, rows_b = a_plan["attempts"], b_plan["attempts"]
+    with subprocess.Popen(command, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE) as proc:
+        def receive():
+            data = b""
+            until = time.monotonic() + TIMEOUT
+            while not data.endswith(b"AWAIT\n"):
+                assert select.select([proc.stdout], [], [], max(0, until - time.monotonic()))[0], "switch GTK stalled"
+                part = os.read(proc.stdout.fileno(), 65536)
+                assert part, proc.stderr.read()
+                data += part
+            return data[:-6].decode()
+
+        def step(line):
+            proc.stdin.write((line + "\n").encode())
+            proc.stdin.flush()
+            return receive()
+
+        def click(label):
+            return step("click " + label)
+
+        def body(text, row):
+            assert re.findall(r"^BODY<\n(.*?)\n>BODY$", text, re.M | re.S) == [row["detail"]]
+
+        def draft(name, pin):
+            step("name " + name)
+            step("pin " + pin)
+
+        opener = "Open another saved review..."
+        invalid = "SELECT:Could not verify this saved review. Check the filename, digest and inputs.\n"
+        try:
+            initial_text = receive()
+            body(initial_text, rows_a[0])
+            body(click(rows_a[4]["title"]), rows_a[4])
+            click("Queue notices (2 unread)")
+            assert "COUNT:Queue notices (1 unread)" in click("Mark reviewed")
+            assert "WINDOW:EGM | Open saved review | OFFLINE" in click(opener)
+            assert click(opener) == ""  # Present the existing prompt.
+            draft(b.name, pin_b)
+            click("Cancel")
+            click(opener)
+            assert click("Open review") == invalid  # A fresh prompt starts empty.
+            for name, pin in ((a.name, pin_b), (b.name, pin_a), ("../" + b.name, pin_b),
+                              ("missing.json", pin_b), (b.name, "g" * 64), (b.name, pin_b + "0")):
+                draft(name, pin)
+                assert click("Open review") == invalid
+
+            # Correct descriptor digest but a genuinely advanced genesis journal.
+            attachment = root / "journal/0001-evidence.json"
+            shutil.copy2(root / "attached" / attachment.name, attachment)
+            try:
+                draft(b.name, pin_b)
+                assert click("Open review") == invalid
+            finally:
+                attachment.unlink()
+            ledger = packets[-1][0] / "results/01/evaluation-ledger.json"
+            moved = ledger.rename(work / "saved-ledger")
+            try:
+                ledger.write_bytes(b"{}")
+                draft(a.name, pin_a)
+                assert click("Open review") == invalid
+            finally:
+                moved.replace(ledger)
+            draft(b.name, pin_b)
+            with (root / "journal/.writer.lock").open("rb") as writer:
+                fcntl.flock(writer, fcntl.LOCK_EX)
+                start = time.monotonic()
+                assert click("Open review") == "SELECT:This review's journal is busy. Try again.\n"
+                busy_ms = (time.monotonic() - start) * 1000
+                # Same A windows and unread state; none was closed or rebuilt by any refusal.
+                assert click("Queue notices (1 unread)") == ""
+                assert "Notice 2 of 2" in click("Next notice")
+                selected = click(rows_a[7]["title"])
+                body(selected, rows_a[7])
+                assert "WINDOW:" not in selected
+                step("keep " + rows_a[7]["title"])
+
+            # Same prompt and unchanged draft after releasing B's writer.
+            start = time.monotonic()
+            success = click("Open review")
+            switch_ms = (time.monotonic() - start) * 1000
+            body(success, rows_b[0])
+            assert "BUTTON:Queue notices" not in success and "BUTTON:" + opener in success
+            assert step("stale") == ""  # A's saved clicked trampoline/token cannot select in B.
+            old = root.rename(work / "moved-during-b")
+            try:
+                step("close detail")
+                body(click(rows_b[4]["title"]), rows_b[4])
+            finally:
+                old.rename(root)
+            click(opener)
+            draft(a.name, pin_a)
+            again = click("Open review")
+            body(again, rows_a[0])
+            assert "BUTTON:Queue notices (2 unread)" in again
+            assert "Notice 1 of 2 · Unread" in click("Queue notices (2 unread)")
+            click(opener)  # Closing main must also dispose the open draft and all A children.
+            tail, err = proc.communicate(b"close main\n", timeout=TIMEOUT)
+            assert tail == b"CLOSED\n" and not err and proc.returncode == 0
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate()
+    calls = trace.read_text().splitlines()
+    assert all(calls.count(event) == 1 for event in ("init", "write-property", "read-property", "unset"))
+    print(f"PASS: saved GTK A/B/A, busy reply {busy_ms:.1f} ms, retry {switch_ms:.1f} ms, stale signals, "
+          "moved inputs, one Dark initialization and blocking compatibility")
+
+
+def retained_saved_review(inputs, *, switching=False):
     sys.path.insert(0, str(ROOT / "tests"))
     import verify_paper_strategy_history as history
 
@@ -942,6 +1097,9 @@ def retained_saved_review(inputs):
         assert pin_b != pin_a and (result.returncode, result.stderr, result.stdout) == (0, b"", pin_b.encode() + b"\n")
         baseline_b = cli(BROWSER, *other)
         assert baseline_b.returncode == 0 and not baseline_b.stderr
+        if switching:
+            switch_review_callbacks(root, a, pin_a, b, pin_b, direct, packets,
+                                    value(cli(BROWSER, *direct, *flags, "--queue-notices")), json.loads(baseline_b.stdout))
         a.write_bytes(raw_b)
         fail(reopen(pin_a, "--gtk"), "Review SHA-256 mismatch")
         parity(pin_b, baseline_b.stdout)
@@ -1020,9 +1178,9 @@ def retained_saved_review(inputs):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--retained-saved-review"]:
+    if sys.argv[1:2] in (["--retained-saved-review"], ["--retained-review-switch"]):
         _, _, directory = sys.argv
-        retained_saved_review(Path(directory).resolve(strict=True))
+        retained_saved_review(Path(directory).resolve(strict=True), switching=sys.argv[1] == "--retained-review-switch")
         sys.exit(0)
     if sys.argv[1:2] == ["--retained-queue-notices"]:
         _, _, directory = sys.argv

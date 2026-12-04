@@ -1,8 +1,11 @@
 """Local GTK 3 presentation of the already verified, in-memory strategy browser plan."""
 import ctypes as c
+from itertools import count
 import os
 import re
 import sys
+
+from strategy_lifecycle import JournalBusy
 
 
 def wayland_configured():
@@ -18,7 +21,7 @@ class GValue(c.Structure):
     _fields_ = [("storage", c.c_uint64 * 3)]
 
 
-def display(plan, *, dark=False):
+def display(plan, *, dark=False, switch=None):
     if not wayland_configured():
         print("Paper strategy browser needs a local Linux Wayland session for --gtk.", file=sys.stderr)
         return 3
@@ -27,7 +30,7 @@ def display(plan, *, dark=False):
         print("App Dark requires the Linux x64 GTK 3 ABI.", file=sys.stderr)
         return 3
     try:
-        gtk = Gtk(dark=dark, notices="queueNotices" in plan)
+        gtk = Gtk(dark=dark, notices="queueNotices" in plan, switching=switch is not None)
     except (OSError, AttributeError):
         print("Paper strategy browser needs the GTK 3 native libraries.", file=sys.stderr)
         return 3
@@ -38,12 +41,12 @@ def display(plan, *, dark=False):
     if dark and not gtk.request_dark():
         print("GTK could not verify the app-local dark preference.", file=sys.stderr)
         return 3
-    Browser(gtk, plan).run()
+    Browser(gtk, plan, switch).run()
     return 0
 
 
 class Gtk:
-    def __init__(self, *, dark=False, notices=False):
+    def __init__(self, *, dark=False, notices=False, switching=False):
         p, i, u, s, v = c.c_void_p, c.c_int, c.c_uint, c.c_char_p, None
         self.callback = c.CFUNCTYPE(None, p, p)
         gtk = c.CDLL("libgtk-3.so.0")
@@ -65,6 +68,9 @@ class Gtk:
             (gtk, "gtk_text_view_set_cursor_visible", v, p, i), (gtk, "gtk_text_view_set_wrap_mode", v, p, i),
             (gtk, "gtk_text_view_get_buffer", p, p), (gtk, "gtk_text_buffer_set_text", v, p, s, i),
         ]
+        if switching:
+            signatures.extend([(gtk, "gtk_entry_new", p), (gtk, "gtk_entry_get_text", s, p),
+                               (gtk, "gtk_entry_set_max_length", v, p, i)])
         if notices:
             signatures.append((gtk, "gtk_button_set_label", v, p, s))
         if dark:
@@ -144,29 +150,54 @@ def session_evidence(entry):
 
 
 class Browser:
-    def __init__(self, gtk, plan):
+    def __init__(self, gtk, plan, switch):
         self.g = gtk
-        self.plan = plan
-        self.rows = {r["attemptId"]: r for r in plan["attempts"]}
+        self.switch = switch
+        self.prompt = None
+        self.checking = False
+        self.prompt_actions = []
+        self.prompt_closed = self.g.callback(self.close_prompt)
+        self.actions = {}
+        self.tokens = count(1)
+        self.clicked = self.g.callback(self.dispatch)
+        self.paper_closed = self.g.callback(self.close_paper)
         self.paper = self.detail = self.buffer = None
-        # Keep C trampolines alive throughout gtk_main. Reopened Details share one destroy callback.
+        # Tokens are owned by the list of controls that registered them.
         self.callbacks = []
         self.detail_closed = self.g.callback(self.close_detail)
         self.review = None
         self.review_callbacks = []
         self.review_closed = self.g.callback(self.close_review)
         self.notices_window = None
-        self.notice_index = 0
         self.reviewed_notices = set()
         self.notice_callbacks = []
         self.notices_closed = self.g.callback(self.close_notices)
+        self.set_plan(plan)
+
+    def set_plan(self, plan):
+        self.plan = plan
+        self.rows = {r["attemptId"]: r for r in plan["attempts"]}
         self.selected = plan["selectedAttemptId"]
+        self.notice_index = 0
+        self.reviewed_notices.clear()
+
+    def dispatch(self, _widget, token):
+        action = self.actions.get(token)
+        if action is not None:
+            action()
 
     def bind(self, widget, signal, action, callbacks=None):
-        fn = self.g.callback(lambda *_: action())
-        keep = self.callbacks if callbacks is None else callbacks
-        keep.append(fn)
-        self.g.g_signal_connect_data(widget, signal, fn, None, None, 0)
+        # A single session-owned C trampoline outlives every widget. A retired
+        # token cannot address an action on a later plan, even if GTK reuses a pointer.
+        token = next(self.tokens)
+        (self.callbacks if callbacks is None else callbacks).append(token)
+        self.actions[token] = action
+        self.g.g_signal_connect_data(widget, signal, self.clicked, token, None, 0)
+
+    def retire(self, tokens):
+        for token in tokens:
+            del self.actions[token]
+        tokens.clear()
 
     def window(self, title, width, height):
         w = self.g.gtk_window_new(0)
@@ -200,12 +231,16 @@ class Browser:
         else:
             self.g.gtk_window_present(self.detail)
 
-    def close_detail(self, *_unused):
+    def close_detail(self, widget, _data):
+        if widget != self.detail:
+            return
         self.detail = self.buffer = None
 
-    def close_review(self, *_unused):
+    def close_review(self, widget, _data):
+        if widget != self.review:
+            return
         self.review = None
-        self.review_callbacks.clear()
+        self.retire(self.review_callbacks)
 
     def open_review(self):
         if self.review is not None:
@@ -237,9 +272,11 @@ class Browser:
         unread = len(self.plan["queueNotices"]) - len(self.reviewed_notices)
         return f"Queue notices ({unread} unread)".encode()
 
-    def close_notices(self, *_unused):
+    def close_notices(self, widget, _data):
+        if widget != self.notices_window:
+            return
         self.notices_window = None
-        self.notice_callbacks.clear()
+        self.retire(self.notice_callbacks)
 
     def show_notice(self, step=0, mark=False):
         entries = self.plan["queueNotices"]
@@ -286,18 +323,86 @@ class Browser:
         self.g.g_signal_connect_data(self.notices_window, b"destroy", self.notices_closed, None, None, 0)
         self.g.gtk_widget_show_all(self.notices_window)
 
-    def close_paper(self):
+    def close_prompt(self, widget, _data):
+        if widget == self.prompt:
+            self.prompt = self.filename = self.digest = self.feedback = None
+            self.retire(self.prompt_actions)
+
+    def ask_switch(self):
+        if self.prompt is not None:
+            self.g.gtk_window_present(self.prompt)
+            return
+        self.prompt = self.window(b"EGM | Open saved review | OFFLINE", 550, 240)
+        box = self.g.gtk_box_new(1, 8)
+        self.g.gtk_container_add(self.prompt, box)
+
+        def entry(label, limit):
+            self.g.gtk_box_pack_start(box, self.g.gtk_label_new(label), 0, 0, 0)
+            widget = self.g.gtk_entry_new()
+            # Leave room for an invalid overlength value, so truncation cannot turn it valid.
+            self.g.gtk_entry_set_max_length(widget, limit + 1)
+            self.g.gtk_box_pack_start(box, widget, 0, 0, 0)
+            return widget
+
+        self.filename = entry(b"Review filename in this folder", 128)
+        self.digest = entry(b"Separately retained review SHA-256", 64)
+        self.feedback = self.g.gtk_label_new(b"")
+        self.g.gtk_box_pack_start(box, self.feedback, 0, 0, 0)
+        for label, action in ((b"Open review", self.submit_switch),
+                              (b"Cancel", lambda: self.g.gtk_widget_destroy(self.prompt))):
+            button = self.g.gtk_button_new_with_label(label)
+            self.g.gtk_box_pack_start(box, button, 0, 0, 0)
+            self.bind(button, b"clicked", action, self.prompt_actions)
+        self.g.g_signal_connect_data(self.prompt, b"destroy", self.prompt_closed, None, None, 0)
+        self.g.gtk_widget_show_all(self.prompt)
+
+    def submit_switch(self):
+        if self.checking:
+            return
+        self.checking = True
+        try:
+            try:
+                name = self.g.gtk_entry_get_text(self.filename).decode("ascii")
+                pin = self.g.gtk_entry_get_text(self.digest).decode("ascii")
+                plan = self.switch(name, pin)
+            except JournalBusy:
+                self.g.gtk_label_set_text(self.feedback, b"This review's journal is busy. Try again.")
+                return
+            except Exception:
+                # ctypes signal callbacks have no Python caller to receive validation or IO errors.
+                self.g.gtk_label_set_text(self.feedback, b"Could not verify this saved review. Check the filename, digest and inputs.")
+                return
+            self.close_children()
+            self.retire(self.callbacks)
+            self.g.gtk_widget_destroy(self.content)
+            self.set_plan(plan)
+            self.render()
+        finally:
+            self.checking = False
+
+    def close_children(self):
+        if self.prompt is not None:
+            self.g.gtk_widget_destroy(self.prompt)
         if self.notices_window is not None:
             self.g.gtk_widget_destroy(self.notices_window)
         if self.review is not None:
             self.g.gtk_widget_destroy(self.review)
         if self.detail is not None:
             self.g.gtk_widget_destroy(self.detail)
+
+    def close_paper(self, _widget, _data):
+        self.close_children()
+        self.retire(self.callbacks)
         self.g.gtk_main_quit()
 
     def run(self):
         self.paper = self.window(b"EGM | Paper Strategies | OFFLINE", 680, 500)
-        box = self.g.gtk_box_new(1, 8)
+        self.g.g_signal_connect_data(self.paper, b"destroy", self.paper_closed, None, None, 0)
+        self.render()
+        self.g.gtk_main()
+
+    def render(self):
+        box = self.content = self.g.gtk_box_new(1, 8)
         self.g.gtk_container_add(self.paper, box)
         warning = self.plan["scope"] + "\nCurrent head at open: " + self.plan["headSha256"]
         if "parentComparison" in self.rows[self.selected]:
@@ -316,6 +421,10 @@ class Browser:
             button = self.g.gtk_button_new_with_label(attempt_button_label(row).encode())
             self.g.gtk_box_pack_start(items, button, 0, 0, 0)
             self.bind(button, b"clicked", lambda k=key: self.select(k))
+        if self.switch is not None:
+            button = self.g.gtk_button_new_with_label(b"Open another saved review...")
+            self.g.gtk_box_pack_start(box, button, 0, 0, 0)
+            self.bind(button, b"clicked", self.ask_switch)
         if "unresolvedSessions" in self.plan:
             review = self.g.gtk_button_new_with_label(b"Review unresolved sessions")
             self.g.gtk_box_pack_start(box, review, 0, 0, 0)
@@ -324,7 +433,5 @@ class Browser:
             self.notice_opener = self.g.gtk_button_new_with_label(self.notice_count_label())
             self.g.gtk_box_pack_start(box, self.notice_opener, 0, 0, 0)
             self.bind(self.notice_opener, b"clicked", self.open_notices)
-        self.bind(self.paper, b"destroy", self.close_paper)
         self.g.gtk_widget_show_all(self.paper)
         self.select(self.selected)
-        self.g.gtk_main()

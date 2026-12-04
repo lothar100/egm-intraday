@@ -6,11 +6,17 @@
 #include <string.h>
 
 typedef void (*callback)(void *, void *);
-typedef struct { callback event; int dead; } widget;
-static widget parts[150], *paper, *detail, *review, *notices, *buttons[40];
+typedef struct widget {
+    callback event;
+    void *data;
+    struct widget *parent;
+    int dead, on_destroy, limit;
+    char text[520];
+} widget;
+static widget parts[800], *paper, *detail, *review, *notices, *prompt, *buttons[200];
 static int n, windows, clicked, quit, presents;
 
-static widget *make(void) { assert(n < 150); return &parts[n++]; }
+static widget *make(void) { assert(n < 800); return &parts[n++]; }
 
 static void trace(const char *event)
 {
@@ -115,17 +121,18 @@ void gtk_window_set_title(void *w, const char *s)
     if (!strcmp(s, "EGM | Paper Strategies | OFFLINE")) paper = w;
     else if (!strcmp(s, "EGM | Strategy Detail | OFFLINE")) detail = w;
     else if (!strcmp(s, "EGM | Queue Notices | OFFLINE")) notices = w;
+    else if (!strcmp(s, "EGM | Open saved review | OFFLINE")) prompt = w;
     else { assert(!strcmp(s, "EGM | Unresolved Sessions | OFFLINE")); review = w; }
     printf("WINDOW:%s\n", s);
 }
 void gtk_window_set_default_size(void *w, int a, int b) { assert(w && a > 0 && b > 0); }
 void gtk_container_set_border_width(void *w, unsigned px) { assert(w && px > 0); }
-void gtk_window_present(void *w) { assert((w == detail || w == review || w == notices) && !((widget *)w)->dead); ++presents; }
-void gtk_widget_show_all(void *w) { assert(w == paper || w == detail || w == review || w == notices); }
+void gtk_window_present(void *w) { assert((w == detail || w == review || w == notices || w == prompt) && !((widget *)w)->dead); ++presents; }
+void gtk_widget_show_all(void *w) { assert(w == paper || w == detail || w == review || w == notices || w == prompt); }
 void *gtk_box_new(int o, int space) { assert(o == 1 && space > 0); return make(); }
 void gtk_box_pack_start(void *b, void *ch, int e, int f, unsigned pad)
-{ assert(b && ch && e == f && pad == 0); }
-void gtk_container_add(void *w, void *child) { assert(w && child); }
+{ assert(b && ch && e == f && pad == 0); ((widget *)ch)->parent = b; }
+void gtk_container_add(void *w, void *child) { assert(w && child); ((widget *)child)->parent = w; }
 void *gtk_label_new(const char *txt)
 {
     assert(txt);
@@ -139,12 +146,17 @@ void gtk_label_set_text(void *w, const char *txt) { assert(w && txt); printf("SE
 void *gtk_scrolled_window_new(void *h, void *v) { assert(!h && !v); return make(); }
 void *gtk_button_new_with_label(const char *s)
 {
-    assert(s && clicked < 40);
-    printf("BUTTON:%s\n", s); return buttons[clicked++] = make();
+    assert(s && clicked < 200);
+    widget *button = buttons[clicked++] = make();
+    assert(strlen(s) < sizeof button->text);
+    strcpy(button->text, s);
+    printf("BUTTON:%s\n", s);
+    return button;
 }
 void gtk_button_set_label(widget *w, const char *s)
 {
     assert(w && !w->dead && s);
+    assert(strlen(s) < sizeof w->text); strcpy(w->text, s);
     printf("COUNT:%s\n", s);
 }
 void *gtk_text_view_new(void) { return make(); }
@@ -156,20 +168,34 @@ void gtk_text_buffer_set_text(void *w, const char *s, int len)
 { assert(w && s && len == -1 && !detail->dead); printf("BODY<\n%s\n>BODY\n", s); }
 unsigned long g_signal_connect_data(widget *w, const char *sig, callback cb, void *data, void *cleanup, int flags)
 {
-    assert(w && !w->event && cb && !data && !cleanup && !flags);
-    assert(!strcmp(sig, (w == paper || w == detail || w == review || w == notices) ? "destroy" : "clicked"));
+    assert(w && !w->event && cb && !cleanup && !flags);
+    w->on_destroy = !strcmp(sig, "destroy");
+    assert(w->on_destroy ? !data : !strcmp(sig, "clicked"));
     w->event = cb;
+    w->data = data;
     return 1;
 }
 void gtk_widget_destroy(widget *w)
 {
-    assert(w && !w->dead && w->event); w->dead = 1; w->event(w, NULL);
+    assert(w && !w->dead);
+    w->dead = 1;
+    if (w->event && w->on_destroy) w->event(w, w->data);
+    w->event = NULL;
+    w->data = NULL;
+    memset(w->text, 0, sizeof w->text);
+    for (int i = 0; i < n; ++i)
+        if (parts[i].parent == w && !parts[i].dead) gtk_widget_destroy(&parts[i]);
 }
+void *gtk_entry_new(void) { return make(); }
+void gtk_entry_set_max_length(widget *entry, int limit)
+{ assert(entry && (limit == 65 || limit == 129) && !entry->text[0]); entry->limit = limit; }
+const char *gtk_entry_get_text(widget *entry)
+{ assert(entry && !entry->dead && entry->limit); return entry->text; }
 void gtk_main_quit(void) { ++quit; }
 static void click(int index)
 {
     assert(index >= 0 && index < clicked && buttons[index]->event);
-    buttons[index]->event(buttons[index], NULL);
+    buttons[index]->event(buttons[index], buttons[index]->data);
 }
 
 static void unresolved_review(void)
@@ -248,8 +274,55 @@ static void queue_notices(int count)
     puts("CLOSED");
 }
 
+/* Drive the production callbacks from the retained verifier while it holds or moves inputs. */
+static void switch_session(void)
+{
+    char line[600];
+    callback stale = NULL;
+    widget *previous = NULL;
+    void *old_token = NULL;
+    while (!quit) {
+        puts("AWAIT");
+        fflush(stdout);
+        assert(fgets(line, sizeof line, stdin));
+        line[strcspn(line, "\n")] = 0;
+        if (!strncmp(line, "click ", 6) || !strncmp(line, "keep ", 5)) {
+            int clicked_now = line[0] == 'c';
+            const char *label = strchr(line, ' ') + 1;
+            widget *found = NULL;
+            for (int i = 0; i < clicked; ++i)
+                if (!buttons[i]->dead && !strcmp(buttons[i]->text, label)) {
+                    assert(!found); found = buttons[i];
+                }
+            assert(found && found->event);
+            if (clicked_now) found->event(found, found->data);
+            else { previous = found; stale = found->event; old_token = found->data; }
+        } else if (!strncmp(line, "name ", 5) || !strncmp(line, "pin ", 4)) {
+            const char *value = strchr(line, ' ') + 1;
+            int limit = line[0] == 'n' ? 129 : 65;
+            widget *entry = NULL;
+            for (int i = 0; i < n; ++i) if (!parts[i].dead && parts[i].limit == limit) {
+                assert(!entry); entry = &parts[i];
+            }
+            assert(entry && strlen(value) <= (size_t)limit);
+            strcpy(entry->text, value);
+        } else if (!strcmp(line, "stale")) {
+            assert(previous && previous->dead && !previous->event);
+            stale(previous, old_token);  /* Deliberately replay a retired token after disposal. */
+        } else if (!strcmp(line, "close detail")) gtk_widget_destroy(detail);
+        else if (!strcmp(line, "close main")) gtk_widget_destroy(paper);
+        else { assert(0 && "unexpected switch test command"); }
+    }
+    assert(quit == 1 && paper->dead && detail->dead && (!prompt || prompt->dead) && (!notices || notices->dead));
+    puts("CLOSED");
+}
+
 void gtk_main(void)
 {
+    if (getenv("EGM_TEST_SWITCH")) {
+        switch_session();
+        return;
+    }
     if (getenv("EGM_TEST_QUEUE_NOTICES")) {
         queue_notices(atoi(getenv("EGM_TEST_QUEUE_NOTICES")));
         return;
@@ -266,13 +339,13 @@ void gtk_main(void)
     puts("READY");
     fflush(stdout);
     assert(getchar() == '\n');
-    buttons[4]->event(buttons[4], NULL);
+    buttons[4]->event(buttons[4], buttons[4]->data);
     assert(windows == 2 && presents == 1 && !quit);
     gtk_widget_destroy(detail);
     assert(!quit);
-    buttons[7]->event(buttons[7], NULL);
+    buttons[7]->event(buttons[7], buttons[7]->data);
     assert(windows == 3 && presents == 1 && !quit);
-    buttons[0]->event(buttons[0], NULL);
+    buttons[0]->event(buttons[0], buttons[0]->data);
     assert(windows == 3 && presents == 2 && !quit);
     gtk_widget_destroy(paper);
     assert(quit == 1 && detail->dead);

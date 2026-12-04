@@ -2,6 +2,7 @@
 import argparse
 import base64
 from contextlib import contextmanager
+import errno
 import fcntl
 import os
 from pathlib import Path
@@ -62,8 +63,12 @@ def directory(path, create=False):
     return path
 
 
+class JournalBusy(Exception):
+    """The nonblocking browser capture encountered a conflicting journal lock."""
+
+
 @contextmanager
-def lock(path, create=False, shared=False, read_only=False):
+def lock(path, create=False, shared=False, read_only=False, try_shared=False):
     flags = (os.O_RDONLY if read_only else os.O_RDWR) | os.O_NOFOLLOW | os.O_NONBLOCK
     try:
         fd = os.open(path/LOCK, flags)
@@ -84,7 +89,16 @@ def lock(path, create=False, shared=False, read_only=False):
         st = os.fstat(fd)
         require(stat.S_ISREG(st.st_mode) and st.st_uid == os.geteuid() and st.st_mode & 0o077 == 0,
                 "Expected private stable lock")
-        fcntl.flock(fd, fcntl.LOCK_SH if shared else fcntl.LOCK_EX)
+        if try_shared:
+            require(shared and read_only and not create, "Nonblocking capture requires a read-only shared lock")
+            try:
+                fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except OSError as error:
+                if error.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                    raise JournalBusy() from error
+                raise
+        else:
+            fcntl.flock(fd, fcntl.LOCK_SH if shared else fcntl.LOCK_EX)
         yield
     finally:
         os.close(fd)
@@ -212,10 +226,10 @@ def inspect(dest, seal_pin, expected_head):
         return inspection(state, seal_pin, expected_head)
 
 
-def read_current_for_browser(dest, seal_pin, current_head, *, include_scorer=False):
+def read_current_for_browser(dest, seal_pin, current_head, *, include_scorer=False, try_shared=False):
     require(batch.hexpin(seal_pin) and batch.hexpin(current_head), "Supply independent seal and current head pins")
     dest = directory(dest)
-    with lock(dest, shared=True, read_only=True):
+    with lock(dest, shared=True, read_only=True, try_shared=try_shared):
         state = load(dest, seal_pin)
         require(state is not None and current_head == state["head"], "Current journal head missing or inconsistent")
         snapshot = inspection(state, seal_pin, current_head)
