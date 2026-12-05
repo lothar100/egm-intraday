@@ -19,7 +19,11 @@ internal static class StrategyTimelineProjection
     private sealed record Fill(string Id,string OrderId,string Side,int Units,decimal Price);
     private sealed record NativeAction(int Index,string Owner,string Id,string OrderId,string Type,string Outcome,
         string? Reason,string? Admission,PaperUnitCapEvaluation? UnitCap,Fill? Fill);
-    private sealed record Cycle(string Owner,string Id,Stage[] Observed,NativeAction? Native,int HeldUnits,string? WorkingOrderId);
+    private sealed record Submission(string Owner,string ActionId,int Cut);
+    private sealed record Cycle(string Owner,string Id,Stage[] Observed,NativeAction? Native,int HeldUnits,string? WorkingOrderId)
+    {
+        internal Submission? FillOrigin { get; set; }
+    }
     private sealed record Cut(int Index,long CutMs,string QuoteSha256,string QuoteResult,string HealthState,string? ActiveFault,
         long? FaultSinceMs,Health? HealthEvent,Cycle[] Cycles,Book[] Owners,bool Complete);
     private sealed record Document(int SchemaVersion,string Kind,bool SyntheticOnly,string RunId,string QuoteSha256,string PlanSha256,
@@ -44,10 +48,17 @@ internal static class StrategyTimelineProjection
         var raw=OmarchyPalette.ReadStableRegular(path,1<<17);
         Need(SnapshotCodec.Hash(raw)==EvidenceSha);
         var d=JsonSerializer.Deserialize<Document>(raw,SnapshotCodec.Json) ?? throw new InvalidDataException();
+        Validate(d);
+        return d;
+    }
+
+    private static void Validate(Document d)
+    {
         Need(d is { SchemaVersion:1,Kind:"sealedSyntheticStrategyTimeline",SyntheticOnly:true,NativeTerminal:true,
                    StepMs:5000,Instrument:"TEST",Strategies.Length:2,Cuts.Length:16 } &&
              d.OriginUtc.Offset==TimeSpan.Zero && d.Strategies.Select(s=>s.Key).SequenceEqual(["momentum","range"]));
-        var orders=new Dictionary<string,string>(StringComparer.Ordinal);
+        Need(d.Strategies.All(s=>s.Instrument==d.Instrument));
+        var orders=new Dictionary<string,Submission>(StringComparer.Ordinal);
         var held=d.Strategies.ToDictionary(s=>s.Key,_=>0,StringComparer.Ordinal);
         var actionIds=new HashSet<string>(StringComparer.Ordinal);
         string? fault=null;long? faultStart=null;
@@ -103,25 +114,25 @@ internal static class StrategyTimelineProjection
                     else Need(a.Admission is null);
                     if(a.Reason=="potentialUnitCap") Need(a.Outcome=="rejected" && a.UnitCap is { Passed:false } &&
                         cycle.Observed[^1].Node=="risk");
-                    if(a.Type=="submit" && a.Outcome=="accepted") Need(orders.TryAdd(a.OrderId,key));
+                    if(a.Type=="submit" && a.Outcome=="accepted") Need(orders.TryAdd(a.OrderId,new(key,a.Id,i)));
                     if(a.Fill is { } f)
                     {
                         fills++;
                         Need(a.Type=="fill" && a.Outcome=="accepted" && f.Id==a.Id && f.OrderId==a.OrderId &&
-                             orders.TryGetValue(f.OrderId,out var owner) && owner==key && f.Units>0 && f.Price>0 &&
-                             f.Side is "buy" or "sell");
+                             f.Units>0 && f.Price>0 && f.Side is "buy" or "sell");
+                        Need(orders.TryGetValue(f.OrderId,out var origin) && origin.Owner==key && origin.Cut<i);
+                        cycle.FillOrigin=origin;
                         held[key]+=f.Side=="buy"?f.Units:-f.Units;
                     }
                 }
                 Need(held[key]==book.HeldUnits && held[key]==cycle.HeldUnits && held[key]>=0 && book.WorkingLeaves>=0 &&
                     (book.WorkingOrderId is not null)==(book.WorkingLeaves>0) && book.WorkingOrderId==cycle.WorkingOrderId);
                 if(book.WorkingOrderId is { } working)
-                    Need(orders.TryGetValue(working,out var workingOwner) && workingOwner==key);
+                    Need(orders.TryGetValue(working,out var submission) && submission.Owner==key);
             }
             Need(cut.Owners.Count(o=>o.WorkingOrderId is not null)<=1);
         }
         Need(actions==11 && fills==5 && fault is null && held.Values.All(x=>x==0));
-        return d;
     }
 
     private static StrategyRow Row(Strategy strategy,Cut cut)
@@ -317,6 +328,8 @@ internal static class StrategyTimelineProjection
             string working=r.WorkingOrderId is null?"none":$"{r.WorkingOrderId} ({r.WorkingLeaves} units remaining)";
             string native=cycle.Native is { } a ? $"Native {a.Type} · {a.Outcome} · {a.Id}":
                 "No native order action at this cut.";
+            if(cycle.Native?.Fill is { } fill && cycle.FillOrigin is { } origin)
+                native+=FormattableString.Invariant($"\nSimulated {r.Symbol} fill {fill.Id} · {fill.Side} {fill.Units} @ {fill.Price:F2} · order {fill.OrderId} · submitted by {origin.ActionId} at cut {origin.Cut} ({r.Name})");
             string economicsDetail=finance is null?$"Paper P&L: {r.PaperPnl}":finance.Detail(s.Key,index);
             string body=$"{brief}{age}\n\nSelected run: {doc.RunId}\nSelected strategy: {r.Name} ({r.Symbol})\n" +
                 $"Cycle: {cycle.Id}\n{ClockScope}\n\n{stages}\n\n{native}\n" +

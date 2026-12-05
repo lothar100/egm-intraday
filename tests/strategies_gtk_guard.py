@@ -80,14 +80,75 @@ def stamp(i):
     return f"{i*5//60:02}:{i*5%60:02}"
 
 
-def clock_model(tmp):
+# Literal expectations from the sealed fixture, independent of the projection's order map.
+FILLS = {
+    (3, "Momentum Watch"): "M-part · buy 2 @ 100.12 · order M-1 · submitted by M-enter at cut 2",
+    (6, "Momentum Watch"): "M-final · buy 1 @ 100.21 · order M-1 · submitted by M-enter at cut 2",
+    (8, "Momentum Watch"): "M-closed · sell 3 @ 100.38 · order M-2 · submitted by M-exit at cut 7",
+    (10, "Range Guard"): "R-fill · buy 2 @ 100.41 · order R-1 · submitted by R-enter at cut 9",
+    (12, "Range Guard"): "R-closed · sell 2 @ 100.34 · order R-2 · submitted by R-exit at cut 11",
+}
+
+
+def check_origins(g, cut, detail):
+    for name in ("Range Guard", "Momentum Watch"):
+        click(g, "Open " + name, 2)
+        windows = g.dump()
+        body = windows[detail][4]
+        assert windows[detail][0] and f"Selected strategy: {name} (TEST)" in body
+        assert stamp(cut) + " / 01:15" in body
+        prefix = "Simulated TEST fill "
+        expected = FILLS.get((cut, name))
+        lines = [line for line in body.splitlines() if line.startswith(prefix)]
+        assert lines == ([prefix + expected + f" ({name})"] if expected else []), (cut, name, lines)
+        assert prefix not in windows[2][4]
+        if name == "Momentum Watch" and cut in (3, 6):
+            working = "M-1 (1 units remaining)" if cut == 3 else "none"
+            assert "Working order: " + working in body
+
+
+def contradictions(tmp, graph):
+    cases = []
+    for fault in ("instrument", "unknown-order", "wrong-owner", "reused-order", "later-order"):
+        doc = json.loads(graph)
+        if fault == "instrument":
+            doc["strategies"][1]["instrument"] = "OTHER"
+        elif fault == "reused-order":
+            doc["cuts"][9]["cycles"][1]["native"]["orderId"] = "M-1"
+        else:
+            fill = doc["cuts"][6]["cycles"][0]["native"]
+            order = "M-2" if fault == "later-order" else "unknown"
+            if fault == "wrong-owner":
+                fill = doc["cuts"][10]["cycles"][1]["native"]
+                order = "M-1"
+            fill["fill"]["orderId"] = fill["orderId"] = order
+        path = tmp / (fault + ".json")
+        path.write_text(json.dumps(doc))
+        cases.append(path)
+    return cases
+
+
+def clock_model(tmp, cases):
     d=tmp/"clock model";d.mkdir()
     (d/"Clock.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>')
     (d/"NuGet.Config").write_text("<configuration><packageSources><clear /></packageSources><auditSources><clear /></auditSources></configuration>")
     (d/"Program.cs").write_text("""using System.Diagnostics;
 using System.Reflection;
+using System.Text.Json;
 const BindingFlags Inst=BindingFlags.Instance|BindingFlags.NonPublic;
-var type=Assembly.LoadFrom(args[0]).GetType("Egm.Omarchy.Preview.StrategyPlayback")!;
+// Exercise structural contradictions separately from the public byte-seal gate.
+var assembly=Assembly.LoadFrom(args[0]);
+var timeline=assembly.GetType("Egm.Omarchy.Preview.StrategyTimelineProjection")!;
+var document=timeline.GetNestedType("Document",BindingFlags.NonPublic)!;
+var validate=timeline.GetMethod("Validate",BindingFlags.Static|BindingFlags.NonPublic)!;
+var options=new JsonSerializerOptions { PropertyNamingPolicy=JsonNamingPolicy.CamelCase };
+for(int i=1;i<args.Length;i++){
+    var data=JsonSerializer.Deserialize(File.ReadAllBytes(args[i]),document,options)!;
+    try { validate.Invoke(null,[data]); }
+    catch(TargetInvocationException e) when(i>1 && e.InnerException is InvalidDataException){continue;}
+    if(i>1)throw new Exception("Contradictory document passed structural validation: "+args[i]);
+}
+var type=assembly.GetType("Egm.Omarchy.Preview.StrategyPlayback")!;
 var clock=Activator.CreateInstance(type,Inst|BindingFlags.Public,null,[15,5000L],null)!;
 object Call(string key,params object[] a)=>type.GetMethod(key,Inst)!.Invoke(clock,a)!;
 object Prop(string key)=>type.GetProperty(key,Inst)!.GetValue(clock)!;
@@ -109,7 +170,7 @@ Console.WriteLine("15 bounded unpaused strategy advances");
     p=subprocess.run(["dotnet","build","-c","Release","--configfile","NuGet.Config","-p:NuGetAudit=false",
                       "-p:UseSharedCompilation=false","-m:1","-nr:false"],cwd=d,capture_output=True,timeout=45)
     assert p.returncode==0,(p.stdout,p.stderr)
-    assert b"15 bounded unpaused strategy advances" in run("dotnet",d/"bin/Release/net10.0/Clock.dll",DLL)
+    assert b"15 bounded unpaused strategy advances" in run("dotnet",d/"bin/Release/net10.0/Clock.dll",DLL,REPORT,*cases)
 
 
 def staged(tmp,graph):
@@ -142,11 +203,13 @@ graph=REPORT.read_bytes()
 assert digest(graph)==pub.STRATEGIES_REPORT
 with tempfile.TemporaryDirectory(prefix="strategies-native-gtk-") as d:
     tmp=Path(d)
-    clock_model(tmp)
+    cases=contradictions(tmp,graph)
+    clock_model(tmp,cases)
     invalid=tmp/"bad-timeline.json";invalid.write_bytes(graph.replace(b"Range Guard",b"Other Guard",1))
     flags=["-DSTREAM_ADVISORY","-DSTRATEGIES_GTK","-DTHEME_PROBE","-DOMARCHY_FILE_PROBE"]
     env=fake(tmp/"toolkit",shutil.which("cc"),*flags)
-    assert b"before GTK" in run("dotnet",DLL,"--gtk-strategies-timeline",invalid,env=env,code=1)
+    for bad in [invalid,*cases]:
+        assert b"before GTK" in run("dotnet",DLL,"--gtk-strategies-timeline",bad,env=env,code=1)
     with gui(REPORT,env) as (p,g):
         until=time.monotonic()+9
         assert [g.line(until) for _ in range(4)]==["backend:wayland","init","timer-install:100","ready"]
@@ -171,6 +234,8 @@ with tempfile.TemporaryDirectory(prefix="strategies-native-gtk-") as d:
         assert g.call("menus 2")==["menu:Strategies","menu:Pause playback","menu:Resume playback","menu:Restart session"]
         click(g,"Open Momentum Watch",2)
         assert len(g.dump())==4 and "Momentum Watch" in g.dump()[3][4] and not bar(g,3)
+        check_origins(g,0,3)
+        detail=4
         fault_red=None
         for i in range(1,16):
             time.sleep(5.13)
@@ -182,6 +247,7 @@ with tempfile.TemporaryDirectory(prefix="strategies-native-gtk-") as d:
                 assert any("Hard rule\nCurrent: Blocked" in s for s in rows)
                 assert bar(g,3)==[(3,"0%",0.0)]
                 assert "No Jev probabilities" in g.dump()[3][4]
+                check_origins(g,1,3)
                 assert not g.call("close 3") and not g.dump()[3][0]
             if i==2:
                 assert not g.dump()[3][0] and len(g.dump())==4
@@ -202,16 +268,22 @@ with tempfile.TemporaryDirectory(prefix="strategies-native-gtk-") as d:
                 assert sum("Quote fault" in s for s in rows)==0 and any("Simulated fill recorded" in s for s in rows)
                 assert "Quote input recovered on a verified native Ready receipt." in g.dump()[2][4]
                 assert "Held units: 3" in g.dump()[4][4] and not bar(g,4)
+            if i>=2:
+                check_origins(g,i,detail)
+            if i==6:
+                assert not g.call("close 4") and not g.dump()[4][0]
+                detail=5
+                check_origins(g,i,detail)
             if i==13:
                 fault=[s for s in rows if "Quote fault ·" in s or "Quote\nCurrent: Blocked" in s]
                 assert len(fault)==4 and all(f'foreground="{fault_red}"' in s for s in fault)
-                assert "past the fixture age bound" in g.dump()[4][4]
+                assert "past the fixture age bound" in g.dump()[detail][4]
             if i==14:
                 assert sum("Quote fault" in s for s in rows)==0 and "Quote input recovered" in g.dump()[2][4]
         assert "Complete · TEST · 01:15 / 01:15" in g.dump()[2][4]
-        assert not g.call("close 4")
+        assert not g.call(f"close {detail}")
         assert g.call("activate 2 Restart session")==["timer-install:100"]
-        assert "00:00 / 01:15" in g.dump()[2][4] and all(not g.dump()[j][0] for j in (0,1,3,4))
+        assert "00:00 / 01:15" in g.dump()[2][4] and all(not g.dump()[j][0] for j in (0,1,3,4,5))
         assert g.call("close 2")==["quit"]
         assert p.wait(timeout=7)==0 and not p.stderr.read() and g.pending+p.stdout.read()==b"timer-remove:23\n"
 
