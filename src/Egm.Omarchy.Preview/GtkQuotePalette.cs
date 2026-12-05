@@ -10,6 +10,9 @@ internal readonly record struct GtkQuoteColor(double Red, double Green, double B
 
     private static bool Channel(double value) => double.IsFinite(value) && value is >= 0 and <= 1;
 
+    internal GtkQuoteColor Rgb8 => new(RoundChannel(Red), RoundChannel(Green), RoundChannel(Blue));
+    private static double RoundChannel(double value) => Math.Round(value * 255) / 255;
+
     private double Luminance => 0.2126 * Linear(Red) + 0.7152 * Linear(Green) + 0.0722 * Linear(Blue);
 
     private static double Linear(double value) => value <= .04045 ? value / 12.92 : Math.Pow((value + .055) / 1.055, 2.4);
@@ -50,9 +53,23 @@ internal sealed record GtkQuotePalette(GtkQuoteColor Background, GtkQuoteColor A
         bool dark = Bright.Contrast(bg) > Pitch.Contrast(bg);
         GtkQuoteColor neutral = dark ? Bright : Pitch;
         GtkQuoteColor axis = Choose(foreground, dark ? new(.75, .78, .82) : new(.31, .33, .37), 4.5);
-        return new(bg, axis, Choose(accent, dark ? new(.49, .72, 1) : new(.07, .28, .68), 3),
-            Choose(warning, dark ? new(1, .69, .39) : new(.73, .25, .07), 3),
-            Choose(selected, dark ? new(.91, .64, 1) : new(.49, .10, .45), 3));
+        GtkQuoteColor bidFallback = dark ? new(.49, .72, 1) : new(.07, .28, .68);
+        GtkQuoteColor bid = Choose(accent, bidFallback, 3);
+        GtkQuoteColor ask = warning is { } supplied && supplied.Contrast(bg) >= 3
+            ? supplied : AskFallback();
+        return new(bg, axis, bid, ask, Choose(selected, dark ? new(.91, .64, 1) : new(.49, .10, .45), 3));
+
+        GtkQuoteColor AskFallback()
+        {
+            var usual = Choose(null, dark ? new(1, .69, .39) : new(.73, .25, .07), 3);
+            var bid8 = bid.Rgb8;
+            var bg8 = bg.Rgb8;
+            bool Eligible(GtkQuoteColor rgb8) => rgb8 != bid8 && rgb8.Contrast(bg8) >= 3;
+
+            if (Eligible(usual.Rgb8)) return usual;
+            return new[] { bidFallback, neutral, Black, Light }.Select(color => color.Rgb8)
+                .First(Eligible);
+        }
 
         GtkQuoteColor Choose(GtkQuoteColor? themed, GtkQuoteColor fallback, double minimum) =>
             themed is { } c && c.Contrast(bg) >= minimum ? c :
