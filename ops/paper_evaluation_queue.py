@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import re
+import secrets
 import stat
 import subprocess
 import sys
@@ -294,6 +295,51 @@ def verify(dest, input_pin, receipt_pin):
                 completion=receipt["completion"], verifiedCohortLedgers=len(ledgers))
 
 
+def prepare_deferred(archive, input_pin, receipt_pin, name):
+    require(PART.fullmatch(archive.name) and PART.fullmatch(name) and name != archive.name,
+            "Expected a packet directory and a distinct sibling filename")
+    with directory(archive.parent) as parent:
+        receipt, cohorts, _ = capture_verified_run(archive, input_pin, receipt_pin)
+        try:
+            os.stat(name, dir_fd=parent, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise ValueError("Choose an unused sibling filename")
+
+        plan = receipt["plan"]
+        entries, mapping = [], []
+        for row, outcome_row, cohort in zip(plan["cohorts"], receipt["outcomes"], cohorts, strict=True):
+            if row["admission"] == outcome_row["status"] == "deferredBackpressure":
+                ordinal = row["ordinal"]
+                entries.append(dict(id=cohort.identifier, sealSha256=cohort.pin,
+                                    sealFile=f"{archive.name}/{SOURCE}/{key(ordinal)}.json"))
+                mapping.append(dict(id=cohort.identifier, sourceOrdinal=ordinal, manifestOrdinal=len(entries)))
+
+        result = dict(kind="syntheticPaperDeferredPreparation", sourceManifestSha256=input_pin,
+                      sourceReceiptSha256=receipt_pin, cohorts=mapping)
+        if not entries:
+            return dict(result, status="noDeferredCohorts")
+
+        raw = batch.wire(dict(schemaVersion=1, maxParallelCohorts=plan["maxParallelCohorts"],
+                              maxReservedVersions=plan["maxReservedVersions"],
+                              maxWaitingCohorts=plan["maxWaitingCohorts"], cohorts=entries))
+        require(len(raw) <= PLAN_LIMIT, "Prepared manifest exceeds the queue limit")
+        temp = ".deferred-" + secrets.token_hex(16)
+        fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                os.fchmod(stream.fileno(), 0o600)
+                stream.write(raw)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.link(temp, name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)
+        finally:
+            os.unlink(temp, dir_fd=parent)
+        os.fsync(parent)
+    return dict(result, status="preparedForPlanning", manifest=name, manifestSha256=sha(raw))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     commands = p.add_subparsers(dest="mode", required=True)
@@ -306,15 +352,21 @@ def main():
             cmd.add_argument("release", type=Path)
             cmd.add_argument("trusted_dotnet_executable", type=Path)
             cmd.add_argument("new_output", type=Path)
-    inspect = commands.add_parser("verify")
-    inspect.add_argument("output", type=Path)
-    inspect.add_argument("expected_manifest_sha256")
-    inspect.add_argument("expected_receipt_sha256")
+    for mode in ("verify", "prepare-deferred"):
+        cmd = commands.add_parser(mode)
+        cmd.add_argument("output", type=Path)
+        cmd.add_argument("expected_manifest_sha256")
+        cmd.add_argument("expected_receipt_sha256")
+        if mode == "prepare-deferred":
+            cmd.add_argument("new_manifest_name", help="Unused filename beside the source packet directory")
     a = p.parse_args()
     os.umask(0o077)
     try:
         if a.mode == "verify":
             result = verify(a.output, a.expected_manifest_sha256, a.expected_receipt_sha256)
+        elif a.mode == "prepare-deferred":
+            result = prepare_deferred(a.output, a.expected_manifest_sha256, a.expected_receipt_sha256,
+                                      a.new_manifest_name)
         else:
             raw, plan, cohorts = capture_inputs(a.input_root, a.manifest, a.expected_manifest_sha256)
             result = plan if a.mode == "plan" else run(raw, plan, cohorts, a.release,

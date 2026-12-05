@@ -336,5 +336,117 @@ def verify(release):
     print("PASS: FIFO/no backfill, actual bounded evaluator waves, failure/reap and immutable verified queue artifacts")
 
 
+def retained_deferred(inputs):
+    """Exercise the public prepare/plan boundary with archived data and no evaluator."""
+    sys.path.insert(0, str(ROOT/"ops"))
+    import paper_evaluation_queue as queue
+
+    pins = {
+        "deferred": ("3d74bde1a0ab30dd1f308be10a2dfae5a8db196fed7d9a31f2b912c0c41aca43",
+                     "03d82f0a610cd1e6c46f5a30b1e8be3fe022d84e8fdbef81a7e201211d826db3"),
+        "success": ("cb8814f985284e8e29cc3ce0921223769754df6e00241c44a65b637d7e5763ec",
+                    "64ad6aac11800d7af1ad32432ebb6661c8d5bc6d9eb2997c21f8fbab84bfe954"),
+        "failure": ("cb8814f985284e8e29cc3ce0921223769754df6e00241c44a65b637d7e5763ec",
+                    "608da0a4e5b2e95e31a91ae043c497f0d86573e412cc8584db85ab990fef7ebf"),
+        "mixed": ("c69e16d87f4fab02f87fb64ac49a449a5e40ab241714106de856fe9cc7db9179",
+                  "3875d851a232113ad85b22ac65b0a17d85b363c6a5949bd7c19f377c48a97c69"),
+    }
+    manifest_pin, receipt_pin = pins["deferred"]
+    seal = "7861f9ba37e09ff435988944610fe15c996dafbee3862bc8411cef8db55e79a5"
+    manifest = (b'{"cohorts":[{"id":"teaching","sealFile":"deferred/captured-seals/02.json",'
+                b'"sealSha256":"7861f9ba37e09ff435988944610fe15c996dafbee3862bc8411cef8db55e79a5"}],'
+                b'"maxParallelCohorts":1,"maxReservedVersions":2,"maxWaitingCohorts":0,"schemaVersion":1}\n')
+    prepared_pin = "94635e83d89a372dcd2dc4faa88472ea018f1b0d752fdf4eaec7130d7961d6c9"
+    assert len(manifest) == 244 and sha(manifest) == prepared_pin
+
+    def inventory(path):
+        return {p.relative_to(path): (p.stat().st_mode, p.stat().st_mtime_ns, sha(p.read_bytes()))
+                for p in path.rglob("*") if p.is_file()}
+
+    original = inventory(inputs)
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        for name, (mpin, rpin) in pins.items():
+            folder = shutil.copytree(inputs/name, root/name)
+            if name == "failure":
+                (folder/"results").mkdir(exist_ok=True)  # Empty directory omitted by file-only transfer.
+            assert sha((folder/"queue-input.json").read_bytes()) == mpin
+            assert sha((folder/RECEIPT).read_bytes()) == rpin
+
+        packet = root/"deferred"
+        unchanged = {name: inventory(root/name) for name in pins}
+        target = root/"next.json"
+        source_seal = packet/"captured-seals"/"02.json"
+        assert sha(source_seal.read_bytes()) == seal
+        args = ["prepare-deferred", packet, manifest_pin, receipt_pin]
+        result = ok(invoke(QUEUE, *args, target.name))
+        assert result == dict(kind="syntheticPaperDeferredPreparation", status="preparedForPlanning",
+                              sourceManifestSha256=manifest_pin, sourceReceiptSha256=receipt_pin,
+                              manifest=target.name, manifestSha256=prepared_pin,
+                              cohorts=[dict(id="teaching", sourceOrdinal=2, manifestOrdinal=1)])
+        assert target.read_bytes() == manifest and target.stat().st_mode & 0o777 == 0o600
+        plan_args = ["plan", root, target.name, prepared_pin]
+        plan = ok(invoke(QUEUE, *plan_args))
+        assert plan["cohorts"] == [dict(id="teaching", ordinal=1, admission="admitted", wave=1,
+            sealSha256=seal, overlappingVersions=[], versions=[
+                "a5aff3d70d5684a8c4ddff51912a9546a6e06f221fbf4ab68de1dcd26bab0477",
+                "211a0278dde2a971f016055ef25105bb999c63340ca2da6a8dbd34d877e6dae5"])]
+
+        with patch.object(queue, "capture_verified_run", wraps=queue.capture_verified_run) as capture, \
+                patch.object(queue, "run", side_effect=AssertionError("queue execution")), \
+                patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected child")):
+            queue.prepare_deferred(packet, manifest_pin, receipt_pin, "second.json")
+            capture.assert_called_once_with(packet, manifest_pin, receipt_pin)
+        assert (root/"second.json").read_bytes() == manifest
+
+        # Another caller wins the name after the precheck but before the atomic link.
+        real_link = os.link
+        def competitor(src, dst, **kwargs):
+            assert (root/src).read_bytes() == manifest and not (root/dst).exists()
+            (root/dst).write_bytes(b"winner")
+            return real_link(src, dst, **kwargs)
+        with patch.object(os, "link", competitor):
+            try:
+                queue.prepare_deferred(packet, manifest_pin, receipt_pin, "race.json")
+            except FileExistsError:
+                pass
+            else:
+                raise AssertionError("Racing create overwrote an occupied destination")
+        assert (root/"race.json").read_bytes() == b"winner" and not list(root.glob(".deferred-*"))
+
+        for name in ("success", "failure", "mixed"):
+            mpin, rpin = pins[name]
+            result = ok(invoke(QUEUE, "prepare-deferred", root/name, mpin, rpin, "empty.json"))
+            assert result == dict(kind="syntheticPaperDeferredPreparation", status="noDeferredCohorts",
+                                  sourceManifestSha256=mpin, sourceReceiptSha256=rpin, cohorts=[])
+            assert not (root/"empty.json").exists()
+
+        refused(invoke(QUEUE, *args, target.name))
+        symlink = root/"linked.json"
+        symlink.symlink_to(root/"absent")
+        refused(invoke(QUEUE, *args, symlink.name))
+        assert symlink.is_symlink() and not (root/"absent").exists()
+        for invalid in ("deferred", "deferred/inside.json", "../escape", str(root/"absolute.json")):
+            refused(invoke(QUEUE, *args, invalid))
+        (root/"alias").symlink_to(packet, target_is_directory=True)
+        refused(invoke(QUEUE, "prepare-deferred", root/"alias", manifest_pin, receipt_pin, "bad.json"))
+        for mpin, rpin in (("0"*64, receipt_pin), (manifest_pin, "0"*64)):
+            refused(invoke(QUEUE, "prepare-deferred", packet, mpin, rpin, "bad.json"))
+        assert target.read_bytes() == manifest and not (root/"bad.json").exists()
+        assert unchanged == {name: inventory(root/name) for name in pins}
+
+        excluded = packet/"results"/"01"/"selector-report.json"
+        excluded.write_bytes(excluded.read_bytes() + b" ")
+        refused(invoke(QUEUE, *args, "bad.json"))
+        assert not (root/"bad.json").exists()
+        source_seal.write_bytes(source_seal.read_bytes() + b" ")
+        refused(invoke(QUEUE, *plan_args))
+    assert original == inventory(inputs)
+    print("PASS: verified deferral 2 -> 1, exact manifest, ordinary planning, no-ops and refusals")
+
+
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]).resolve(strict=True).parent)
+    if len(sys.argv) == 3 and sys.argv[1] == "--retained-deferred":
+        retained_deferred(Path(sys.argv[2]).resolve(strict=True))
+    else:
+        verify(Path(sys.argv[1]).resolve(strict=True).parent)

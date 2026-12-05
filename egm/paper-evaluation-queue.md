@@ -40,3 +40,30 @@ python3 ops/paper_evaluation_queue.py verify "$new_output" "$saved_input_sha" "$
 Choose a new output directory outside the checkout. The queue preserves its exact input and captured seals, produces only canonical verified single-cohort artifacts in numbered result directories, and creates the final receipt last. Keep the reported receipt SHA-256 separately. The final receipt records every input row's ordered admission and outcome without timing, process IDs, child diagnostics or private source paths. The verifier reconstructs the entire plan, checks the receipt and inventories, and recomputes each successful evaluation ledger from its exact original sealed inputs and pinned selector report. A failure status records what this run reported; the verifier does not independently rerun failures.
 
 For historical viewing, a successful numbered result directory can be attached to its original [single-cohort journal](strategy-lifecycle.md) using that row's ledger pin. Failure, deferral and missing results are not zero scores. An interrupted invocation without a final verifiable receipt is not a completed run. This tool never resumes or overwrites output, does not promise crash/power-loss recovery or global exclusivity, and does not prove native desktop or live-provider behavior.
+
+## Prepare a new plan for deferred cohorts
+
+Use a trusted local directory containing the archived packet. Give the preparer
+the original manifest and receipt digests you retained separately. The last
+argument is a new filename in the archive's parent directory.
+
+```sh
+python3 ops/paper_evaluation_queue.py prepare-deferred "$root/deferred" \
+  "$saved_input_sha" "$saved_receipt_sha" next.json
+python3 ops/paper_evaluation_queue.py plan "$root" next.json "$prepared_manifest_sha"
+```
+
+On `preparedForPlanning`, take `prepared_manifest_sha` from the returned
+`manifestSha256`. The private, create-only file contains just the cohorts
+deferred by backpressure, in original order, with the same three limits.
+The acknowledgment maps original physical ordinals to new manifest ordinals.
+For example, original cohort 2 references `deferred/captured-seals/02.json`
+even when it becomes cohort 1 in the new manifest. Keep the packet at that
+relative path. The ordinary planner checks each referenced seal again and
+computes fresh admission and waves. Preparation starts no evaluator.
+
+The entire source packet must verify, including results for excluded cohorts.
+A recorded evaluation failure does not qualify. With zero deferred cohorts
+the command returns `noDeferredCohorts` and creates no manifest. An occupied
+destination is refused. If publication is interrupted, the complete filename
+may already exist even though the acknowledgment was never delivered.
