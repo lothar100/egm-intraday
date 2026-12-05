@@ -10,7 +10,7 @@ typedef int (*timer_cb)(void *);
 typedef void (*closure_cb)(void *, void *);
 enum { W_WINDOW, W_OTHER, W_LABEL, W_BAR };
 struct widget {
-    int omitted, visible, show_text;
+    int omitted, visible, show_text, wrapped, selectable, markup;
     unsigned writes;
     double fraction;
     char text[1800];
@@ -68,10 +68,18 @@ void gtk_box_pack_start(void *b, void *c, int a, int f, unsigned p)
 void gtk_container_add(void *b, void *c) { (void)b; (void)c; }
 void gtk_container_set_border_width(void *b, unsigned w) { (void)b; (void)w; }
 void *gtk_label_new(const char *txt) { void *p = make(W_LABEL); overwrite(p, txt); return p; }
-void gtk_label_set_text(void *w, const char *txt) { overwrite(w, txt); }
+void gtk_label_set_text(void *w, const char *txt) { item(w)->markup = 0; overwrite(w, txt); }
+#ifndef OMIT_RULE_MARKUP
+void gtk_label_set_markup(void *w, const char *txt)
+{
+    if (w != label[4]) abort(); /* Only the native rule caption takes markup. */
+    item(w)->markup = 1;
+    overwrite(w, txt);
+}
+#endif
 void gtk_label_set_xalign(void *w, float a) { (void)w; (void)a; }
-void gtk_label_set_line_wrap(void *w, int v) { (void)w; (void)v; }
-void gtk_label_set_selectable(void *w, int v) { (void)w; (void)v; }
+void gtk_label_set_line_wrap(void *w, int v) { item(w)->wrapped = v; }
+void gtk_label_set_selectable(void *w, int v) { item(w)->selectable = v; }
 void *gtk_menu_bar_new(void) { puts("UNEXPECTED menu bar"); return make(W_OTHER); }
 void *gtk_menu_new(void) { puts("UNEXPECTED menu"); return make(W_OTHER); }
 void *gtk_menu_item_new_with_label(const char *l) { (void)l; puts("UNEXPECTED control"); return make(W_OTHER); }
@@ -130,6 +138,8 @@ static void snapshot(unsigned phase)
     if (label_count != 6 || bar_count != 4 || !main_level) abort();
     printf("phase:%u\n", phase);
     printf("body<%s>\n", item(label[0])->text);
+    struct widget *rule = item(label[4]);
+    printf("rule-style:%d:%d:%d\n", rule->markup, rule->wrapped, rule->selectable);
     for (size_t i = 0; i < 4; ++i) {
         struct widget *p = item(bar[i]), *caption = item(label[i + 1]);
         printf("row:%zu:%d:%d:%d:%.9f:<%s><%s>\n", i, caption->visible, p->visible,

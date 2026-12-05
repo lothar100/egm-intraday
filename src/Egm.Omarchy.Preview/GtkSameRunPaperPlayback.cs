@@ -1,7 +1,12 @@
+using System.Security;
 using Egm.Omarchy.Preview;
 
 internal static partial class GtkDesktop
 {
+    private static string PlaybackRuleMarkup(RecordedNativeRule rule) =>
+        SecurityElement.Escape(rule.Heading) + "\n<b>" + SecurityElement.Escape(rule.Disposition) +
+        "</b>: " + SecurityElement.Escape(rule.Explanation);
+
     // Only immutable pre-verified playback frames reach this native-only adapter. No feed,
     // model, console commands, or stage/time selection is connected to the display.
     internal static int RunSameRunPlayback(SameRunPaperPlaybackPlan plan)
@@ -133,7 +138,14 @@ internal static partial class GtkDesktop
                 }
             }
             var rule = frame.NativeRule;
-            gtk_label_set_text(ruleCaption, rule.Heading + "\n" + rule.Disposition + ": " + rule.Explanation);
+            try
+            {
+                gtk_label_set_markup(ruleCaption, PlaybackRuleMarkup(rule));
+            }
+            catch (EntryPointNotFoundException)
+            {
+                gtk_label_set_text(ruleCaption, rule.Heading + "\n" + rule.Disposition + ": " + rule.Explanation);
+            }
             SetBar(ruleBar, rule.Percent is int p ? FormattableString.Invariant($"{p}%") : null,
                 (rule.Percent ?? 0) / 100.0);
         }

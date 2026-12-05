@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
 
 NATIVE = "--gtk-same-run-paper-playback"
 PLAN = "--native-same-run-paper-playback-plan"
@@ -125,7 +126,7 @@ def fake_environment(compiler, folder, *flags):
     return env
 
 
-def compare_trace(raw, stages, *, removed=False, early=False):
+def compare_trace(raw, stages, *, removed=False, early=False, markup=True):
     t = raw.decode()
     assert t.startswith("backend:wayland\ninit\nwindow\n") and "UNEXPECTED" not in t
     assert t.count("\nwindow\n") == t.count("show-all\n") == t.count("timer-install:1500\n") == t.count("\nmain\n") == 1
@@ -135,6 +136,7 @@ def compare_trace(raw, stages, *, removed=False, early=False):
     for i, (n, body, fields) in enumerate(blocks):
         stage = stages[i]
         assert int(n) == i+1 and body == stage["body"]
+        assert re.findall(r"^rule-style:(.*)$", fields, re.M) == [f"{int(markup)}:1:1"]
         rows = re.findall(r"(?ms)^row:(\d+):([01]):([01]):([01]):([0-9.]+):<(.*?)><(.*?)>\n", fields)
         assert len(rows) == 4
         for j, (ix, caption_on, bar_on, show_text, fraction, label, text) in enumerate(rows):
@@ -147,6 +149,13 @@ def compare_trace(raw, stages, *, removed=False, early=False):
                     "1", "1", "1", f["barFraction"], LABELS[j], f["barText"])
             else:
                 r = stage["nativeRule"]
+                if markup:
+                    root = ElementTree.fromstring("<caption>" + label + "</caption>")
+                    bold, = root
+                    assert root.text == r["heading"] + "\n"
+                    assert bold.tag == "b" and not bold.attrib and len(bold) == 0
+                    assert bold.text == r["disposition"] and bold.tail == ": " + r["explanation"]
+                    label = "".join(root.itertext())
                 assert caption_on == "1" and label == r["heading"] + "\n" + r["disposition"] + ": " + r["explanation"]
                 if r["percent"] is None:
                     assert (bar_on, show_text, Decimal(fraction), text) == ("0", "0", 0, "")
@@ -205,6 +214,9 @@ def main():
             first = run(preview, NATIVE, source, env=env)
             compare_trace(first, stages)
             compare_trace(run(preview, NATIVE, source, "--quote-clock-detail", env=env), detailed)
+            plain = fake_environment(compiler, folder / "gtk-plain", "-DOMIT_RULE_MARKUP")
+            compare_trace(run(preview, NATIVE, source, env=plain), stages, markup=False)
+            compare_trace(run(preview, NATIVE, source, "--quote-clock-detail", env=plain), detailed, markup=False)
             assert run(preview, NATIVE, source, env=env) == first
             copy = folder / "remove captured test copy.json"
             copy.write_bytes(untrusted)
